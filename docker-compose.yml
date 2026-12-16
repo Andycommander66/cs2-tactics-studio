@@ -1,0 +1,25 @@
+services:
+  cs2-tactics:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cs2-tactics-docs:latest
+    container_name: cs2-tactics-docs
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:80"
+    environment:
+      # Optional edit password for built-in Markdown Notes sync API (leave empty for private LAN/local use)
+      - NOTES_SYNC_TOKEN=${NOTES_SYNC_TOKEN:-}
+    volumes:
+      # Persist Markdown tactic notes, built-in uploaded images, custom strat JSONs, and navigation config
+      - ./mkdocs-material/data/docs/cs2:/app/mkdocs-material/data/docs/cs2
+      - ./mkdocs-material/data/docs/assets/strats:/app/mkdocs-material/data/docs/assets/strats
+      - ./mkdocs-material/data/docs/assets/uploads:/app/mkdocs-material/data/docs/assets/uploads
+      - ./mkdocs-material/data/mkdocs.yml:/app/mkdocs-material/data/mkdocs.yml
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/api/notes/health >/dev/null && curl -fsS http://127.0.0.1/ >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

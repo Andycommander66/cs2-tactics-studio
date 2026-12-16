@@ -1,0 +1,60 @@
+<!-- Sleek Minimal Footer -->
+{% set is_en = page and page.url and page.url.startswith('en/') %}
+<footer class="md-footer cs2-footer">
+  <div class="cs2-footer-shell">
+    <div class="cs2-footer-top md-grid">
+      <div class="cs2-footer-brand-inline">
+        <a class="cs2-footer-brand-head" href="{{ ('en/' if is_en else '') | url }}">
+          <img src="{{ 'assets/logo.svg' | url }}" alt="{{ config.site_name }}" width="22" height="22" />
+          <span>{{ config.site_name }}</span>
+        </a>
+        <span class="cs2-footer-sep" aria-hidden="true">·</span>
+        <span class="cs2-footer-tagline-inline">
+          {% if is_en %}CS2 2D Replay · Strat Animator · Tactical Notes{% else %}CS2 2D 复盘 · 动态战术板 · 战术笔记{% endif %}
+        </span>
+      </div>
+
+      <nav class="cs2-footer-nav-inline" aria-label="{{ 'Footer navigation' if is_en else '页脚导航' }}">
+        {% if is_en %}
+          <a href="{{ 'en/' | url }}">Home</a>
+          <a href="{{ 'en/cs2/' | url }}">CS2 Hub</a>
+          <a href="{{ 'en/cs2/tactics/' | url }}">Replay Workbench</a>
+          <a href="{{ 'en/cs2/tactics/?mode=strat' | url }}">Strat Board</a>
+          <a href="{{ 'en/cs2/editor/' | url }}">Notes Studio</a>
+          <a href="{{ 'en/tag/' | url }}">Tags</a>
+        {% else %}
+          <a href="{{ '' | url }}">主页</a>
+          <a href="{{ 'cs2/' | url }}">战术中心</a>
+          <a href="{{ 'cs2/tactics/' | url }}">复盘工作台</a>
+          <a href="{{ 'cs2/tactics/?mode=strat' | url }}">战术板</a>
+          <a href="{{ 'cs2/editor/' | url }}">笔记编辑器</a>
+          <a href="{{ 'tag/' | url }}">标签</a>
+        {% endif %}
+      </nav>
+    </div>
+
+    <div class="cs2-footer-bottom md-grid">
+      <div class="cs2-footer-copy">
+        <span>{% if config.copyright %}{{ config.copyright }}{% endif %}</span>
+        {% if config.extra.generator %}
+          <span class="cs2-footer-sep">·</span>
+          <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">Material for MkDocs</a>
+        {% endif %}
+      </div>
+
+      {% if config.extra.icp and config.extra.icp.text %}
+        <a class="cs2-footer-icp" href="{{ config.extra.icp.url | default('https://beian.miit.gov.cn/') }}" target="_blank" rel="noopener">
+          {{ config.extra.icp.text }}
+        </a>
+      {% else %}
+        <span class="cs2-footer-icp" aria-hidden="true"></span>
+      {% endif %}
+
+      {% if config.extra.social %}
+        <div class="cs2-footer-social">
+          {% include "partials/social.html" %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</footer>

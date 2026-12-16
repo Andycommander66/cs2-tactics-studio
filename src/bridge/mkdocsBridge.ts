@@ -1,0 +1,215 @@
+import { normalizeMapId } from '../data/maps';
+import type { MapRenderStyle } from '../types/map';
+import {
+  useStudioStore,
+  type NotesViewMode,
+  type StudioMode,
+  type ThemeMode,
+} from '../store/useStudioStore';
+import { decodeStratFromHash, fetchDemoAsset } from '../utils/demoLoader';
+
+export function initMkDocsBridge(): () => void {
+  const store = useStudioStore.getState();
+
+  const applyTheme = (raw?: string | null) => {
+    if (!raw) return;
+    const normalized: ThemeMode =
+      raw === 'light' || raw === 'default' ? 'light' : 'dark';
+    useStudioStore.getState().setTheme(normalized);
+  };
+
+  // 1. Parse URL search params
+  const params = new URLSearchParams(window.location.search);
+  const embed = params.get('embed') === '1' || window.self !== window.top;
+  store.setIsEmbed(embed);
+  const initialFs = Boolean(document.fullscreenElement);
+  store.setIsFullscreen(initialFs);
+
+  const urlTheme = params.get('theme');
+  if (urlTheme) {
+    applyTheme(urlTheme);
+  } else {
+    // Try same-origin Material for MkDocs parent attribute
+    try {
+      const parentScheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+      if (parentScheme) applyTheme(parentScheme);
+    } catch {
+      // Cross-origin iframe: rely on postMessage
+    }
+  }
+
+  const langParam = params.get('lang');
+  if (langParam === 'en' || langParam === 'zh') {
+    store.setLang(langParam);
+  } else {
+    try {
+      const parentPath = window.parent?.location?.pathname || '';
+      if (/^\/en(\/|$)/.test(parentPath)) store.setLang('en');
+    } catch {
+      // ignore cross-origin
+    }
+  }
+
+  const modeParam = params.get('mode');
+  if (modeParam === 'strat' || modeParam === 'replay' || modeParam === 'notes') {
+    store.setMode(modeParam as StudioMode);
+  }
+
+  const noteParam = params.get('note');
+  if (noteParam) {
+    store.setInitialNoteSlug(noteParam);
+    if (!modeParam) store.setMode('notes');
+  }
+
+  const viewParam = params.get('view');
+  if (viewParam === 'wysiwyg' || viewParam === 'source' || viewParam === 'split') {
+    store.setInitialNoteView(viewParam as NotesViewMode);
+  } else if (viewParam === 'preview') {
+    store.setInitialNoteView('wysiwyg');
+  } else if (viewParam === 'edit') {
+    store.setInitialNoteView('source');
+  }
+
+  const mapParam = params.get('map');
+  if (mapParam) {
+    store.setMapId(normalizeMapId(mapParam));
+  }
+
+  const styleParam = params.get('style');
+  if (styleParam === 'vector' || styleParam === 'official') {
+    store.setMapStyle(styleParam as MapRenderStyle);
+  }
+
+  const stratIdParam = params.get('strat');
+  if (stratIdParam) {
+    const match = useStudioStore
+      .getState()
+      .strats.find((s) => s.id === stratIdParam);
+    if (match) {
+      useStudioStore.getState().selectStrat(match.id);
+    }
+  }
+
+  const demoIdParam = params.get('demo');
+  if (demoIdParam) {
+    const match = useStudioStore
+      .getState()
+      .demos.find((d) => d.id === demoIdParam);
+    if (match) {
+      useStudioStore.getState().selectDemo(match.id);
+    }
+  }
+
+  // Load external demo/strat URL if ?src=... is passed
+  const srcParam = params.get('src');
+  if (srcParam) {
+    if (modeParam === 'strat' || srcParam.includes('strat')) {
+      fetch(srcParam)
+        .then((r) => r.json())
+        .then((strat) => {
+          if (strat && strat.version === 1 && Array.isArray(strat.actors)) {
+            useStudioStore.getState().addOrActivateStrat(strat);
+            const tParam = Number(params.get('t'));
+            if (!Number.isNaN(tParam)) {
+              useStudioStore.getState().setStratCurrentTime(tParam);
+            }
+          }
+        })
+        .catch(() => {});
+    } else {
+      fetchDemoAsset(srcParam)
+        .then((demo) => {
+          useStudioStore.getState().addOrActivateDemo(demo);
+          const roundParam = Number(params.get('round'));
+          if (roundParam > 0) {
+            const idx = demo.rounds.findIndex((r) => r.number === roundParam);
+            if (idx >= 0) useStudioStore.getState().selectRound(idx);
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  // Decode shared strat from URL hash (#s=...)
+  const hashStrat = decodeStratFromHash(window.location.hash);
+  if (hashStrat) {
+    useStudioStore.getState().addOrActivateStrat(hashStrat);
+  }
+
+  const tParam = Number(params.get('t'));
+  if (!Number.isNaN(tParam) && params.has('t') && modeParam === 'strat') {
+    useStudioStore.getState().setStratCurrentTime(tParam);
+  }
+
+  if (params.get('present') === '1') {
+    const s = useStudioStore.getState();
+    s.setStratViewMode('present');
+    s.setLeftPanelOpen(false);
+    s.setRightPanelOpen(false);
+  }
+
+  // 2. Listen for postMessage from MkDocs host
+  const onMessage = (ev: MessageEvent) => {
+    const data = ev.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'cs2-tactics:theme') {
+      applyTheme(data.theme || data.scheme);
+    } else if (data.type === 'cs2-tactics:lang' && (data.lang === 'zh' || data.lang === 'en')) {
+      useStudioStore.getState().setLang(data.lang);
+    } else if (data.type === 'cs2-tactics:fullscreen-state' && typeof data.active === 'boolean') {
+      useStudioStore.getState().setIsFullscreen(data.active || Boolean(document.fullscreenElement));
+    } else if (data.type === 'cs2-tactics:load-strat' && data.strat) {
+      useStudioStore.getState().addOrActivateStrat(data.strat);
+    } else if (data.type === 'cs2-tactics:load-demo' && data.demo) {
+      useStudioStore.getState().addOrActivateDemo(data.demo);
+    } else if (data.type === 'cs2-tactics:seek' && typeof data.t === 'number') {
+      useStudioStore.getState().setStratCurrentTime(data.t);
+    }
+  };
+  window.addEventListener('message', onMessage);
+
+  // Also observe same-origin parent body[data-md-color-scheme] directly
+  let parentObserver: MutationObserver | null = null;
+  try {
+    const parentBody = window.parent?.document?.body;
+    if (parentBody && window.self !== window.top) {
+      parentObserver = new MutationObserver(() => {
+        const scheme = parentBody.getAttribute('data-md-color-scheme');
+        if (scheme) applyTheme(scheme);
+      });
+      parentObserver.observe(parentBody, {
+        attributes: true,
+        attributeFilter: ['data-md-color-scheme'],
+      });
+    }
+  } catch {
+    // Ignore cross-origin
+  }
+
+  const onFsChange = () => {
+    useStudioStore.getState().setIsFullscreen(Boolean(document.fullscreenElement));
+  };
+  document.addEventListener('fullscreenchange', onFsChange);
+
+  // Notify host that studio is ready
+  if (window.self !== window.top) {
+    window.parent.postMessage({ type: 'cs2-tactics:ready' }, '*');
+  }
+
+  return () => {
+    window.removeEventListener('message', onMessage);
+    document.removeEventListener('fullscreenchange', onFsChange);
+    parentObserver?.disconnect();
+  };
+}
+
+export function requestHostFullscreen(): void {
+  if (window.self !== window.top) {
+    window.parent.postMessage({ type: 'cs2-tactics:fullscreen' }, '*');
+  }
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}

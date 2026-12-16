@@ -1,0 +1,50 @@
+[
+  {
+    "slug": "dust2",
+    "title": "Dust2战术",
+    "map": "de_dust2",
+    "summary": "支持回合连播、倍速调节（0.25x–4x）、选手第一视角跟随、三模式热力图与数据面板，亦可直接拖入你的 .dem 文件分析；[前往全视口工作台]...",
+    "tags": [
+      "cs2",
+      "dust2"
+    ],
+    "url": "cs2/dust2/",
+    "updatedAt": "2026-12-16T16:23:50.417Z"
+  },
+  {
+    "slug": "mirage",
+    "title": "Mirage战术",
+    "map": "de_mirage",
+    "summary": "点击播放即可观看 5 人同步走位与烟/火/闪配合，右上角可切换全屏或极简矢量地图；[前往全视口工作台](./tactics.md)。",
+    "tags": [
+      "cs2",
+      "mirage"
+    ],
+    "url": "cs2/mirage/",
+    "updatedAt": "2026-12-16T17:04:10.176Z"
+  },
+  {
+    "slug": "nuke",
+    "title": "Nuke战术",
+    "map": "de_nuke",
+    "summary": "顶部可切换 双层并排 / 叠层透视 / 仅上层 / 仅下层 视图（快捷键 L），完整呈现上层 A 区、下层 B 区与 K1 / 铁板转点交火；[...",
+    "tags": [
+      "cs2",
+      "nuke"
+    ],
+    "url": "cs2/nuke/",
+    "updatedAt": "2026-12-15T15:06:36.335Z"
+  },
+  {
+    "slug": "inferno",
+    "title": "Inferno战术",
+    "map": "de_inferno",
+    "summary": "点击播放体验真实香蕉道道具交互、CT 烟 / 棺材烟隔离与 B 包点攻防细节；[前往全视口工作台](./tactics.md)。",
+    "tags": [
+      "cs2",
+      "inferno"
+    ],
+    "url": "cs2/inferno/",
+    "updatedAt": "2026-12-15T15:06:36.401Z"
+  }
+]

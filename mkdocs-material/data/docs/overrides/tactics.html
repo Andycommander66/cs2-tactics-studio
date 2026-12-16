@@ -1,0 +1,327 @@
+{% extends "main.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <style>
+    html,
+    body {
+      overflow: hidden !important;
+      height: 100%;
+    }
+    .md-main {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .md-main__inner {
+      flex: 1;
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      min-height: 0;
+    }
+    .md-sidebar,
+    .md-footer {
+      display: none !important;
+    }
+    .md-content {
+      flex: 1;
+      max-width: 100%;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .md-content__inner {
+      flex: 1;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .md-content__inner::before {
+      display: none;
+    }
+    body.cs2-immersive .md-header,
+    body.cs2-immersive .md-tabs {
+      display: none !important;
+    }
+    #cs2-workbench-nav {
+      height: 38px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--cs2-border, rgba(23, 22, 20, 0.12));
+      background: var(--cs2-surface, #fdfcfa);
+      color: var(--md-default-fg-color, #171614);
+      font-size: 12.5px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .cs2-wb-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cs2-wb-link {
+      display: inline-flex;
+      align-items: center;
+      height: 27px;
+      padding: 0 11px;
+      border-radius: 6px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--md-default-fg-color--light, #5c5952);
+      transition: background-color 0.15s, color 0.15s;
+    }
+    .cs2-wb-link:hover {
+      background: var(--cs2-surface-2, rgba(23, 22, 20, 0.06));
+      color: var(--md-default-fg-color, #171614);
+    }
+    .cs2-wb-link.is-active {
+      background: var(--cs2-accent-soft, rgba(201, 74, 41, 0.12));
+      border: 1px solid var(--cs2-accent-border, rgba(201, 74, 41, 0.35));
+      color: var(--cs2-accent, #c94a29);
+      font-weight: 700;
+    }
+    .cs2-wb-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--cs2-border, rgba(23, 22, 20, 0.14));
+      margin: 0 2px;
+    }
+    #cs2-immersive-toggle {
+      display: inline-flex;
+      align-items: center;
+      height: 27px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid var(--cs2-border-strong, rgba(23, 22, 20, 0.2));
+      background: transparent;
+      color: var(--md-default-fg-color, #171614);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    }
+    #cs2-immersive-toggle:hover {
+      border-color: var(--cs2-accent, #c94a29);
+      color: var(--cs2-accent, #c94a29);
+    }
+    body.cs2-immersive #cs2-immersive-toggle {
+      background: var(--cs2-accent, #c94a29);
+      border-color: var(--cs2-accent, #c94a29);
+      color: #fdfcfa;
+    }
+    #cs2-tactics-workbench-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 400px;
+      overflow: hidden;
+      background: #111110;
+    }
+    #cs2-tactics-workbench-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #111110;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  {% set app_url = page.meta.tactics_app_url | default('/apps/cs2-tactics/index.html') %}
+  {% set initial_mode = page.meta.tactics_mode | default('replay') %}
+  {% set is_en = (page and page.url and page.url.startswith('en/')) or (page.meta.tactics_lang == 'en') %}
+  <nav id="cs2-workbench-nav" aria-label="{{ 'CS2 Chapter Switcher' if is_en else 'CS2 章节快速切换' }}">
+    <div class="cs2-wb-links">
+      <a class="cs2-wb-link" href="../">{% if is_en %}← CS2 Hub{% else %}← CS2 总览{% endif %}</a>
+      <span class="cs2-wb-sep" aria-hidden="true"></span>
+      <a class="cs2-wb-link {% if initial_mode != 'notes' %}is-active{% endif %}" href="../tactics/">{% if is_en %}Workbench{% else %}全视口工作台{% endif %}</a>
+      <a class="cs2-wb-link {% if initial_mode == 'notes' %}is-active{% endif %}" href="../editor/">{% if is_en %}Notes Studio{% else %}战术笔记编辑器{% endif %}</a>
+      <a class="cs2-wb-link" href="../dust2/">Dust2</a>
+      <a class="cs2-wb-link" href="../mirage/">Mirage</a>
+      <a class="cs2-wb-link" href="../nuke/">Nuke</a>
+      <a class="cs2-wb-link" href="../inferno/">Inferno</a>
+    </div>
+    <button type="button" id="cs2-immersive-toggle" title="{{ 'Hide / Show site header' if is_en else '隐藏 / 恢复站点顶部栏' }}">
+      {% if is_en %}Immersive{% else %}沉浸全屏{% endif %}
+    </button>
+  </nav>
+
+  <div id="cs2-tactics-workbench-wrap">
+    <div class="cs2-frame-loader" id="cs2-wb-loader" aria-hidden="true">
+      <div class="cs2-frame-radar"><span class="cs2-frame-ring"></span></div>
+      <span>{% if is_en %}Loading Tactical Studio...{% else %}正在启动战术工作台...{% endif %}</span>
+    </div>
+    <iframe
+      id="cs2-tactics-workbench-frame"
+      src="{{ app_url }}?mode={{ initial_mode }}{% if is_en %}&lang=en{% endif %}"
+      allow="fullscreen"
+      loading="eager"
+      title="CS2 Tactical Studio"
+    ></iframe>
+  </div>
+
+  <script>
+    (function () {
+      if (window.__cs2TacticsWorkbenchCleanup) {
+        window.__cs2TacticsWorkbenchCleanup();
+        window.__cs2TacticsWorkbenchCleanup = null;
+      }
+      var wrap = document.getElementById('cs2-tactics-workbench-wrap');
+      var frame = document.getElementById('cs2-tactics-workbench-frame');
+      var navBar = document.getElementById('cs2-workbench-nav');
+      var immBtn = document.getElementById('cs2-immersive-toggle');
+      if (!wrap || !frame) return;
+
+      // Forward URL search parameters (map, mode, strat, demo, round, style, note, view, lang) into workbench iframe
+      try {
+        var pageParams = new URLSearchParams(window.location.search);
+        var forwardKeys = ['map', 'mode', 'strat', 'demo', 'round', 'style', 'note', 'view', 'present', 't', 'lang'];
+        var targetUrl = new URL(frame.getAttribute('src'), window.location.origin);
+        var changed = false;
+        for (var fi = 0; fi < forwardKeys.length; fi++) {
+          var fk = forwardKeys[fi];
+          var fv = pageParams.get(fk);
+          if (fv) {
+            targetUrl.searchParams.set(fk, fv);
+            changed = true;
+          }
+        }
+        if (changed) frame.src = targetUrl.pathname + targetUrl.search;
+      } catch (e) {}
+
+      function fitHeight() {
+        var top = wrap.getBoundingClientRect().top;
+        var h = Math.max(400, Math.floor(window.innerHeight - top));
+        wrap.style.height = h + 'px';
+      }
+
+      function getScheme() {
+        var s = document.body.getAttribute('data-md-color-scheme');
+        if (s === 'default' || s === 'slate') return s;
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'default'
+          : 'slate';
+      }
+
+      function syncTheme() {
+        try {
+          frame.contentWindow.postMessage(
+            { type: 'cs2-tactics:theme', scheme: getScheme() },
+            '*'
+          );
+        } catch (e) {}
+      }
+
+      function syncFullscreenState() {
+        var active =
+          document.body.classList.contains('cs2-immersive') ||
+          Boolean(document.fullscreenElement);
+        try {
+          frame.contentWindow.postMessage(
+            { type: 'cs2-tactics:fullscreen-state', active: active },
+            '*'
+          );
+        } catch (e) {}
+      }
+
+      function hideWbLoader() {
+        var loader = document.getElementById('cs2-wb-loader');
+        if (!loader || loader.dataset.hidden === '1') return;
+        loader.dataset.hidden = '1';
+        loader.classList.add('is-done');
+        window.setTimeout(function () {
+          if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+        }, 320);
+      }
+
+      var wbSafetyTimer = window.setTimeout(hideWbLoader, 3500);
+
+      function onFrameLoad() {
+        fitHeight();
+        syncTheme();
+        syncFullscreenState();
+        window.setTimeout(hideWbLoader, 250);
+      }
+
+      function onImmersiveToggle() {
+        var isEnPage = /^\/en(\/|$)/.test(window.location.pathname) || {{ 'true' if is_en else 'false' }};
+        var on = document.body.classList.toggle('cs2-immersive');
+        if (immBtn) {
+          immBtn.textContent = on
+            ? (isEnPage ? 'Show Header' : '显示顶栏')
+            : (isEnPage ? 'Immersive' : '沉浸全屏');
+        }
+        syncFullscreenState();
+        window.requestAnimationFrame(fitHeight);
+      }
+
+      function onDocFsChange() {
+        syncFullscreenState();
+        window.requestAnimationFrame(fitHeight);
+      }
+
+      fitHeight();
+      window.addEventListener('resize', fitHeight);
+      document.addEventListener('fullscreenchange', onDocFsChange);
+      frame.addEventListener('load', onFrameLoad);
+      if (immBtn) immBtn.addEventListener('click', onImmersiveToggle);
+
+      var headerEl = document.querySelector('.md-header');
+      var ro = window.ResizeObserver ? new ResizeObserver(fitHeight) : null;
+      if (ro && headerEl) ro.observe(headerEl);
+      if (ro && navBar) ro.observe(navBar);
+
+      var observer = new MutationObserver(function () {
+        syncTheme();
+        window.requestAnimationFrame(fitHeight);
+      });
+      observer.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['data-md-color-scheme'],
+      });
+
+      function onWindowMessage(ev) {
+        if (ev.source !== frame.contentWindow || !ev.data) return;
+        if (ev.data.type === 'cs2-tactics:ready') {
+          hideWbLoader();
+          syncTheme();
+          syncFullscreenState();
+        } else if (ev.data.type === 'cs2-tactics:fullscreen') {
+          if (!document.fullscreenElement) {
+            wrap.requestFullscreen && wrap.requestFullscreen();
+          } else {
+            document.exitFullscreen && document.exitFullscreen();
+          }
+        }
+      }
+      window.addEventListener('message', onWindowMessage);
+
+      window.__cs2TacticsWorkbenchCleanup = function () {
+        window.clearTimeout(wbSafetyTimer);
+        document.body.classList.remove('cs2-immersive');
+        observer.disconnect();
+        if (ro) ro.disconnect();
+        if (immBtn) immBtn.removeEventListener('click', onImmersiveToggle);
+        window.removeEventListener('resize', fitHeight);
+        document.removeEventListener('fullscreenchange', onDocFsChange);
+        frame.removeEventListener('load', onFrameLoad);
+        window.removeEventListener('message', onWindowMessage);
+      };
+    })();
+  </script>
+{% endblock %}

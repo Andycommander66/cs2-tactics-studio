@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Material for MkDocs 9.6.8 集成沙箱 — CS2 Tactical Studio</title>
+    <link rel="stylesheet" href="./css/cs2-tactics-embed.css" />
+    <style>
+      :root {
+        --md-header-height: 52px;
+      }
+      body[data-md-color-scheme='slate'] {
+        --host-bg: #1e2129;
+        --host-surface: #262a35;
+        --host-border: #363c4b;
+        --host-text: #e2e8f0;
+        --host-muted: #94a3b8;
+        --md-default-fg-color--lightest: #363c4b;
+      }
+      body[data-md-color-scheme='default'] {
+        --host-bg: #ffffff;
+        --host-surface: #f8fafc;
+        --host-border: #e2e8f0;
+        --host-text: #0f172a;
+        --host-muted: #475569;
+        --md-default-fg-color--lightest: #cbd5e1;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--host-bg);
+        color: var(--host-text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      .md-header {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: var(--md-header-height);
+        background: #0f172a;
+        color: #f8fafc;
+        border-bottom: 1px solid #1e293b;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 20px;
+      }
+      .md-header-nav {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .md-tab {
+        padding: 6px 12px;
+        border-radius: 4px;
+        border: 1px solid #334155;
+        background: transparent;
+        color: #cbd5e1;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .md-tab.active {
+        background: #3b82f6;
+        border-color: #3b82f6;
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .container {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 28px 20px 48px;
+      }
+      .article-meta {
+        color: var(--host-muted);
+        font-size: 13px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 26px;
+      }
+      p {
+        line-height: 1.7;
+        color: var(--host-muted);
+      }
+      code {
+        background: var(--host-surface);
+        border: 1px solid var(--host-border);
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body data-md-color-scheme="slate">
+    <header class="md-header">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <strong style="font-size: 14px; letter-spacing: 0.03em">CS2 Tactical Studio</strong>
+        <span style="font-size: 12px; color: #94a3b8">Material for MkDocs 9.6.8 集成模拟器</span>
+      </div>
+      <div class="md-header-nav">
+        <button class="md-tab active" data-route="mirage">攻略页：Mirage A 爆弹</button>
+        <button class="md-tab" data-route="dust2">复盘页：Dust2 实战 Demo</button>
+        <button class="md-tab" id="theme-toggle">切换明暗主题 (slate/default)</button>
+        <a
+          class="md-tab"
+          href="../dist/index.html"
+          target="_blank"
+          style="text-decoration: none"
+        >全视口工作台 ↗</a>
+      </div>
+    </header>
+
+    <main class="container" id="article-root"></main>
+
+    <script>
+      window.CS2_TACTICS_APP_URL = '../dist/index.html';
+      // Minimal RxJS-like document$ mock matching Material for MkDocs 9.6.8
+      var subscribers = [];
+      window.document$ = {
+        subscribe: function (fn) {
+          subscribers.push(fn);
+          fn();
+        },
+        next: function () {
+          subscribers.forEach(function (fn) {
+            fn();
+          });
+        },
+      };
+    </script>
+    <script src="./js/cs2-tactics-embed.js"></script>
+    <script>
+      var ARTICLES = {
+        mirage:
+          '<h1>Mirage A 区经典一线烟爆弹教学</h1>' +
+          '<div class="article-meta">CS2 战术库 · 兼容 navigation.instant · 主题自动同步</div>' +
+          '<p>在攻略正文中使用声明式 <code>&lt;div class="cs2-tactics-embed"&gt;</code> 标签，即可无刷新内嵌可交互的 2D 动态战术演示：</p>' +
+          '<div class="cs2-tactics-embed" data-mode="strat" data-strat="mirage-a-exec-default" data-style="vector" data-t="7.5" data-height="600px"></div>' +
+          '<p>点击上方时间轴播放完整 5 人同步执行，或点击任意道具点位查看详细投掷说明与瞄点。</p>',
+        dust2:
+          '<h1>Dust2 天梯实战复盘分析 (R1 / R3 / R5 / R8)</h1>' +
+          '<div class="article-meta">由离线 CLI 从 .dem 压缩提取 (.cstec.json.gz)</div>' +
+          '<p>通过 <code>data-src</code> 直接加载静态压缩对局，并用 <code>data-round="3"</code> 精准定位到文章讲解的关键回合：</p>' +
+          '<div class="cs2-tactics-embed" data-mode="replay" data-src="./demos/real-match.cstec.json.gz" data-round="3" data-height="600px"></div>' +
+          '<p>支持切换顶部明暗主题按钮，验证 iframe 内外颜色协调同步、零双滚动条与原生全屏接管。</p>',
+      };
+
+      function renderRoute(key) {
+        document.getElementById('article-root').innerHTML = ARTICLES[key];
+        document.querySelectorAll('[data-route]').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-route') === key);
+        });
+        window.document$.next();
+      }
+
+      document.querySelectorAll('[data-route]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          renderRoute(btn.getAttribute('data-route'));
+        });
+      });
+
+      document.getElementById('theme-toggle').addEventListener('click', function () {
+        var cur = document.body.getAttribute('data-md-color-scheme');
+        document.body.setAttribute('data-md-color-scheme', cur === 'slate' ? 'default' : 'slate');
+      });
+
+      renderRoute('mirage');
+    </script>
+  </body>
+</html>

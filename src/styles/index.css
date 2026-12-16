@@ -1,0 +1,330 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: 'Chakra Petch', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-sheen {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+/* Custom crisp thin scrollbars for side panels */
+.tactical-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.tactical-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.tactical-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tactical-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 3px;
+}
+
+/* Built-in Markdown Notes Studio Preview Prose */
+.cs2-notes-prose {
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.72;
+}
+.cs2-notes-prose h1,
+.cs2-notes-prose h2,
+.cs2-notes-prose h3,
+.cs2-notes-prose h4 {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 1.25em 0 0.55em;
+  line-height: 1.3;
+}
+.cs2-notes-prose h1 {
+  font-size: 1.55em;
+  margin-top: 0;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--border-default);
+}
+.cs2-notes-prose h2 {
+  font-size: 1.22em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cs2-notes-prose p {
+  margin: 0.65em 0;
+}
+.cs2-notes-prose ul,
+.cs2-notes-prose ol {
+  padding-left: 1.45em;
+  margin: 0.6em 0;
+}
+.cs2-notes-prose ul {
+  list-style: disc;
+}
+.cs2-notes-prose ol {
+  list-style: decimal;
+}
+.cs2-notes-prose li {
+  margin: 0.25em 0;
+}
+.cs2-notes-prose code {
+  padding: 0.14em 0.38em;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.86em;
+}
+.cs2-notes-prose pre {
+  padding: 0.85em 1em;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  overflow-x: auto;
+  margin: 0.8em 0;
+}
+.cs2-notes-prose pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cs2-notes-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.9em 0;
+  font-size: 13px;
+  border: 1px solid var(--border-default);
+}
+.cs2-notes-prose th,
+.cs2-notes-prose td {
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+}
+.cs2-notes-prose th {
+  background: var(--bg-elevated);
+  font-weight: 700;
+}
+.cs2-notes-prose blockquote {
+  margin: 0.8em 0;
+  padding: 0.5em 0.9em;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+.cs2-notes-prose .cs2-md-admonition {
+  margin: 0.9em 0;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: var(--accent-dim);
+  overflow: hidden;
+}
+.cs2-notes-prose .cs2-md-admonition-title {
+  padding: 0.45em 0.85em;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cs2-notes-prose .cs2-md-admonition-body {
+  padding: 0.55em 0.85em;
+  font-size: 13px;
+}
+.cs2-notes-prose .cs2-tactics-embed {
+  display: none;
+}
+
+/* Word / Typora Style Tiptap WYSIWYG Document Canvas */
+.cs2-tiptap-editor {
+  min-height: 460px;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.78;
+}
+.cs2-tiptap-editor > *:first-child {
+  margin-top: 0;
+}
+.cs2-tiptap-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-muted);
+  pointer-events: none;
+  height: 0;
+}
+.cs2-tiptap-editor h1,
+.cs2-tiptap-editor h2,
+.cs2-tiptap-editor h3,
+.cs2-tiptap-editor h4 {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.32;
+  margin: 1.35em 0 0.55em;
+}
+.cs2-tiptap-editor h1 {
+  font-size: 1.75em;
+  letter-spacing: -0.02em;
+  padding-bottom: 0.38em;
+  border-bottom: 1px solid var(--border-default);
+}
+.cs2-tiptap-editor h2 {
+  font-size: 1.35em;
+  padding-bottom: 0.28em;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cs2-tiptap-editor h3 {
+  font-size: 1.12em;
+}
+.cs2-tiptap-editor h4 {
+  font-size: 1em;
+}
+.cs2-tiptap-editor p {
+  margin: 0.6em 0;
+}
+.cs2-tiptap-editor a {
+  color: #4da6ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cs2-tiptap-editor ul:not([data-type='taskList']) {
+  list-style: disc;
+  padding-left: 1.5em;
+  margin: 0.55em 0;
+}
+.cs2-tiptap-editor ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+  margin: 0.55em 0;
+}
+.cs2-tiptap-editor li {
+  margin: 0.25em 0;
+}
+.cs2-tiptap-editor ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.2em;
+  margin: 0.6em 0;
+}
+.cs2-tiptap-editor ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.35em 0;
+}
+.cs2-tiptap-editor ul[data-type='taskList'] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.28em;
+  user-select: none;
+  cursor: pointer;
+}
+.cs2-tiptap-editor ul[data-type='taskList'] li > label input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.cs2-tiptap-editor ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+}
+.cs2-tiptap-editor ul[data-type='taskList'] li[data-checked='true'] > div {
+  opacity: 0.58;
+  text-decoration: line-through;
+}
+.cs2-tiptap-editor mark {
+  background: rgba(240, 178, 50, 0.28);
+  color: inherit;
+  padding: 0.08em 0.24em;
+  border-radius: 4px;
+}
+.cs2-tiptap-editor code {
+  padding: 0.14em 0.4em;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.86em;
+}
+.cs2-tiptap-editor pre {
+  padding: 0.9em 1.05em;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  overflow-x: auto;
+  margin: 0.9em 0;
+}
+.cs2-tiptap-editor pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cs2-tiptap-editor blockquote {
+  margin: 0.9em 0;
+  padding: 0.45em 1em;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border-radius: 0 6px 6px 0;
+}
+.cs2-tiptap-editor hr {
+  border: 0;
+  border-top: 1px solid var(--border-default);
+  margin: 1.5em 0;
+}
+.cs2-tiptap-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 13.5px;
+  table-layout: auto;
+}
+.cs2-tiptap-editor th,
+.cs2-tiptap-editor td {
+  border: 1px solid var(--border-default);
+  padding: 0.52em 0.78em;
+  vertical-align: top;
+  min-width: 72px;
+  position: relative;
+}
+.cs2-tiptap-editor th {
+  background: var(--bg-elevated);
+  font-weight: 700;
+  text-align: left;
+}
+.cs2-tiptap-editor .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(77, 166, 255, 0.16);
+  pointer-events: none;
+}
+.cs2-tiptap-editor img {
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 0.8em 0;
+  border: 1px solid var(--border-default);
+}

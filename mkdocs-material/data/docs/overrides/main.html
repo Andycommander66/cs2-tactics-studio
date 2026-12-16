@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <script>
+    (function () {
+      var d = document.documentElement;
+      d.dataset.cs2Lang = /^\/en(\/|$)/.test(window.location.pathname) ? 'en' : 'zh';
+      try {
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (window.self === window.top && !reduced && !window.sessionStorage.getItem('cs2_boot_seen')) {
+          d.classList.add('cs2-boot-active');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    #cs2-boot-splash { display: none; }
+    html.cs2-boot-active #cs2-boot-splash {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      z-index: 10050;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: #141312;
+      color: #f2efe9;
+      clip-path: inset(0 0 0 0);
+      opacity: 1;
+      transition: clip-path 0.44s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.34s ease;
+    }
+    html.cs2-boot-active #cs2-boot-splash.is-leaving {
+      clip-path: inset(0 0 100% 0);
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+{% endblock %}
+
+{% block header %}
+  <div id="cs2-boot-splash" aria-hidden="true">
+    <div class="cs2-boot-inner">
+      <svg class="cs2-boot-mark" width="54" height="54" viewBox="0 0 48 48" fill="none">
+        <path class="cs2-boot-diamond" d="M24 5L43 24L24 43L5 24Z" stroke="#f2efe9" stroke-opacity="0.34" stroke-width="1.6" />
+        <path class="cs2-boot-chevron" d="M14.5 31L24 14.5L33.5 31" stroke="#f2efe9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        <circle class="cs2-boot-dot" cx="24" cy="14.5" r="3" fill="#e0613f" />
+      </svg>
+      <div class="cs2-boot-title">CS2 TACTICAL STUDIO</div>
+      <div class="cs2-boot-bar"><span></span></div>
+    </div>
+  </div>
+  <div id="cs2-route-loader" aria-hidden="true"></div>
+  {{ super() }}
+{% endblock %}

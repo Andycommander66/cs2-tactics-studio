@@ -1,0 +1,134 @@
+:root,
+[data-theme='dark'] {
+  --bg-stage: #0d0d0c;
+  --bg-app: #111110;
+  --bg-panel: #171614;
+  --bg-elevated: #201f1c;
+  --bg-canvas: #141312;
+  --bg-hover: #282623;
+  --bg-active: #302d29;
+
+  --border-subtle: rgba(242, 239, 233, 0.08);
+  --border-default: rgba(242, 239, 233, 0.14);
+  --border-strong: rgba(242, 239, 233, 0.25);
+
+  --text-primary: #f2efe9;
+  --text-secondary: #a6a197;
+  --text-muted: #706c64;
+
+  --ct: #5ea8ed;
+  --ct-dim: rgba(94, 168, 237, 0.15);
+  --ct-border: rgba(94, 168, 237, 0.44);
+
+  --t: #ebb038;
+  --t-dim: rgba(235, 176, 56, 0.15);
+  --t-border: rgba(235, 176, 56, 0.44);
+
+  --accent: #e0613f;
+  --accent-dim: rgba(224, 97, 63, 0.16);
+  --danger: #e5534b;
+  --danger-dim: rgba(229, 83, 75, 0.18);
+  --success: #4ea87c;
+  --warning: #e5a93b;
+
+  --scrollbar-thumb: #35332e;
+
+  /* Adaptive ergonomic density tokens */
+  --tb-h: 44px;
+  --ctl-h: 30px;
+  --ctl-icon: 15px;
+  --rail-w: 52px;
+  --rail-btn: 36px;
+  --play-btn: 32px;
+  --hud-w: 192px;
+  --inspector-w: 228px;
+  --zoom-btn: 30px;
+}
+
+@media (min-width: 1280px) {
+  :root:not([data-embed='1']) {
+    --tb-h: 46px;
+    --ctl-h: 32px;
+    --ctl-icon: 16px;
+    --rail-w: 54px;
+    --rail-btn: 38px;
+    --play-btn: 34px;
+    --hud-w: 204px;
+    --inspector-w: 244px;
+    --zoom-btn: 32px;
+  }
+}
+
+@media (min-width: 1680px) {
+  :root {
+    --tb-h: 52px;
+    --ctl-h: 36px;
+    --ctl-icon: 17px;
+    --rail-w: 58px;
+    --rail-btn: 40px;
+    --play-btn: 38px;
+    --hud-w: 218px;
+    --inspector-w: 256px;
+    --zoom-btn: 36px;
+  }
+}
+
+:root[data-fullscreen='1'] {
+  --tb-h: 56px;
+  --ctl-h: 40px;
+  --ctl-icon: 18px;
+  --rail-w: 64px;
+  --rail-btn: 44px;
+  --play-btn: 42px;
+  --hud-w: 252px;
+  --inspector-w: 272px;
+  --zoom-btn: 40px;
+}
+
+[data-theme='light'] {
+  --bg-stage: #141312;
+  --bg-app: #f6f4ef;
+  --bg-panel: #fdfcfa;
+  --bg-elevated: #ece8df;
+  --bg-canvas: #efebe3;
+  --bg-hover: #e4dfd4;
+  --bg-active: #dad3c6;
+
+  --border-subtle: rgba(23, 22, 20, 0.08);
+  --border-default: rgba(23, 22, 20, 0.14);
+  --border-strong: rgba(23, 22, 20, 0.24);
+
+  --text-primary: #171614;
+  --text-secondary: #5c5952;
+  --text-muted: #8a857b;
+
+  --ct: #2f5d8c;
+  --ct-dim: rgba(47, 93, 140, 0.12);
+  --ct-border: rgba(47, 93, 140, 0.4);
+
+  --t: #b8780c;
+  --t-dim: rgba(184, 120, 12, 0.12);
+  --t-border: rgba(184, 120, 12, 0.4);
+
+  --accent: #c94a29;
+  --accent-dim: rgba(201, 74, 41, 0.12);
+  --danger: #c93b2b;
+  --danger-dim: rgba(201, 59, 43, 0.12);
+  --success: #3f7358;
+  --warning: #b8780c;
+
+  --scrollbar-thumb: #cfc9bc;
+}
+
+html.cs2-studio-theme-anim body,
+html.cs2-studio-theme-anim header,
+html.cs2-studio-theme-anim aside,
+html.cs2-studio-theme-anim button,
+html.cs2-studio-theme-anim select,
+html.cs2-studio-theme-anim input,
+html.cs2-studio-theme-anim [data-testid='notes-studio'] {
+  transition:
+    background-color 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s ease,
+    border-color 0.24s ease;
+}

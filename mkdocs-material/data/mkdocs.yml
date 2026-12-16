@@ -1,0 +1,183 @@
+#[Info]
+site_name: 'CS2 Tactical Studio'
+site_url: https://docs.example.com/
+site_author: Andycommander66
+
+#[UI]
+theme:
+  name: material
+  custom_dir: docs/overrides #覆写路径
+  # font: #谷歌字体，自行搜索
+  #   text: Bitter  #文本字体
+  #   code: Roboto Mono  #代码字体
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+  language: zh
+  palette:
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: 切换至暗色模式
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: 切换至浅色模式
+  features:
+    - announce.dismiss #呈现可标记为由用户读取的临时公告，可以包含一个用于取消当前公告的按钮
+    # - navigation.instant
+    #- header.autohide  #自动隐藏
+    - navigation.tracking #地址栏中的 URL 将自动更新为在目录中突出显示的活动锚点
+    - navigation.tabs #顶级部分将呈现在上面视口标题下方的菜单层中，但在移动设备上保持原样
+    - navigation.tabs.sticky  #启用粘性选项卡后，导航选项卡将锁定在标题下方，并在向下滚动时始终保持可见
+    - navigation.sections #启用部分后，顶级部分在边栏中呈现为1220px以上视口的组，但在移动设备上保持原样
+    - navigation.top # 返回顶部的按钮 在上滑时出现
+    - navigation.footer #页脚将呈现在边栏中，但在移动设备上保持原样
+    - search.suggest # 搜索输入一些字母时推荐补全整个单词
+    - search.highlight # 搜索出的文章关键词加入高亮
+    - search.share #搜索分享按钮
+    - navigation.expand # 打开Tab时左侧目录全部展开
+    - navigation.indexes #启用节索引页后，可以将文档直接附加到节
+    - content.tabs.link
+    - content.tooltips
+    - content.code.copy #代码复制
+    - content.code.annotate
+  icon:
+    repo: fontawesome/brands/github #右上角图标
+    logo: logo
+edit_uri: edit/main/docs # 编辑按钮跳转的链接
+repo_url: https://github.com/Andycommander66/cs2-tactics-studio # 右上角仓库链接
+repo_name: Andycommander66/cs2-tactics-studio # 右上角显示名称
+copyright: Copyright &copy; 2025 Andycommander66 · MIT License # 左下角版权声明
+extra:
+  generator: true # 是否显示“Material for MkDocs”
+  alternate:
+    - name: 简体中文
+      link: /
+      lang: zh
+    - name: English
+      link: /en/
+      lang: en
+  icp:
+    text: 'ICP 备案号占位（可在 mkdocs.yml 修改或清空）'
+    url: https://beian.miit.gov.cn/
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Andycommander66/cs2-tactics-studio
+      name: GitHub Repository
+
+
+
+# [Navigtion]
+nav:
+  - 主页: index.md
+  - 标签: tag.md
+  - CS2:
+    - cs2/index.md
+    - 全视口战术工作台: cs2/tactics.md
+    - 战术笔记编辑器: cs2/editor.md
+    - Dust2战术: cs2/dust2.md
+    - Mirage战术: cs2/mirage.md
+    - Nuke战术: cs2/nuke.md
+    - Inferno战术: cs2/inferno.md
+
+
+
+
+hooks:
+  - docs/overrides/hooks/i18n_site.py
+
+plugins:
+  - search #搜索配置
+  - blog: #博客配置
+      post_date_format: full #时间
+      draft: true
+      draft_if_future_date: true #自动将具有未来日期的帖子标记为草稿
+      post_readtime: true
+      post_readtime_words_per_minute: 265 #计算帖子的阅读时间时读者每分钟预计阅读的字数
+      post_url_format: "{date}/{slug}"
+      # categories_slugify: !!python/object/apply:pymdownx.slugs.slugify
+      #   kwds:
+      #     case: lower
+      pagination_url_format: "page/{page}"
+      authors_file: "{blog}/.authors.yml" #作者信息
+  - tags
+
+
+markdown_extensions: #详见https://squidfunk.github.io/mkdocs-material/setup/extensions/python-markdown-extensions/ 和 https://squidfunk.github.io/mkdocs-material/setup/extensions/python-markdown/
+  - abbr
+  - attr_list
+  - admonition
+  - def_list
+  - footnotes
+  - md_in_html
+  # - meta # 支持Markdown文件上方自定义标题标签等
+  - pymdownx.caret
+  - pymdownx.betterem
+  - pymdownx.critic
+  - pymdownx.details
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.snippets
+  - pymdownx.smartsymbols
+  - pymdownx.tilde
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format:
+            !!python/name:pymdownx.superfences.fence_code_format # 代码块高亮插件
+  - pymdownx.arithmatex: # latex支持
+      generic: true
+  - toc:
+      permalink: true # 固定标题位置为当前位置
+  - pymdownx.highlight: # 代码块高亮
+      anchor_linenums: true
+      linenums: true # 显示行号
+      # auto_title: true # 显示编程语言名称
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  # - markdown.extensions.toc:
+  #     slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}
+  #     permalink: "\ue157"
+
+extra_javascript:
+  - javascripts/extra.js #自定义javascript
+  - javascripts/cs2-tactics-embed.js #CS2 2D战术复盘与演示嵌入
+  - javascripts/cs2-motion.js #滚动叙事、悬停菜单与微交互引擎
+  - javascripts/mathjax.js #Latex支持
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js #Latex支持
+  # - ckplayer/js/ckplayer.js #播放器配置
+  # - https://cdn.jsdelivr.net/npm/gitalk@latest/dist/gitalk.min.js  #gitalk支持
+  # - https://cdn.jsdelivr.net/npm/mermaid@10.0.2/dist/add-html-label-6e56ed67.min.js
+
+extra_css:
+  - stylesheets/extra.css # 自定义CSS
+  - stylesheets/cs2-site-theme.css # 现代 CS2 视觉风格改版
+  - stylesheets/cs2-tactics-embed.css #CS2 2D战术容器样式
+  - stylesheets/customize.css # 搜索圆角优化
+  # - assets/stylesheets/portfolio.css
+  # - stylesheets/video.css #播放器可选配置
+  # - https://cdn.jsdelivr.net/npm/gitalk@latest/dist/gitalk.css #gitalk支持
+  # - ckplayer/css/ckplayer.css   #播放器配置
+  # - https://cdn.staticfile.org/font-awesome/4.7.0/css/font-awesome.css # font-awesome表情支持
+  # - https://cdnjs.cloudflare.com/ajax/libs/social-share.js/1.0.16/css/share.min.css  #分享支持
+
+  # - https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.1.0/style.css #字体
+  # - stylesheets/ziti.css  #字体
+  # - https://cdn.jsdelivr.net/npm/lxgw-wenkai-lite-webfont@1.1.0/style.css #字体
+  # - https://cdn.jsdelivr.net/npm/lxgw-wenkai-tc-webfont@1.0.0/style.css  #字体
+  # - https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.1.0/style.css  #字体
+
+
+# hooks:
+  # - docs/overrides/hooks/socialmedia.py

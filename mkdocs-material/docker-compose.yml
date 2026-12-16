@@ -1,0 +1,21 @@
+networks:
+    1panel-network:
+        external: true
+services:
+    mkdocs-material:
+        container_name: ${CONTAINER_NAME}
+        deploy:
+            resources:
+                limits:
+                    cpus: ${CPUS}
+                    memory: ${MEMORY_LIMIT}
+        image: squidfunk/mkdocs-material:9.6.8
+        labels:
+            createdBy: Apps
+        networks:
+            - 1panel-network
+        ports:
+            - ${HOST_IP}:${PANEL_APP_PORT_HTTP}:8000
+        restart: always
+        volumes:
+            - ./data:/docs

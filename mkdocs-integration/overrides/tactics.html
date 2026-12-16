@@ -1,0 +1,135 @@
+{% extends "main.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <style>
+    html,
+    body {
+      overflow: hidden !important;
+      height: 100%;
+    }
+    .md-main {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .md-main__inner {
+      flex: 1;
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      min-height: 0;
+    }
+    .md-sidebar,
+    .md-footer {
+      display: none !important;
+    }
+    .md-content {
+      flex: 1;
+      max-width: 100%;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .md-content__inner {
+      flex: 1;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .md-content__inner::before {
+      display: none;
+    }
+    #cs2-tactics-workbench-wrap {
+      width: 100%;
+      height: calc(100dvh - 96px);
+      overflow: hidden;
+      background: #0b0e13;
+    }
+    #cs2-tactics-workbench-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #0b0e13;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  {% set app_url = page.meta.tactics_app_url | default('/apps/cs2-tactics/index.html') %}
+  {% set initial_mode = page.meta.tactics_mode | default('replay') %}
+  <div id="cs2-tactics-workbench-wrap">
+    <iframe
+      id="cs2-tactics-workbench-frame"
+      src="{{ app_url }}?mode={{ initial_mode }}"
+      allow="fullscreen"
+      loading="eager"
+      title="CS2 Tactical Studio"
+    ></iframe>
+  </div>
+
+  <script>
+    (function () {
+      var wrap = document.getElementById('cs2-tactics-workbench-wrap');
+      var frame = document.getElementById('cs2-tactics-workbench-frame');
+      if (!wrap || !frame) return;
+
+      function fitHeight() {
+        var top = wrap.getBoundingClientRect().top;
+        var h = Math.max(420, Math.floor(window.innerHeight - top));
+        wrap.style.height = h + 'px';
+      }
+
+      function getScheme() {
+        var s = document.body.getAttribute('data-md-color-scheme');
+        if (s === 'default' || s === 'slate') return s;
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'default'
+          : 'slate';
+      }
+
+      function syncTheme() {
+        try {
+          frame.contentWindow.postMessage(
+            { type: 'cs2-tactics:theme', scheme: getScheme() },
+            '*'
+          );
+        } catch (e) {}
+      }
+
+      fitHeight();
+      window.addEventListener('resize', fitHeight);
+      frame.addEventListener('load', function () {
+        fitHeight();
+        syncTheme();
+      });
+
+      var observer = new MutationObserver(syncTheme);
+      observer.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['data-md-color-scheme'],
+      });
+
+      window.addEventListener('message', function (ev) {
+        if (ev.source !== frame.contentWindow || !ev.data) return;
+        if (ev.data.type === 'cs2-tactics:ready') {
+          syncTheme();
+        } else if (ev.data.type === 'cs2-tactics:fullscreen') {
+          if (!document.fullscreenElement) {
+            wrap.requestFullscreen && wrap.requestFullscreen();
+          } else {
+            document.exitFullscreen && document.exitFullscreen();
+          }
+        }
+      });
+    })();
+  </script>
+{% endblock %}

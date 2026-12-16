@@ -1,0 +1,17 @@
+node_modules/
+dist/
+test-demos/
+.venv-mkdocs/
+mkdocs-material/data/site/
+mkdocs-material/data/docs/apps/cs2-tactics/
+mkdocs-material/data/docs/assets/notes-raw/
+tmp-qa/
+__pycache__/
+*.pyc
+*.dem
+*.dem.bz2
+*.dem.zst
+*.local
+.env
+.env.*
+!.env.example

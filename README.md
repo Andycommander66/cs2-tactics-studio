@@ -1,0 +1,165 @@
+<div align="center">
+
+# CS2 Tactical Studio · 2D 复盘与战术笔记工作台
+
+简体中文 | [English](./README.en.md)
+
+**纯浏览器本地解析 `.dem` 录像 · 动画战术沙盘 · 类 Word 所见即所得 Markdown 战术笔记工作台**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-C94A29.svg)](./LICENSE)
+[![Material for MkDocs](https://img.shields.io/badge/MkDocs--Material-9.6.8-2F5D8C.svg)](https://squidfunk.github.io/mkdocs-material/)
+[![Node](https://img.shields.io/badge/Node.js-20%2B-3F7358.svg)](https://nodejs.org/)
+
+</div>
+
+---
+
+## 项目简介
+
+**CS2 Tactical Studio** 是一套面向 **CS2 战队复盘、战术推演与个人战术知识库（基于 Material for MkDocs 9.6.8）** 的一体化开源工具：
+
+- **纯前端 2D Demo 复盘播放器**：
+  - 浏览器本地 Web Worker 直接解析 `.dem` 对局录像，无需后端上传；内置全 9 张主力地图（Mirage、Dust II、Inferno、Nuke、Ancient、Anubis、Train、Overpass、Vertigo）的**实景雷达与极简平面底图**双风格无缝切换。
+  - 完整还原玩家视野、血量/护甲/武器/道具状态、击杀提示（含爆头/穿烟/盲狙/盲杀）、回合连播、0.25x–4x 倍速、第一视角跟随、三模式热力图与测距尺。
+  - 精准呈现烟雾弹扩散、**手雷炸烟开孔**、**燃烧瓶沿地面蔓延**与**烟雾灭火**，并支持 Nuke / Vertigo / Train **上下双层视图切换**（并排 / 叠层 / 仅上层 / 仅下层）。
+- **动态战术板（Strat Board & Animator）**：
+  - 支持 1–5 号位同步走位、沿地图走廊自动绕开墙体寻路与一键时间校准。
+  - 按 `1–4` 直接从站位拖向落点生成实时投掷轨迹与生效效果，支持分阶段时间轴编排、瞄点说明卡、画笔/箭头/控图区域绘制以及 PNG / WebM 视频导出。
+- **内置类 Word Markdown 战术笔记工作台（Notes Studio）**：
+  - 基于 Tiptap v3 + Turndown 构建 **Typora / Word 风格所见即所得直接编辑体验**，支持大纲树实时跳转、粗斜/高亮/代码/可勾选待办清单、动态表格增删行列、提示框与源码双栏对照。
+  - **内置图床 & 剪贴板粘贴**：支持本地上传或 `Ctrl+V` 截图粘贴自动压缩存入内置图床（服务端直写 `docs/assets/uploads/`，静态部署降级浏览器压缩持久化），彻底摆脱第三方外部图床。
+  - 在编辑器中点击「插入当前战术板」或「插入当前复盘回合」，即可将交互式 CS2 沙盘卡片直接嵌入 Markdown 文章，保存后同步更新顶栏导航与战术中心。
+- **双模无缝同步 · 中英双语 · 双主题融合**：
+  - 同时支持 **Docker / 服务端实时写入（`/api/notes` 自动更新 `docs/cs2/` 并重建 MkDocs）** 与 **GitHub Pages 纯静态浏览器本地同步**，全站支持 **简体中文 / English (`/en/`)** 与工作台右上角 `中/EN` 实时切换，且自动同步 MkDocs 亮色（Warm Stone）/ 暗色（Matte Obsidian）主题。
+
+---
+
+## 快速开始
+
+### 方式一：Docker Compose 一键部署（推荐 · Linux & Windows 通用）
+
+```bash
+# 1. 克隆仓库
+git clone https://github.com/Andycommander66/cs2-tactics-studio.git
+cd cs2-tactics-studio
+
+# 2. 复制环境变量配置（公网部署强烈建议设置 NOTES_SYNC_TOKEN 编辑口令）
+cp .env.example .env
+
+# 3. 构建并后台启动（含 Nginx + MkDocs 9.6.8 + 笔记实时同步服务）
+docker compose up -d --build
+```
+
+启动完成后访问 `http://localhost:8080`（默认端口可在 `.env` 中通过 `PORT` 修改）。
+
+### 方式二：本地开发与构建（Node.js 20+ & Python 3.10+）
+
+> **Windows PowerShell**：请使用 `npm.cmd` / `npx.cmd` 与 `;` 分隔命令；完整 Linux `systemd` 与 Windows 部署指南请见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
+
+```bash
+# 1. 安装前端依赖并打包工作台至 MkDocs 文档目录
+npm ci
+npm run build
+npm run sync:mkdocs
+
+# 2. 创建 Python 虚拟环境并安装 MkDocs Material 9.6.8
+python -m venv .venv-mkdocs
+# Linux / macOS: .venv-mkdocs/bin/pip install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3
+# Windows:       .venv-mkdocs\Scripts\pip.exe install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3
+
+# 3. 本地预览完整文档站点（默认端口 8000）
+cd mkdocs-material/data
+../../.venv-mkdocs/bin/mkdocs serve -a 127.0.0.1:8000
+```
+
+如需同时启用 **内置 Markdown 笔记直接写回磁盘**，可另起终端启动：
+
+```bash
+# 端口默认 3001，生产环境配合 Nginx 将 /api/notes 反代至此端口（详见 deploy/nginx.conf）
+NOTES_SYNC_TOKEN="your-secret-token" npm run notes-server
+```
+
+---
+
+## 配置与定制说明
+
+### 1. 修改站点信息、备案号与仓库地址
+
+编辑 [`mkdocs-material/data/mkdocs.yml`](./mkdocs-material/data/mkdocs.yml)：
+
+```yaml
+site_name: 'CS2 Tactical Studio'
+site_url: https://your-domain.example/
+site_author: YourName
+repo_url: https://github.com/YourName/cs2-tactics-studio
+copyright: Copyright &copy; 2025 YourName · MIT License
+extra:
+  icp:
+    text: '' # 填写你的备案号，或留空以隐藏
+    url: https://beian.miit.gov.cn/
+```
+
+### 2. 在任意 Markdown 文章中嵌入交互沙盘
+
+在 `mkdocs-material/data/docs/cs2/` 任意 `.md` 页面（或内置编辑器内点击一键插入）粘贴如下标签即可：
+
+```html
+<!-- 嵌入内置动态战术板（只读演示模式） -->
+<div class="cs2-tactics-embed"
+     data-mode="strat"
+     data-map="de_mirage"
+     data-strat="mirage-a-exec-default"
+     data-present="1"
+     data-style="official"
+     data-t="7.5"
+     data-height="580px"></div>
+
+<!-- 嵌入本地 .cstec.json.gz 复盘录像并跳转至第 4 回合 -->
+<div class="cs2-tactics-embed"
+     data-mode="replay"
+     data-src="./demos/inferno-real.cstec.json.gz"
+     data-round="4"
+     data-style="official"
+     data-height="620px"></div>
+```
+
+| 属性 | 说明 | 示例值 |
+| --- | --- | --- |
+| `data-mode` | 模块类型：`replay`（复盘） / `strat`（战术板） | `strat` |
+| `data-map` | 初始地图 ID | `de_mirage`、`de_nuke` |
+| `data-strat` / `data-demo` | 内置战术或复盘 ID | `mirage-a-exec-default` |
+| `data-src` | 外部 `.cstec.json.gz` 或 `.strat.json` 路径 | `./demos/inferno-real.cstec.json.gz` |
+| `data-round` / `data-t` | 复盘起始回合号 / 战术板起始秒数 | `4` / `7.5` |
+| `data-style` | 底图风格：`official`（实景） / `vector`（极简） | `official` |
+| `data-present` | 设为 `1` 时隐藏编辑栏，专注演示讲解 | `1` |
+| `data-height` | 嵌入容器高度 | `580px` |
+
+---
+
+## 目录结构
+
+```text
+├── src/                        # React 19 + TypeScript 前端核心（复盘引擎 / 战术板 / 类 Word 笔记工作台）
+│   ├── components/notes/       # Tiptap v3 自定义 CS2 沙盘卡片与提示框节点
+│   ├── engine/                 # 坐标映射、道具物理、C4 状态机与路径规划引擎
+│   └── utils/                  # .dem 解析调度、Markdown 双向编解码与笔记同步逻辑
+├── server/                     # 零外部依赖 Node.js Markdown 实时同步后端（/api/notes）
+├── tools/                      # build-vector-maps / convert-demo / sync-mkdocs / e2e-verify
+├── mkdocs-material/data/       # Material for MkDocs 9.6.8 文档配置、主题覆写与战术笔记源文件
+├── deploy/                     # 生产 Nginx 配置与 Docker 容器启动脚本
+├── Dockerfile & docker-compose.yml
+└── DEPLOYMENT.md               # Docker / Linux / Windows / 纯静态详细部署手册
+```
+
+---
+
+## 测试与质量保障
+
+```bash
+npm run typecheck   # TypeScript 严格类型检查
+npm run test        # Vitest 44 项核心单测（坐标、道具、状态机、Markdown 编解码、图床与同步校验）
+npm run build       # Vite 生产打包
+npm run sync:mkdocs # 同步静态资源与笔记索引清单到 MkDocs
+```
+
+更多生产运维、HTTPS 反代、systemd 与 Windows 部署步骤请阅读 **[DEPLOYMENT.md](./DEPLOYMENT.md)**。
