@@ -9,7 +9,7 @@ COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src
 COPY tools/sync-mkdocs.mjs ./tools/sync-mkdocs.mjs
-COPY server/notes-sync-server.mjs ./server/notes-sync-server.mjs
+COPY server ./server
 COPY mkdocs-material/data ./mkdocs-material/data
 
 RUN npm run build && npm run sync:mkdocs
