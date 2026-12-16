@@ -95,11 +95,11 @@ export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
   return (
     <div
       data-testid="match-stats-drawer"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-4xl max-h-[86vh] rounded border shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl max-h-[88dvh] rounded border shadow-2xl flex flex-col overflow-hidden"
         style={{
           backgroundColor: 'var(--bg-panel)',
           borderColor: 'var(--border-strong)',

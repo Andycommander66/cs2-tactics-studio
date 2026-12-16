@@ -48,7 +48,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
   const activePhase = currentPhaseIdx >= 0 ? strat.phases[currentPhaseIdx] : strat.phases[0];
 
   const startHorizontalDrag = (
-    e: React.MouseEvent,
+    e: React.PointerEvent,
     onMoveTime: (newSec: number) => void,
     onDone?: () => void
   ) => {
@@ -61,10 +61,11 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
       const frac = Math.min(1, Math.max(0, (cx - rect.left) / Math.max(1, rect.width)));
       return Math.round(frac * duration * 10) / 10;
     };
-    const handleMove = (me: MouseEvent) => onMoveTime(computeTime(me.clientX));
+    const handleMove = (pe: PointerEvent) => onMoveTime(computeTime(pe.clientX));
     const cleanup = () => {
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
       dragCleanupRef.current = null;
     };
     const handleUp = () => {
@@ -72,21 +73,22 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
       onDone?.();
     };
     dragCleanupRef.current = cleanup;
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
   };
 
   return (
     <footer
       data-testid="strat-timeline"
-      className="shrink-0 border-t px-3 py-2 flex flex-col gap-1.5 z-20"
+      className="shrink-0 border-t px-2 sm:px-3 py-1.5 sm:py-2 flex flex-col gap-1.5 z-20"
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',
       }}
     >
-      {/* Top Row: Playback, Phase Jumps, Scrubber, Speed */}
-      <div className="flex items-center gap-2.5">
+      {/* Top Row on Desktop; 2 Clean Rows on Mobile (<640px) so multi-track scrubber gets full width */}
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2.5 min-w-0">
         <div className="flex items-center gap-1 shrink-0">
           <TacticalTooltip placement="top" title={isPlaying ? '暂停演示' : '播放战术演示'} shortcut="Space">
             <button
@@ -166,7 +168,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
               }`}
               title="点击循环/取消循环当前战术阶段"
             >
-              <span>{activePhase ? activePhase.title : '阶段'}</span>
+              <span className="max-w-[78px] sm:max-w-[180px] truncate">{activePhase ? activePhase.title : '阶段'}</span>
               {activePhase && loopPhaseId === activePhase.id && <Repeat className="w-2.5 h-2.5" />}
             </button>
             <button
@@ -214,15 +216,29 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
           </div>
         )}
 
-        <div className="font-mono-num text-xs font-semibold w-24 shrink-0">
-          {currentTime.toFixed(1)}s <span className="text-[var(--text-muted)]">/ {duration}s</span>
+        <div className="font-mono-num text-[11px] sm:text-xs font-semibold ml-auto sm:ml-0 w-14 sm:w-24 shrink-0 text-right sm:text-left">
+          {currentTime.toFixed(1)}s <span className="text-[var(--text-muted)] hidden sm:inline">/ {duration}s</span>
         </div>
+
+        {/* Speed (shown on row 1 right side on phones; rightmost on sm+) */}
+        <button
+          type="button"
+          onClick={() => {
+            const spList = [0.5, 1, 1.5, 2];
+            const idx = spList.indexOf(playbackSpeed);
+            setPlaybackSpeed(spList[(idx + 1) % spList.length]);
+          }}
+          className="sm:hidden h-[var(--ctl-h)] px-2 rounded border font-mono-num text-[11px] font-bold shrink-0 bg-[#F0B232]/20 border-[#F0B232]/60 text-[#F0B232]"
+          title="切换播放倍速"
+        >
+          {playbackSpeed}x
+        </button>
 
         {/* Interactive Multi-Track Scrubber */}
         <div
           ref={trackRef}
-          className="relative flex-1 cursor-pointer select-none"
-          onMouseDown={(e) => {
+          className="relative order-3 sm:order-none basis-full sm:basis-auto sm:flex-1 min-w-0 cursor-pointer select-none touch-none"
+          onPointerDown={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const seekTo = (cx: number) => {
               const frac = Math.min(1, Math.max(0, (cx - rect.left) / Math.max(1, rect.width)));
@@ -285,7 +301,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                   {actor.keyframes.map((kf, kIdx) => (
                     <div
                       key={kIdx}
-                      onMouseDown={(e) => {
+                      onPointerDown={(e) => {
                         if (stratViewMode !== 'edit') return;
                         const beforeDoc = useStudioStore
                           .getState()
@@ -329,7 +345,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                     <div
                       key={u.id}
                       data-testid={`timeline-util-${u.id}`}
-                      onMouseDown={(e) => {
+                      onPointerDown={(e) => {
                         if (stratViewMode !== 'edit') return;
                         const beforeDoc = useStudioStore
                           .getState()
@@ -394,9 +410,9 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
           </div>
         </div>
 
-        {/* Speed */}
+        {/* Desktop Speed Bar */}
         <div
-          className="flex items-center p-0.5 rounded border shrink-0"
+          className="hidden sm:flex items-center p-0.5 rounded border shrink-0"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-subtle)',

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { initMkDocsBridge } from './bridge/mkdocsBridge';
+import { useViewport } from './hooks/useViewport';
 import { Killfeed } from './components/Killfeed';
 import { MatchStatsDrawer } from './components/MatchStatsDrawer';
 import { ExportModal, ShortcutsModal } from './components/Modals';
@@ -48,10 +49,25 @@ export function App() {
 
   const leftPanelOpen = useStudioStore((s) => s.leftPanelOpen);
   const rightPanelOpen = useStudioStore((s) => s.rightPanelOpen);
+  const setLeftPanelOpen = useStudioStore((s) => s.setLeftPanelOpen);
+  const setRightPanelOpen = useStudioStore((s) => s.setRightPanelOpen);
   const stratViewMode = useStudioStore((s) => s.stratViewMode);
   const followPlayerId = useStudioStore((s) => s.followPlayerId);
   const setFollowPlayerId = useStudioStore((s) => s.setFollowPlayerId);
   const setIsRecordingVideo = useStudioStore((s) => s.setIsRecordingVideo);
+  const { isCompact, isTabletOrSmaller } = useViewport();
+
+  const toggleCtHudDrawer = useCallback(() => {
+    const next = !leftPanelOpen;
+    setLeftPanelOpen(next);
+    if (next && isCompact) setRightPanelOpen(false);
+  }, [leftPanelOpen, isCompact, setLeftPanelOpen, setRightPanelOpen]);
+
+  const toggleTHudDrawer = useCallback(() => {
+    const next = !rightPanelOpen;
+    setRightPanelOpen(next);
+    if (next && isCompact) setLeftPanelOpen(false);
+  }, [rightPanelOpen, isCompact, setLeftPanelOpen, setRightPanelOpen]);
 
   const [hudPlayers, setHudPlayers] = useState<InterpolatedPlayer[]>([]);
   const [activeUtilityType, setActiveUtilityType] = useState<GrenadeType>('smoke');
@@ -373,6 +389,19 @@ export function App() {
         <NotesStudio />
       ) : (
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
+        {/* Drawer Backdrop on Compact / Tablet */}
+        {isTabletOrSmaller &&
+          ((leftPanelOpen && (mode === 'replay' || (mode === 'strat' && stratViewMode === 'edit'))) ||
+            (rightPanelOpen && (mode === 'replay' || (mode === 'strat' && stratViewMode === 'edit')))) && (
+            <div
+              className="absolute inset-0 z-30 bg-black/45"
+              onClick={() => {
+                setLeftPanelOpen(false);
+                setRightPanelOpen(false);
+              }}
+            />
+          )}
+
         {/* Left Panel */}
         {leftPanelOpen && mode === 'replay' && activeDemo && (
           <TeamHud
@@ -382,6 +411,8 @@ export function App() {
             killsByPlayer={killsByPlayer}
             deathsByPlayer={deathsByPlayer}
             assistsByPlayer={assistsByPlayer}
+            isOverlay={isTabletOrSmaller}
+            onClose={() => setLeftPanelOpen(false)}
           />
         )}
         {leftPanelOpen && mode === 'strat' && stratViewMode === 'edit' && (
@@ -390,6 +421,8 @@ export function App() {
             setActiveUtilityType={setActiveUtilityType}
             onSnapshotPng={handleSnapshotPng}
             onToggleRecordWebm={handleToggleRecordWebm}
+            isOverlay={isTabletOrSmaller}
+            onClose={() => setLeftPanelOpen(false)}
           />
         )}
 
@@ -408,9 +441,9 @@ export function App() {
             onOpenLineupLightbox={(url, title) => setLightboxImg({ url, title })}
           />
 
-          {/* Top-Center Broadcast OB HUD (Replay Mode) */}
+          {/* Top-Center Broadcast OB HUD (Replay Mode — visible on all screen sizes, clickable CT/T HUD triggers) */}
           {mode === 'replay' && activeDemo && activeRound && (
-            <div className="hidden sm:block absolute top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+            <div className="absolute top-2 sm:top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
               <ReplayBroadcastHud
                 demo={activeDemo}
                 round={activeRound}
@@ -418,13 +451,15 @@ export function App() {
                 players={hudPlayers}
                 followPlayerId={followPlayerId}
                 onClearFollow={() => setFollowPlayerId(null)}
+                onToggleCtHud={toggleCtHudDrawer}
+                onToggleTHud={toggleTHudDrawer}
               />
             </div>
           )}
 
           {/* Top-Right Killfeed Overlay (Replay Mode) */}
           {mode === 'replay' && activeDemo && activeRound && (
-            <div className="absolute top-3 right-3 z-10">
+            <div className="absolute top-12 sm:top-3 right-2 sm:right-3 z-10">
               <Killfeed
                 demo={activeDemo}
                 events={activeRound.events}
@@ -437,9 +472,9 @@ export function App() {
             </div>
           )}
 
-          {/* Top-Left Compact Status Pill */}
+          {/* Top-Left Compact Status Pill (hidden on phones to prevent overlapping Broadcast HUD) */}
           <div
-            className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded border font-mono-num text-[11px] flex items-center gap-2 pointer-events-none"
+            className="hidden sm:flex absolute top-3 left-3 z-10 px-2.5 py-1 rounded border font-mono-num text-[11px] items-center gap-2 pointer-events-none"
             style={{
               backgroundColor: 'rgba(11, 14, 19, 0.84)',
               borderColor: 'var(--border-default)',
@@ -473,12 +508,16 @@ export function App() {
             killsByPlayer={killsByPlayer}
             deathsByPlayer={deathsByPlayer}
             assistsByPlayer={assistsByPlayer}
+            isOverlay={isTabletOrSmaller}
+            onClose={() => setRightPanelOpen(false)}
           />
         )}
         {rightPanelOpen && mode === 'strat' && stratViewMode === 'edit' && activeStrat && (
           <StratInspector
             strat={activeStrat}
             onZoomImage={(url, title) => setLightboxImg({ url, title })}
+            isOverlay={isTabletOrSmaller}
+            onClose={() => setRightPanelOpen(false)}
           />
         )}
       </div>

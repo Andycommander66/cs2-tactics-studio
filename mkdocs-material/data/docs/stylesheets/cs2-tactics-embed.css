@@ -69,3 +69,12 @@
 @keyframes cs2-radar-spin {
   to { transform: rotate(360deg); }
 }
+
+@media (max-width: 640px) {
+  .cs2-tactics-embed {
+    min-height: 340px;
+    height: min(62dvh, 420px) !important;
+    margin: 0.85rem 0 1.1rem;
+    border-radius: 8px;
+  }
+}

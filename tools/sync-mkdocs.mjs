@@ -53,7 +53,7 @@ export async function generateNotesManifest() {
   }
 
   // Keep featured map notes first in clean order, newest custom notes after
-  const featuredOrder = ['dust2', 'mirage', 'nuke', 'inferno'];
+  const featuredOrder = ['dust2', 'mirage', 'nuke', 'inferno', 'ancient', 'anubis'];
   manifest.sort((a, b) => {
     const ia = featuredOrder.indexOf(a.slug);
     const ib = featuredOrder.indexOf(b.slug);
@@ -63,8 +63,12 @@ export async function generateNotesManifest() {
     return b.updatedAt.localeCompare(a.updatedAt);
   });
 
+  const syncApiEnabled =
+    process.env.ENABLE_NOTES_SYNC_API === '1' ||
+    process.env.ENABLE_NOTES_SYNC_API === 'true';
+
   await fs.writeFile(path.join(ASSETS_DIR, 'cs2-notes-manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
-  await fs.writeFile(path.join(ASSETS_DIR, 'cs2-notes-capabilities.json'), JSON.stringify({ syncApi: false }, null, 2), 'utf8');
+  await fs.writeFile(path.join(ASSETS_DIR, 'cs2-notes-capabilities.json'), JSON.stringify({ syncApi: syncApiEnabled }, null, 2), 'utf8');
 
   const existingRaw = await fs.readdir(RAW_NOTES_DIR).catch(() => []);
   for (const name of existingRaw) {

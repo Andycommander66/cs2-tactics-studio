@@ -1147,6 +1147,182 @@ async function run() {
     });
 
     await mkContext.close();
+
+    // ========== PART 6: MOBILE (390x844 TOUCH) & TABLET (768x1024) RESPONSIVE QA ==========
+    console.log('[6/6] Running Mobile 390x844 touch + Tablet 768x1024 responsive checks...');
+    const mobileCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const mPage = await mobileCtx.newPage();
+    mPage.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const txt = msg.text();
+        if (txt.includes('Failed to load resource: the server responded with a status of 404')) return;
+        consoleErrors.push(`[mobile-console] ${txt}`);
+      }
+    });
+    mPage.on('response', (res) => {
+      if (res.status() >= 400 && res.url().startsWith(BASE_URL)) {
+        httpErrors.push(`[mobile-http ${res.status()}] ${res.url()}`);
+      }
+    });
+    mPage.on('pageerror', (err) => consoleErrors.push(`[mobile-pageerror] ${err.message}`));
+
+    // 6.1 Studio Mobile Replay (390x844)
+    await mPage.goto(`${APP_URL}?mode=replay`, { waitUntil: 'load' });
+    await waitForCanvasReady(mPage);
+    await mPage.evaluate(() => document.fonts && document.fonts.ready);
+
+    const mobileReplayGeom = await mPage.evaluate(() => ({
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth,
+      hudVisible: Boolean(
+        document.querySelector('[data-testid="replay-broadcast-hud"]')?.getBoundingClientRect().width
+      ),
+      notesTabVisible: Boolean(
+        document.querySelector('[data-testid="mode-notes-tab"]')?.getBoundingClientRect().width
+      ),
+      moreBtnVisible: Boolean(
+        document.querySelector('[data-testid="mobile-more-btn"]')?.getBoundingClientRect().width
+      ),
+    }));
+    console.log('Mobile Studio Replay geometry:', mobileReplayGeom);
+    assert(
+      mobileReplayGeom.scrollW <= mobileReplayGeom.innerW + 1 &&
+        mobileReplayGeom.hudVisible &&
+        mobileReplayGeom.notesTabVisible &&
+        mobileReplayGeom.moreBtnVisible,
+      `Mobile Replay layout assertion failed: ${JSON.stringify(mobileReplayGeom)}`
+    );
+
+    // Open mobile overflow menu -> verify inside viewport -> close
+    await mPage.getByTestId('mobile-more-btn').click();
+    await mPage.waitForTimeout(200);
+    const moreRect = await mPage.getByTestId('mobile-more-popover').boundingBox();
+    assert(
+      moreRect && moreRect.x >= 0 && moreRect.x + moreRect.width <= 391,
+      `Mobile more popover overflows viewport: ${JSON.stringify(moreRect)}`
+    );
+    await mPage.getByTestId('mobile-more-btn').click();
+
+    // Tap CT button on Broadcast HUD -> drawer overlays without squishing canvas
+    const canvasBefore = await mPage.locator('canvas').boundingBox();
+    await mPage.getByTestId('replay-broadcast-hud').locator('button').first().click();
+    await mPage.waitForTimeout(250);
+    await mPage.getByTestId('team-hud-ct').waitFor({ state: 'visible', timeout: 5000 });
+    const canvasDuring = await mPage.locator('canvas').boundingBox();
+    assert(
+      canvasBefore && canvasDuring && Math.abs(canvasDuring.width - canvasBefore.width) < 4,
+      `CT drawer squished mobile canvas: before=${canvasBefore?.width}, during=${canvasDuring?.width}`
+    );
+    await mPage.screenshot({ path: path.join(QA_DIR, '43_mobile_studio_replay.png') });
+    await mPage.getByLabel('Close team HUD').click();
+    await mPage.waitForTimeout(200);
+
+    // Touch scrub test on replay-scrubber
+    const scrubBox = await mPage.getByTestId('replay-scrubber').boundingBox();
+    assert(scrubBox && scrubBox.width > 60, `Scrubber too narrow on mobile: ${JSON.stringify(scrubBox)}`);
+    await mPage.touchscreen.tap(scrubBox.x + scrubBox.width * 0.7, scrubBox.y + scrubBox.height / 2);
+    await mPage.waitForTimeout(200);
+
+    // 6.2 Studio Mobile Strat Mode + Popover Bounds + Notes Mode
+    await mPage.getByRole('button', { name: '战术板' }).click();
+    await mPage.waitForTimeout(350);
+    await mPage.getByTitle('切换左侧面板').click();
+    await mPage.waitForTimeout(200);
+    await mPage.getByTestId('formation-menu-btn').click();
+    await mPage.waitForTimeout(200);
+    const formPop = await mPage.getByTestId('formation-popover').boundingBox();
+    assert(
+      formPop && formPop.x >= 0 && formPop.x + formPop.width <= 391,
+      `Mobile formation popover overflows viewport: ${JSON.stringify(formPop)}`
+    );
+    await mPage.screenshot({ path: path.join(QA_DIR, '44_mobile_studio_strat.png') });
+    await mPage.getByTestId('formation-menu-btn').click();
+    await mPage.getByLabel('Close tools drawer').click();
+
+    await mPage.getByTestId('mode-notes-tab').click();
+    await mPage.waitForTimeout(450);
+    const mobileNotesCheck = await mPage.evaluate(() => ({
+      splitVisible: Boolean(document.querySelector('[data-testid="notes-view-split"]')),
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth,
+      admH: document.querySelector('[data-testid="insert-admonition-btn"]')?.getBoundingClientRect().height || 0,
+    }));
+    assert(
+      !mobileNotesCheck.splitVisible &&
+        mobileNotesCheck.scrollW <= mobileNotesCheck.innerW + 1 &&
+        mobileNotesCheck.admH <= 32,
+      `Mobile Notes check failed: ${JSON.stringify(mobileNotesCheck)}`
+    );
+    await mPage.screenshot({ path: path.join(QA_DIR, '45_mobile_studio_notes.png') });
+
+    // 6.3 Mobile MkDocs Site + 6 Playbooks + Workbench
+    await mPage.addInitScript(() => {
+      try { window.sessionStorage.setItem('cs2_boot_seen', '1'); } catch {}
+    });
+    const mobileRoutes = [
+      { url: `${BASE_URL}/`, shot: '46_mobile_home.png' },
+      { url: `${BASE_URL}/cs2/`, shot: '47_mobile_cs2_hub.png' },
+      { url: `${BASE_URL}/cs2/ancient/`, shot: '48_mobile_ancient_playbook.png', hasEmbed: true },
+      { url: `${BASE_URL}/cs2/anubis/`, shot: '49_mobile_anubis_playbook.png', hasEmbed: true },
+      { url: `${BASE_URL}/cs2/tactics/`, shot: '50_mobile_tactics_workbench.png', isWorkbench: true },
+      { url: `${BASE_URL}/cs2/editor/` },
+      { url: `${BASE_URL}/en/` },
+      { url: `${BASE_URL}/en/cs2/` },
+    ];
+    for (const r of mobileRoutes) {
+      await mPage.goto(r.url, { waitUntil: 'load' });
+      await mPage.waitForTimeout(r.isWorkbench ? 900 : r.hasEmbed ? 750 : 400);
+      const ov = await mPage.evaluate(() => ({
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+      }));
+      assert(
+        ov.scrollW <= ov.innerW + 1,
+        `Mobile horizontal overflow on ${r.url}: scrollW=${ov.scrollW} > innerW=${ov.innerW}`
+      );
+      if (r.isWorkbench) {
+        const wbNavCheck = await mPage.evaluate(() => {
+          const links = document.querySelector('.cs2-wb-links')?.getBoundingClientRect();
+          const btn = document.getElementById('cs2-immersive-toggle')?.getBoundingClientRect();
+          return { links, btn };
+        });
+        assert(
+          wbNavCheck.links && wbNavCheck.btn && wbNavCheck.links.right <= wbNavCheck.btn.left + 1,
+          `Workbench nav overlap on mobile: ${JSON.stringify(wbNavCheck)}`
+        );
+      }
+      if (r.shot) {
+        await mPage.screenshot({ path: path.join(QA_DIR, r.shot) });
+        console.log(`Saved ${r.shot}`);
+      }
+    }
+    await mobileCtx.close();
+
+    // 6.4 Tablet (768x1024) Check
+    const tabletCtx = await browser.newContext({
+      viewport: { width: 768, height: 1024 },
+      hasTouch: true,
+    });
+    const tPage = await tabletCtx.newPage();
+    await tPage.goto(`${APP_URL}?mode=replay`, { waitUntil: 'load' });
+    await waitForCanvasReady(tPage);
+    const tabletGeom = await tPage.evaluate(() => ({
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth,
+      notesVisible: Boolean(document.querySelector('[data-testid="mode-notes-tab"]')?.getBoundingClientRect().width),
+      moreVisible: Boolean(document.querySelector('[data-testid="mobile-more-btn"]')?.getBoundingClientRect().width),
+    }));
+    console.log('Tablet Studio geometry:', tabletGeom);
+    assert(
+      tabletGeom.scrollW <= tabletGeom.innerW + 1 && tabletGeom.notesVisible && tabletGeom.moreVisible,
+      `Tablet layout assertion failed: ${JSON.stringify(tabletGeom)}`
+    );
+    await tabletCtx.close();
   } finally {
     await browser.close();
   }

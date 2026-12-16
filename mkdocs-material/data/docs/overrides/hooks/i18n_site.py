@@ -24,6 +24,8 @@ NAV_ZH_TO_EN = {
     'Mirage战术': ('Mirage Playbook', '/en/cs2/mirage/'),
     'Nuke战术': ('Nuke Playbook', '/en/cs2/nuke/'),
     'Inferno战术': ('Inferno Playbook', '/en/cs2/inferno/'),
+    'Ancient战术': ('Ancient Playbook', '/en/cs2/ancient/'),
+    'Anubis战术': ('Anubis Playbook', '/en/cs2/anubis/'),
 }
 
 

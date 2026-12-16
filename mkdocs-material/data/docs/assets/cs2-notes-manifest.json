@@ -46,5 +46,29 @@
     ],
     "url": "cs2/inferno/",
     "updatedAt": "2026-12-15T15:06:36.401Z"
+  },
+  {
+    "slug": "ancient",
+    "title": "Ancient战术",
+    "map": "de_ancient",
+    "summary": "点击播放体验真实中路与 A 大厅道具对抗、神庙/警家隔断与残局布防细节；[前往全视口工作台](./tactics.md)。",
+    "tags": [
+      "cs2",
+      "ancient"
+    ],
+    "url": "cs2/ancient/",
+    "updatedAt": "2026-12-16T18:33:06.123Z"
+  },
+  {
+    "slug": "anubis",
+    "title": "Anubis战术",
+    "map": "de_anubis",
+    "summary": "点击播放体验真实水下前压争夺、中路连廊换血与 A 包点爆弹协同细节；[前往全视口工作台](./tactics.md)。",
+    "tags": [
+      "cs2",
+      "anubis"
+    ],
+    "url": "cs2/anubis/",
+    "updatedAt": "2026-12-16T18:33:06.155Z"
   }
 ]

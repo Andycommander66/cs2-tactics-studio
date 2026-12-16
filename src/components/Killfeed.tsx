@@ -50,7 +50,7 @@ export const Killfeed: React.FC<KillfeedProps> = ({
             key={`${k.tick}-${k.victimId}-${idx}`}
             onClick={() => onSelectKill?.(Math.max(0, k.tick - demo.meta.tickRate * 2), k.attackerId || undefined)}
             title={onSelectKill ? '点击回看该次击杀前 2 秒视角' : undefined}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-medium shadow-sm transition-colors ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded border text-[11px] sm:text-xs font-medium shadow-sm transition-colors max-w-[200px] sm:max-w-none ${
               onSelectKill
                 ? 'pointer-events-auto cursor-pointer hover:border-[#F0B232]/80 hover:bg-[#161D29]'
                 : 'pointer-events-none'

@@ -153,6 +153,7 @@ async function syncManifestAndRaw(docsDir, cs2DocsDir) {
 
   const manifest = notes.map(({ content: _c, ...meta }) => meta);
   await fs.writeFile(path.join(assetsDir, 'cs2-notes-manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  await fs.writeFile(path.join(assetsDir, 'cs2-notes-capabilities.json'), JSON.stringify({ syncApi: true }, null, 2), 'utf8');
 
   for (const note of notes) {
     await fs.writeFile(path.join(rawDir, `${note.slug}.txt`), note.content, 'utf8');

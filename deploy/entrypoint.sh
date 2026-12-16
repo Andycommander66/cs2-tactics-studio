@@ -15,7 +15,7 @@ fi
 
 # Refresh notes manifest and build MkDocs static site on container start
 cd /app
-SYNC_MANIFEST_ONLY=1 node /app/tools/sync-mkdocs.mjs
+ENABLE_NOTES_SYNC_API=1 SYNC_MANIFEST_ONLY=1 node /app/tools/sync-mkdocs.mjs
 cd "$MKDOCS_ROOT"
 mkdocs build
 

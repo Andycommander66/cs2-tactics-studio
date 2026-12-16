@@ -30,7 +30,9 @@
   - **内置图床 & 剪贴板粘贴**：支持本地上传或 `Ctrl+V` 截图粘贴自动压缩存入内置图床（服务端直写 `docs/assets/uploads/`，静态部署降级浏览器压缩持久化），彻底摆脱第三方外部图床。
   - 在编辑器中点击「插入当前战术板」或「插入当前复盘回合」，即可将交互式 CS2 沙盘卡片直接嵌入 Markdown 文章，保存后同步更新顶栏导航与战术中心。
 - **双模无缝同步 · 中英双语 · 双主题融合**：
-  - 同时支持 **Docker / 服务端实时写入（`/api/notes` 自动更新 `docs/cs2/` 并重建 MkDocs）** 与 **GitHub Pages 纯静态浏览器本地同步**，全站支持 **简体中文 / English (`/en/`)** 与工作台右上角 `中/EN` 实时切换，且自动同步 MkDocs 亮色（Warm Stone）/ 暗色（Matte Obsidian）主题。
+  - 同时支持 **Docker / 服务端实时写入（`ENABLE_NOTES_SYNC_API=1` 自动激活 `/api/notes` 更新 `docs/cs2/` 并重建 MkDocs）** 与 **GitHub Pages 纯静态浏览器本地同步**，全站支持 **简体中文 / English (`/en/`)** 与工作台右上角 `中/EN` 实时切换，自动同步 MkDocs 亮色 / 暗色主题。
+- **全端响应与移动端触控优化**：
+  - 全面适配手机（390px）与平板触控交互：侧栏自动切换为不挤占雷达的遮罩抽屉、双指捏合缩放与双指平移画布、Pointer Events 触控进度条、顶部极简模式切换与 `⋯` 全功能溢出菜单，并内置 **9/9 全图动态战术模板** 与 **6 张精选双语地图攻略本**（Dust II、Mirage、Nuke、Inferno、Ancient、Anubis）。
 
 ---
 

@@ -63,15 +63,15 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
 
   return (
     <footer
-      className="shrink-0 border-t px-3 py-2 flex flex-col gap-2 z-20"
+      className="shrink-0 border-t px-2 sm:px-3 py-1.5 sm:py-2 flex flex-col gap-1.5 sm:gap-2 z-20"
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',
       }}
     >
       {/* Top Row: Round Pills + Team Economy Bar */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1 overflow-x-auto tactical-scroll pb-0.5">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-1 overflow-x-auto tactical-scroll pb-0.5 min-w-0 flex-1">
           {demo.rounds.map((r, idx) => {
             const active = idx === selectedRoundIdx;
             const winColor = r.winner === 'CT' ? 'var(--ct)' : 'var(--t)';
@@ -112,14 +112,14 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
       </div>
 
       {/* Bottom Row: Transport Controls + Event Scrubber + Speed */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         {/* Playback Buttons */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
           <TacticalTooltip placement="top" title="上一回合" shortcut="[">
             <button
               onClick={() => selectRound(Math.max(0, selectedRoundIdx - 1))}
               disabled={selectedRoundIdx === 0}
-              className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] disabled:opacity-35 text-[var(--text-secondary)]"
+              className="hidden sm:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] disabled:opacity-35 text-[var(--text-secondary)]"
             >
               <SkipBack className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
             </button>
@@ -127,7 +127,7 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
           <TacticalTooltip placement="top" title="后退 3 秒" shortcut="←">
             <button
               onClick={() => onSeekTick(Math.max(round.startTick, currentTick - tickRate * 3))}
-              className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+              className="hidden sm:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
             >
               <ChevronLeft className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
             </button>
@@ -148,7 +148,7 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
           <TacticalTooltip placement="top" title="前进 3 秒" shortcut="→">
             <button
               onClick={() => onSeekTick(Math.min(round.endTick, currentTick + tickRate * 3))}
-              className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+              className="hidden sm:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
             >
               <ChevronRight className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
             </button>
@@ -157,7 +157,7 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
             <button
               onClick={() => selectRound(Math.min(demo.rounds.length - 1, selectedRoundIdx + 1))}
               disabled={selectedRoundIdx >= demo.rounds.length - 1}
-              className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] disabled:opacity-35 text-[var(--text-secondary)]"
+              className="hidden sm:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] disabled:opacity-35 text-[var(--text-secondary)]"
             >
               <SkipForward className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
             </button>
@@ -173,7 +173,7 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
           <TacticalTooltip placement="top" title="回合自动连播" desc="当前回合结束后自动连播下一回合">
             <button
               onClick={() => setAutoNextRound(!autoNextRound)}
-              className={`h-[var(--ctl-h)] px-2.5 rounded border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`h-[var(--ctl-h)] px-1.5 sm:px-2.5 rounded border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                 autoNextRound
                   ? 'bg-[#4DA6FF]/20 border-[#4DA6FF]/60 text-[#93C5FD]'
                   : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -186,28 +186,31 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
         </div>
 
         {/* Clock */}
-        <div className="font-mono-num text-xs font-semibold w-14 text-right shrink-0">
+        <div className="font-mono-num text-[11px] sm:text-xs font-semibold w-11 sm:w-14 text-right shrink-0">
           {formatClock(currentTick)}
         </div>
 
-        {/* Interactive Scrubber with Event Markers */}
+        {/* Interactive Scrubber with Event Markers (Pointer Events for touch & mouse) */}
         <div
           data-testid="replay-scrubber"
-          className="relative flex-1 h-7 flex items-center cursor-pointer group"
-          onMouseDown={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
+          className="relative flex-1 min-w-[80px] h-8 sm:h-7 flex items-center cursor-pointer group touch-none select-none"
+          onPointerDown={(e) => {
+            const el = e.currentTarget;
+            const rect = el.getBoundingClientRect();
             const seekFromEvent = (clientX: number) => {
-              const frac = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+              const frac = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
               onSeekTick(Math.round(round.startTick + frac * span));
             };
             seekFromEvent(e.clientX);
-            const onMove = (me: MouseEvent) => seekFromEvent(me.clientX);
+            const onMove = (pe: PointerEvent) => seekFromEvent(pe.clientX);
             const onUp = () => {
-              window.removeEventListener('mousemove', onMove);
-              window.removeEventListener('mouseup', onUp);
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onUp);
             };
-            window.addEventListener('mousemove', onMove);
-            window.addEventListener('mouseup', onUp);
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
           }}
         >
           {/* Track */}
@@ -259,9 +262,20 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
           />
         </div>
 
-        {/* Speed Selector */}
+        {/* Speed Selector: compact cycle button on phones, full bar on sm+ */}
+        <button
+          type="button"
+          onClick={() => {
+            const idx = SPEEDS.indexOf(playbackSpeed);
+            setPlaybackSpeed(SPEEDS[(idx + 1) % SPEEDS.length]);
+          }}
+          className="sm:hidden h-[var(--ctl-h)] px-2 rounded border font-mono-num text-[11px] font-bold shrink-0 bg-[#4DA6FF]/20 border-[#4DA6FF]/60 text-[#93C5FD]"
+          title="切换播放倍速"
+        >
+          {playbackSpeed}x
+        </button>
         <div
-          className="flex items-center p-0.5 rounded border shrink-0"
+          className="hidden sm:flex items-center p-0.5 rounded border shrink-0"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-subtle)',

@@ -261,11 +261,14 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       },
     }));
 
-    // Interaction refs
+    // Interaction & Multi-Touch Pinch Refs
+    const activePointersRef = useRef<Map<number, { clientX: number; clientY: number }>>(new Map());
+    const pinchPrevRef = useRef<{ dist: number; cx: number; cy: number } | null>(null);
     const interactionRef = useRef<{
       mode:
         | 'none'
         | 'pan'
+        | 'pinch'
         | 'measure'
         | 'drag-actor'
         | 'rotate-actor'
@@ -576,6 +579,30 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (textPrompt) return;
       setContextMenu(null);
+      activePointersRef.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+      // Multi-touch Pinch-to-Zoom + Two-Finger Pan
+      if (activePointersRef.current.size === 2) {
+        const pts = Array.from(activePointersRef.current.values());
+        const dist = Math.max(12, Math.hypot(pts[1].clientX - pts[0].clientX, pts[1].clientY - pts[0].clientY));
+        const rect = containerRef.current?.getBoundingClientRect();
+        const cx = ((pts[0].clientX + pts[1].clientX) / 2) - (rect?.left ?? 0);
+        const cy = ((pts[0].clientY + pts[1].clientY) / 2) - (rect?.top ?? 0);
+        pinchPrevRef.current = { dist, cx, cy };
+        // Abort any single-finger drag/preview without committing partial mutation
+        marqueeRef.current = null;
+        previewDrawRef.current = null;
+        dragStartDocRef.current = null;
+        rulerSegmentRef.current = null;
+        interactionRef.current = { mode: 'pinch', lastX: cx, lastY: cy, points: [] };
+        setIsDraggingCanvas(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+        return;
+      }
+
+      const touchBoost = e.pointerType === 'touch' ? 1.45 : 1;
       const { screenX, screenY, sx, sy, world } = eventToCoords(e.clientX, e.clientY);
 
       // Middle / right mouse, Alt+click, or Space+drag -> pan (short right-click opens context menu)
@@ -585,7 +612,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           const evalOpts = { map: mapMeta, autoNav, smoothPaths };
           for (const a of activeStrat.actors) {
             const ev = evaluateActorAtTime(a, stratTimeRef.current, evalOpts);
-            if (ev && hitTestRadarStage(sx, sy, mapMeta, floorMode, ev.x, ev.y, ev.z, 16)) {
+            if (ev && hitTestRadarStage(sx, sy, mapMeta, floorMode, ev.x, ev.y, ev.z, 16 * touchBoost)) {
               hitActorId = a.id;
               break;
             }
@@ -623,7 +650,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         if (activeDemo && activeRound) {
           const players = interpolateRoundPlayers(activeDemo, activeRound, replayTickRef.current);
           for (const p of players) {
-            if (p.alive && hitTestRadarStage(sx, sy, mapMeta, floorMode, p.x, p.y, p.z, 15)) {
+            if (p.alive && hitTestRadarStage(sx, sy, mapMeta, floorMode, p.x, p.y, p.z, 15 * touchBoost)) {
               setFollowPlayerId(followPlayerId === p.id ? null : p.id);
               return;
             }
@@ -641,8 +668,8 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       if (stratViewMode === 'present') {
         for (const l of activeStrat.lineups) {
           if (
-            hitTestRadarStage(sx, sy, mapMeta, floorMode, l.to[0], l.to[1], l.to[2], 14) ||
-            hitTestRadarStage(sx, sy, mapMeta, floorMode, l.from[0], l.from[1], l.from[2], 12)
+            hitTestRadarStage(sx, sy, mapMeta, floorMode, l.to[0], l.to[1], l.to[2], 14 * touchBoost) ||
+            hitTestRadarStage(sx, sy, mapMeta, floorMode, l.from[0], l.from[1], l.from[2], 12 * touchBoost)
           ) {
             setSelectedLineupId(selectedLineupId === l.id ? null : l.id);
             return;
@@ -664,7 +691,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           const ev = primary ? evaluateActorAtTime(primary, stratTimeRef.current, evalOpts) : null;
           if (primary && ev) {
             const { hx, hy } = getActorAimHandleStagePos(ev, mapMeta, floorMode);
-            if (Math.hypot(hx - sx, hy - sy) <= 12) {
+            if (Math.hypot(hx - sx, hy - sy) <= 12 * touchBoost) {
               dragStartDocRef.current = activeStrat;
               interactionRef.current = {
                 mode: 'rotate-actor',
@@ -683,7 +710,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           if (primary) {
             for (let kIdx = 0; kIdx < primary.keyframes.length; kIdx++) {
               const kf = primary.keyframes[kIdx];
-              if (hitTestRadarStage(sx, sy, mapMeta, floorMode, kf.x, kf.y, kf.z, 10)) {
+              if (hitTestRadarStage(sx, sy, mapMeta, floorMode, kf.x, kf.y, kf.z, 10 * touchBoost)) {
                 dragStartDocRef.current = activeStrat;
                 interactionRef.current = {
                   mode: 'drag-waypoint',
@@ -708,8 +735,8 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           const t = stratTimeRef.current;
           const visibleAtT = t >= u.tThrow && t <= u.tThrow + u.flightSec + u.durationSec;
           if (!visibleAtT && !selSet.has(u.id) && !selSet.has(u.actorId)) continue;
-          const hitTo = hitTestRadarStage(sx, sy, mapMeta, floorMode, u.to[0], u.to[1], u.to[2], 10);
-          const hitFrom = hitTestRadarStage(sx, sy, mapMeta, floorMode, u.from[0], u.from[1], u.from[2], 10);
+          const hitTo = hitTestRadarStage(sx, sy, mapMeta, floorMode, u.to[0], u.to[1], u.to[2], 10 * touchBoost);
+          const hitFrom = hitTestRadarStage(sx, sy, mapMeta, floorMode, u.from[0], u.from[1], u.from[2], 10 * touchBoost);
           if (hitTo || hitFrom) {
             dragStartDocRef.current = activeStrat;
             interactionRef.current = {
@@ -728,8 +755,8 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
 
         // 4. Check lineup pins & handles
         for (const l of activeStrat.lineups) {
-          const hitTo = hitTestRadarStage(sx, sy, mapMeta, floorMode, l.to[0], l.to[1], l.to[2], 13);
-          const hitFrom = hitTestRadarStage(sx, sy, mapMeta, floorMode, l.from[0], l.from[1], l.from[2], 12);
+          const hitTo = hitTestRadarStage(sx, sy, mapMeta, floorMode, l.to[0], l.to[1], l.to[2], 13 * touchBoost);
+          const hitFrom = hitTestRadarStage(sx, sy, mapMeta, floorMode, l.from[0], l.from[1], l.from[2], 12 * touchBoost);
           if (hitTo || hitFrom) {
             if (e.shiftKey) {
               toggleSelectId(l.id);
@@ -754,7 +781,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         // 5. Check actor hit (multi-select or drag)
         for (const actor of activeStrat.actors) {
           const ev = evaluateActorAtTime(actor, stratTimeRef.current, evalOpts);
-          if (ev && hitTestRadarStage(sx, sy, mapMeta, floorMode, ev.x, ev.y, ev.z, 16)) {
+          if (ev && hitTestRadarStage(sx, sy, mapMeta, floorMode, ev.x, ev.y, ev.z, 16 * touchBoost)) {
             if (e.shiftKey) {
               toggleSelectId(actor.id);
               return;
@@ -911,7 +938,42 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (activePointersRef.current.has(e.pointerId)) {
+        activePointersRef.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+      }
       const inter = interactionRef.current;
+      if (inter.mode === 'pinch' && activePointersRef.current.size >= 2) {
+        const pts = Array.from(activePointersRef.current.values());
+        const dist = Math.max(12, Math.hypot(pts[1].clientX - pts[0].clientX, pts[1].clientY - pts[0].clientY));
+        const rect = containerRef.current?.getBoundingClientRect();
+        const cx = ((pts[0].clientX + pts[1].clientX) / 2) - (rect?.left ?? 0);
+        const cy = ((pts[0].clientY + pts[1].clientY) / 2) - (rect?.top ?? 0);
+        const prev = pinchPrevRef.current;
+        if (prev) {
+          const layout = getStageLayout(mapMeta, floorMode);
+          cameraRef.current.panByScreenDelta(
+            cx - prev.cx,
+            cy - prev.cy,
+            sizeRef.current.w,
+            sizeRef.current.h,
+            layout.stageWidth,
+            layout.stageHeight
+          );
+          const factor = Math.max(0.75, Math.min(1.35, dist / Math.max(12, prev.dist)));
+          cameraRef.current.zoomAtScreenPoint(
+            factor,
+            cx,
+            cy,
+            sizeRef.current.w,
+            sizeRef.current.h,
+            layout.stageWidth,
+            layout.stageHeight
+          );
+          setCameraTick((v) => v + 1);
+        }
+        pinchPrevRef.current = { dist, cx, cy };
+        return;
+      }
       const { screenX, screenY, sx, sy, world } = eventToCoords(e.clientX, e.clientY);
 
       if (inter.mode === 'none') {
@@ -1090,8 +1152,31 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       }
     };
 
+    const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      activePointersRef.current.delete(e.pointerId);
+      if (activePointersRef.current.size < 2) {
+        pinchPrevRef.current = null;
+      }
+      if (activePointersRef.current.size === 0) {
+        marqueeRef.current = null;
+        previewDrawRef.current = null;
+        dragStartDocRef.current = null;
+        interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+        setIsDraggingCanvas(false);
+      }
+    };
+
     const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      activePointersRef.current.delete(e.pointerId);
       const inter = interactionRef.current;
+      if (inter.mode === 'pinch') {
+        if (activePointersRef.current.size < 2) {
+          pinchPrevRef.current = null;
+          interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+          setIsDraggingCanvas(false);
+        }
+        return;
+      }
       const { screenX, screenY } = eventToCoords(e.clientX, e.clientY);
       setIsDraggingCanvas(false);
       if (inter.mode === 'zone-poly') return;
@@ -1330,6 +1415,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
           onDoubleClick={(e) => {
             if (interactionRef.current.mode === 'zone-poly') {
               const pts = interactionRef.current.points;

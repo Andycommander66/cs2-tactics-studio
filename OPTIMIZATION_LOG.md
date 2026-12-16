@@ -352,6 +352,23 @@
   - 同步优化 [cs2-motion.js](mkdocs-material/data/docs/javascripts/cs2-motion.js) 运行时导航更新（保留 `<span class="md-nav__icon md-icon"></span>` 与 `.md-ellipsis` 结构）与英文悬停菜单内置卡片本地化。
 - **验证证据**：`node tools/e2e-verify.mjs` 实机通过 `Console 0 / PageError 0 / HTTP 0`，`40_zh_tags_only.png`、`41_en_tags_only.png` 与 `42_en_cs2_hub_sidebars.png` 人工审阅确认单语标签隔离与英语双侧边栏展示完整。
 
+---
+
+### Round 22（移动端/窄屏交互全面升级、全 9 图内置战术补全与 Docker 实时同步自检修复）
+- **发现的问题 / 优化点**：
+  1. **Docker 容器内默认降级问题**：`tools/sync-mkdocs.mjs` 硬编码写出 `{"syncApi": false}` 且 `deploy/entrypoint.sh` 启动时调用 `sync-mkdocs.mjs`，导致 Docker 环境 `/api/notes` 已启动却仍被前端识别为“本地同步模式”。
+  2. **内置战术模板与精选地图缺口**：`public/demos/` 已配备 8 场真实录像，但内置 `BUILTIN_STRATS` 缺少 Anubis 与 Train 动画执行，且 MkDocs 仅收录 4 张精选图本（缺 `Ancient` / `Anubis`）。
+  3. **手机端（390×844）与平板端（768×1024）交互卡点**：`TopBar` 隐藏 `战术笔记` Tab 与次要控件导致手机端无法切入笔记；`TeamHud` / `StratToolbar` / `StratInspector` / `NotesStudio` 侧栏内联挤占窄屏画布；`TacticalCanvas` 缺少双指捏合缩放/双指平移与触控命中容差；`ReplayTimeline` / `StratTimeline` 仅绑定鼠标 `mousedown/mousemove` 导致触屏无法拖拽进度条。
+- **修复与重构方案**：
+  - **Docker 同步能力自适配**：更新 [sync-mkdocs.mjs](tools/sync-mkdocs.mjs)、[entrypoint.sh](deploy/entrypoint.sh) 与 [notes-sync-server.mjs](server/notes-sync-server.mjs)，在 Docker / Sync Server 环境下通过 `ENABLE_NOTES_SYNC_API=1` 输出 `{"syncApi": true}` 并保持纯静态部署仍默认 `{syncApi: false}`。
+  - **全 9 图模板与精选双语攻略扩充**：新增 [anubisAExec.ts](src/data/strats/anubisAExec.ts) 与 [trainAExec.ts](src/data/strats/trainAExec.ts) 注册至 [useStudioStore.ts](src/store/useStudioStore.ts)（补齐 9/9 全图覆盖）；新增中英双语 [ancient.md](mkdocs-material/data/docs/cs2/ancient.md) / [en/cs2/ancient.md](mkdocs-material/data/docs/en/cs2/ancient.md) / [anubis.md](mkdocs-material/data/docs/cs2/anubis.md) / [en/cs2/anubis.md](mkdocs-material/data/docs/en/cs2/anubis.md) 并完整接入 `mkdocs.yml`、`cs2/index.md`、`tactics.html`、`i18n_site.py` 与 `cs2-motion.js`。
+  - **移动端与触控彻底重做**：新增 [useViewport.ts](src/hooks/useViewport.ts)；[TopBar.tsx](src/components/TopBar.tsx) 保持全尺寸 3 模式切换常显并引入 `<1024px` 溢出菜单 `⋯`；[App.tsx](src/App.tsx)、[TeamHud.tsx](src/components/TeamHud.tsx)、[StratToolbar.tsx](src/components/StratToolbar.tsx)、[StratInspector.tsx](src/components/StratInspector.tsx) 与 [NotesStudio.tsx](src/components/NotesStudio.tsx) 在窄屏全面改为半透明遮罩抽屉且小屏互斥不挤占画布；[ReplayBroadcastHud.tsx](src/components/ReplayBroadcastHud.tsx) 手机常显且点击 CT/T 状态徽章即可呼出对应队伍抽屉；[TacticalCanvas.tsx](src/components/TacticalCanvas.tsx) 支持双指 Pinch 缩放、双指平移、`onPointerCancel` 清理与 `1.45x` 触控拾取放大；[ReplayTimeline.tsx](src/components/ReplayTimeline.tsx) 与 [StratTimeline.tsx](src/components/StratTimeline.tsx) 迁移至 Pointer Events 进度条拖拽并在小屏采用两行自适应轨道；更新 [cs2-site-theme.css](mkdocs-material/data/docs/stylesheets/cs2-site-theme.css)、[cs2-tactics-embed.css](mkdocs-material/data/docs/stylesheets/cs2-tactics-embed.css) 与 [tactics.html](mkdocs-material/data/docs/overrides/tactics.html)（`visualViewport` 高度跟踪及独立滚动章节条）。
+- **验证证据**：
+  - `npx.cmd tsc --noEmit`：0 错误。
+  - `npm.cmd run test`：10/10 测试文件、44/44 用例 100% 通过（验证全 9 图内置战术与走廊寻路）。
+  - `node tools/e2e-verify.mjs`：覆盖桌面（1440×900 / 1366×768 / 1920×1080）、手机触控（390×844 `hasTouch: true`）与平板（768×1024）共 50 张实机截图，输出 `console:0, page:0, http:0`，全页面 `scrollWidth === innerWidth` 零横向溢出。
+
+
 
 
 

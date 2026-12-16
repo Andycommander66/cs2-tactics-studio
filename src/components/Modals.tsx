@@ -50,11 +50,11 @@ export const ShortcutsModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-4"
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-lg rounded border p-4 shadow-2xl"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto tactical-scroll rounded border p-3.5 sm:p-4 shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-panel)',
           borderColor: 'var(--border-strong)',
@@ -150,11 +150,11 @@ export const ExportModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-4"
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-xl rounded border p-4 shadow-2xl flex flex-col gap-3"
+        className="w-full max-w-xl max-h-[90dvh] overflow-y-auto tactical-scroll rounded border p-3.5 sm:p-4 shadow-2xl flex flex-col gap-3"
         style={{
           backgroundColor: 'var(--bg-panel)',
           borderColor: 'var(--border-strong)',

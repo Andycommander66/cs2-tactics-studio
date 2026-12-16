@@ -10,7 +10,7 @@ import { BUILTIN_STRATS } from '../store/useStudioStore';
 import { worldToRadar } from '../engine/CoordMapper';
 import type { ReplayDemo } from '../types/replay';
 
-describe('Static Fixtures, 9 Maps, PNG Assets, 7 Strats & 36+ Pro Lineups Integrity', () => {
+describe('Static Fixtures, 9 Maps, PNG Assets, 9 Strats & 36+ Pro Lineups Integrity', () => {
   it('verifies every PNG radar, vector map, and icon in public/maps/ decodes intact without truncation', () => {
     const mapsDir = path.resolve('public/maps');
     const walkPngs = (dir: string): string[] => {
@@ -75,8 +75,12 @@ describe('Static Fixtures, 9 Maps, PNG Assets, 7 Strats & 36+ Pro Lineups Integr
     }
   });
 
-  it('verifies all 7 built-in strats, 18 map formations, bombsite boxes, and 36+ pro lineups', () => {
-    expect(BUILTIN_STRATS).toHaveLength(7);
+  it('verifies all 9 built-in strats, 18 map formations, bombsite boxes, and 36+ pro lineups', () => {
+    expect(BUILTIN_STRATS).toHaveLength(9);
+    const stratMapSet = new Set(BUILTIN_STRATS.map((s) => s.map));
+    for (const m of MAP_LIST) {
+      expect(stratMapSet.has(m.id), `missing built-in strat for ${m.id}`).toBe(true);
+    }
     for (const st of BUILTIN_STRATS) {
       const m = CS_MAPS[st.map];
       expect(m).toBeDefined();

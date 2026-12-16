@@ -45,6 +45,20 @@
   --zoom-btn: 30px;
 }
 
+@media (max-width: 639px) {
+  :root {
+    --tb-h: 44px;
+    --ctl-h: 32px;
+    --ctl-icon: 15px;
+    --rail-w: 48px;
+    --rail-btn: 36px;
+    --play-btn: 34px;
+    --hud-w: 230px;
+    --inspector-w: 272px;
+    --zoom-btn: 34px;
+  }
+}
+
 @media (min-width: 1280px) {
   :root:not([data-embed='1']) {
     --tb-h: 46px;

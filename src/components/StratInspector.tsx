@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Clock, Copy, ImagePlus, Plus, Repeat, RotateCcw, Trash2 } from 'lucide-react';
+import { Clock, Copy, ImagePlus, Plus, Repeat, RotateCcw, Trash2, X } from 'lucide-react';
 import { BUILTIN_STRAT_IDS, useStudioStore } from '../store/useStudioStore';
 import type { StratDocument, ThrowTechnique } from '../types/strat';
 import { GrenadeGlyph } from './icons/CsIcons';
@@ -7,6 +7,8 @@ import { GrenadeGlyph } from './icons/CsIcons';
 interface StratInspectorProps {
   strat: StratDocument;
   onZoomImage: (url: string, title: string) => void;
+  isOverlay?: boolean;
+  onClose?: () => void;
 }
 
 const THROW_LABELS: Record<ThrowTechnique, string> = {
@@ -18,7 +20,12 @@ const THROW_LABELS: Record<ThrowTechnique, string> = {
   both_click: '左右键双按',
 };
 
-export const StratInspector: React.FC<StratInspectorProps> = ({ strat, onZoomImage }) => {
+export const StratInspector: React.FC<StratInspectorProps> = ({
+  strat,
+  onZoomImage,
+  isOverlay = false,
+  onClose,
+}) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const currentTime = useStudioStore((s) => s.stratCurrentTime);
   const setStratCurrentTime = useStudioStore((s) => s.setStratCurrentTime);
@@ -63,12 +70,31 @@ export const StratInspector: React.FC<StratInspectorProps> = ({ strat, onZoomIma
   return (
     <aside
       data-testid="strat-inspector"
-      className="w-[var(--inspector-w)] shrink-0 flex flex-col border-l overflow-y-auto tactical-scroll p-2.5 gap-3"
+      className={`${
+        isOverlay
+          ? 'w-[min(280px,86vw)] absolute inset-y-0 right-0 z-40 shadow-2xl'
+          : 'w-[var(--inspector-w)] shrink-0'
+      } flex flex-col border-l overflow-y-auto tactical-scroll p-2.5 gap-3`}
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',
       }}
     >
+      {isOverlay && onClose && (
+        <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)] -mx-0.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            {strat.title}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+            aria-label="Close inspector drawer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       {/* Strat Document Meta & Smooth Splines */}
       <section className="p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-col gap-1.5">
         <div className="flex items-center gap-1.5">

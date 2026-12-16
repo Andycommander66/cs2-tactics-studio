@@ -17,6 +17,8 @@ import { INFERNO_B_EXEC_STRAT } from '../data/strats/infernoBExec';
 import { DUST2_FAST_B_STRAT } from '../data/strats/dust2FastBExec';
 import { NUKE_OUTSIDE_SECRET_STRAT } from '../data/strats/nukeOutsideSecretSplit';
 import { ANCIENT_A_EXEC_STRAT } from '../data/strats/ancientAExec';
+import { ANUBIS_A_EXEC_STRAT } from '../data/strats/anubisAExec';
+import { TRAIN_A_EXEC_STRAT } from '../data/strats/trainAExec';
 import { OVERPASS_B_EXEC_STRAT } from '../data/strats/overpassBExec';
 import { VERTIGO_A_EXEC_STRAT } from '../data/strats/vertigoAExec';
 import { MAP_FORMATIONS } from '../data/formations';
@@ -34,6 +36,8 @@ export const BUILTIN_STRATS: StratDocument[] = [
   DUST2_FAST_B_STRAT,
   NUKE_OUTSIDE_SECRET_STRAT,
   ANCIENT_A_EXEC_STRAT,
+  ANUBIS_A_EXEC_STRAT,
+  TRAIN_A_EXEC_STRAT,
   OVERPASS_B_EXEC_STRAT,
   VERTIGO_A_EXEC_STRAT,
 ];
@@ -235,8 +239,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   autoNav: true,
   smoothPaths: true,
 
-  leftPanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 1080 : true,
-  rightPanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 1080 : true,
+  leftPanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  rightPanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   shortcutsOpen: false,
   exportModalOpen: false,
   statsDrawerOpen: false,

@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -12,6 +12,7 @@ import {
   Maximize2,
   Minimize2,
   Moon,
+  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -34,6 +35,7 @@ import {
 } from '../utils/notesSync';
 import { BUILTIN_STRAT_IDS } from '../store/useStudioStore';
 import { tStudio } from '../i18n/studioI18n';
+import { useViewport } from '../hooks/useViewport';
 
 interface TopBarProps {
   onImportFiles: (files: FileList | File[]) => void;
@@ -41,6 +43,20 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const { isCompact, isTabletOrSmaller } = useViewport();
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDocDown = (e: PointerEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onDocDown);
+    return () => window.removeEventListener('pointerdown', onDocDown);
+  }, [moreOpen]);
 
   const mode = useStudioStore((s) => s.mode);
   const setMode = useStudioStore((s) => s.setMode);
@@ -110,16 +126,20 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
 
   return (
     <header
-      className="h-[var(--tb-h)] shrink-0 flex items-center justify-between gap-1 xl:gap-1.5 px-1.5 xl:px-2.5 border-b z-30 overflow-x-auto tactical-scroll studio-sheen"
+      className="h-[var(--tb-h)] shrink-0 flex items-center justify-between gap-1 xl:gap-1.5 px-1 sm:px-1.5 xl:px-2.5 border-b z-30 overflow-visible studio-sheen relative"
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',
       }}
     >
       {/* Left: Brand + Mode + Source Selector */}
-      <div className="flex items-center gap-1 xl:gap-1.5 min-w-0 shrink-0">
+      <div className="flex items-center gap-1 xl:gap-1.5 min-w-0">
         <button
-          onClick={() => setLeftPanelOpen(!leftPanelOpen)}
+          onClick={() => {
+            const next = !leftPanelOpen;
+            setLeftPanelOpen(next);
+            if (next && isCompact) setRightPanelOpen(false);
+          }}
           className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1 xl:px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] shrink-0"
           title={lang === 'en' ? 'Toggle Left Panel' : '切换左侧面板'}
         >
@@ -137,7 +157,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           </span>
         </div>
 
-        {/* Mode Tabs */}
+        {/* Mode Tabs — ALWAYS visible across all viewports including 390px mobile */}
         <div
           className="flex items-center p-0.5 rounded border shrink-0 whitespace-nowrap"
           style={{
@@ -147,7 +167,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
         >
           <button
             onClick={() => setMode('replay')}
-            className={`h-[calc(var(--ctl-h)-4px)] px-2.5 rounded-xs text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`h-[calc(var(--ctl-h)-4px)] px-1.5 sm:px-2.5 rounded-xs text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
               mode === 'replay'
                 ? 'bg-[#4DA6FF] text-[#0B0E13]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -158,11 +178,11 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           <button
             onClick={() => {
               setMode('strat');
-              if (window.innerWidth >= 820 && useStudioStore.getState().stratViewMode === 'edit') {
+              if (window.innerWidth >= 1024 && useStudioStore.getState().stratViewMode === 'edit') {
                 setLeftPanelOpen(true);
               }
             }}
-            className={`h-[calc(var(--ctl-h)-4px)] px-2.5 rounded-xs text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`h-[calc(var(--ctl-h)-4px)] px-1.5 sm:px-2.5 rounded-xs text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
               mode === 'strat'
                 ? 'bg-[#F0B232] text-[#0B0E13]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -174,9 +194,9 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
             data-testid="mode-notes-tab"
             onClick={() => {
               setMode('notes');
-              if (window.innerWidth >= 820) setLeftPanelOpen(true);
+              if (window.innerWidth >= 1024) setLeftPanelOpen(true);
             }}
-            className={`${mode === 'notes' || isFullscreen ? 'inline-flex' : 'hidden lg:inline-flex'} items-center h-[calc(var(--ctl-h)-4px)] px-2.5 rounded-xs text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center h-[calc(var(--ctl-h)-4px)] px-1.5 sm:px-2.5 rounded-xs text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
               mode === 'notes'
                 ? 'bg-[var(--accent)] text-white'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -191,7 +211,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           <select
             value={activeDemoId}
             onChange={(e) => selectDemo(e.target.value)}
-            className={`h-[var(--ctl-h)] ${isFullscreen ? 'max-w-[230px]' : 'max-w-[96px] md:max-w-[128px] lg:max-w-[165px] 2xl:max-w-[210px]'} px-1.5 md:px-2.5 rounded border text-xs font-medium truncate outline-none shrink-0`}
+            className={`h-[var(--ctl-h)] ${isFullscreen ? 'max-w-[230px]' : 'max-w-[74px] sm:max-w-[116px] md:max-w-[140px] lg:max-w-[165px] 2xl:max-w-[210px]'} px-1 sm:px-2 rounded border text-[11px] sm:text-xs font-medium truncate outline-none shrink-1 min-w-0`}
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-default)',
@@ -209,7 +229,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           <select
             value={activeStratId}
             onChange={(e) => selectStrat(e.target.value)}
-            className={`h-[var(--ctl-h)] ${isFullscreen ? 'max-w-[220px]' : 'max-w-[96px] md:max-w-[118px] lg:max-w-[160px] 2xl:max-w-[205px]'} px-1.5 md:px-2.5 rounded border text-xs font-medium truncate outline-none shrink-0`}
+            className={`h-[var(--ctl-h)] ${isFullscreen ? 'max-w-[220px]' : 'max-w-[74px] sm:max-w-[116px] md:max-w-[135px] lg:max-w-[160px] 2xl:max-w-[205px]'} px-1 sm:px-2 rounded border text-[11px] sm:text-xs font-medium truncate outline-none shrink-1 min-w-0`}
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-default)',
@@ -229,7 +249,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           <button
             data-testid="new-strat-btn"
             onClick={() => createNewStrat()}
-            className="h-[var(--ctl-h)] px-2.5 flex items-center gap-1.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium whitespace-nowrap text-[#F0B232]"
+            className="hidden sm:flex h-[var(--ctl-h)] px-2.5 items-center gap-1.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium whitespace-nowrap text-[#F0B232]"
             title="在当前地图上新建空白 5 人战术模板（自动本地保存）"
           >
             <Plus className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
@@ -241,7 +261,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
         {mode === 'strat' && (
           <div
             data-testid="strat-view-toggle"
-            className="flex items-center p-0.5 rounded border shrink-0 whitespace-nowrap"
+            className="hidden sm:flex items-center p-0.5 rounded border shrink-0 whitespace-nowrap"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-subtle)',
@@ -276,7 +296,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
 
         <button
           onClick={() => fileInputRef.current?.click()}
-          className="h-[var(--ctl-h)] px-2.5 flex items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap shrink-0 hover:bg-[var(--bg-hover)] transition-colors"
+          className="hidden md:flex h-[var(--ctl-h)] px-2.5 items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap shrink-0 hover:bg-[var(--bg-hover)] transition-colors"
           style={{
             borderColor: 'var(--border-default)',
             color: 'var(--text-primary)',
@@ -410,7 +430,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           <button
             data-testid="map-style-btn"
             onClick={() => setMapStyle(mapStyle === 'official' ? 'vector' : 'official')}
-            className={`h-[var(--ctl-h)] px-1.5 md:px-2.5 flex items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap transition-colors ${
               mapStyle === 'vector'
                 ? 'bg-[#4DA6FF]/20 border-[#4DA6FF]/60 text-[#93C5FD]'
                 : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -433,7 +453,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           >
             <button
               onClick={cycleFloorMode}
-              className="h-[var(--ctl-h)] px-1.5 md:px-2.5 flex items-center gap-1 rounded border text-xs font-semibold whitespace-nowrap bg-[#F0B232]/15 border-[#F0B232]/50 text-[#F0B232] hover:bg-[#F0B232]/25"
+              className="hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1 rounded border text-xs font-semibold whitespace-nowrap bg-[#F0B232]/15 border-[#F0B232]/50 text-[#F0B232] hover:bg-[#F0B232]/25"
             >
               <span>{floorLabel[floorMode]}</span>
             </button>
@@ -449,7 +469,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
         >
           <button
             onClick={cycleCalloutLang}
-            className="h-[var(--ctl-h)] px-1.5 md:px-2.5 flex items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <Tag className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] shrink-0" />
             <span className={fsTextClass}>{calloutLabel[calloutLang]}</span>
@@ -531,7 +551,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                 <button
                   data-testid="stats-drawer-btn"
                   onClick={() => setStatsDrawerOpen(!statsDrawerOpen)}
-                  className={`h-[var(--ctl-h)] px-1.5 md:px-2.5 flex items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap ${
+                  className={`hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap ${
                     statsDrawerOpen
                       ? 'bg-[#F0B232]/20 border-[#F0B232]/60 text-[#F0B232]'
                       : 'border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
@@ -547,7 +567,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
             <TacticalTooltip placement="bottom" title={tStudio(lang, 'exportEmbed')}>
               <button
                 onClick={() => setExportModalOpen(true)}
-                className="h-[var(--ctl-h)] px-1.5 md:px-2.5 flex items-center gap-1.5 rounded border border-[var(--border-default)] text-xs font-medium whitespace-nowrap text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                className="hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1.5 rounded border border-[var(--border-default)] text-xs font-medium whitespace-nowrap text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <Share2 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] shrink-0" />
                 <span className={fsTextClass}>{tStudio(lang, 'exportEmbed')}</span>
@@ -557,12 +577,12 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           </>
         )}
 
-        {/* Theme & Language Switch */}
+        {/* Theme & Language Switch (desktop/tablet inline; mobile in ⋯ overflow) */}
         <TacticalTooltip placement="bottom" title={tStudio(lang, 'toggleLang')}>
           <button
             data-testid="lang-toggle-btn"
             onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
-            className="h-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] font-mono-num text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="hidden sm:flex h-[var(--ctl-h)] px-1.5 items-center justify-center rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] font-mono-num text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             {tStudio(lang, 'langChip')}
           </button>
@@ -571,7 +591,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
         <TacticalTooltip placement="bottom" title={tStudio(lang, 'toggleTheme')}>
           <button
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+            className="hidden sm:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
           >
             {theme === 'dark' ? (
               <Sun className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
@@ -584,7 +604,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
         <TacticalTooltip placement="bottom" title={tStudio(lang, 'shortcuts')} shortcut="?">
           <button
             onClick={() => setShortcutsOpen(true)}
-            className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1 xl:px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+            className="hidden md:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1 xl:px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
           >
             <HelpCircle className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
           </button>
@@ -594,7 +614,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           <button
             data-testid="fullscreen-btn"
             onClick={requestHostFullscreen}
-            className={`h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 md:px-2 flex items-center justify-center gap-1.5 rounded border text-xs font-semibold transition-colors ${
+            className={`hidden sm:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 md:px-2 items-center justify-center gap-1.5 rounded border text-xs font-semibold transition-colors ${
               isFullscreen
                 ? 'bg-[#F0B232]/20 border-[#F0B232]/60 text-[#F0B232]'
                 : 'border-transparent hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]'
@@ -611,9 +631,333 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           </button>
         </TacticalTooltip>
 
+        {/* Mobile / Compact Overflow Menu (visible whenever viewport < 1024px) */}
+        {isTabletOrSmaller && (
+          <div className="relative shrink-0" ref={moreRef}>
+            <button
+              type="button"
+              data-testid="mobile-more-btn"
+              onClick={() => setMoreOpen((v) => !v)}
+              className={`h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded border text-xs transition-colors ${
+                moreOpen
+                  ? 'bg-[var(--accent-dim)] border-[var(--accent)] text-[var(--accent)]'
+                  : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+              }`}
+              title={tStudio(lang, 'mobileMore')}
+              aria-label={tStudio(lang, 'mobileMore')}
+            >
+              <MoreHorizontal className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
+            </button>
+
+            {moreOpen && (
+              <div
+                data-testid="mobile-more-popover"
+                className="fixed right-2 top-[calc(var(--tb-h)+4px)] w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-var(--tb-h)-16px)] overflow-y-auto tactical-scroll rounded-lg border p-2.5 shadow-2xl z-50 flex flex-col gap-2.5 text-xs whitespace-normal"
+                style={{
+                  backgroundColor: 'var(--bg-panel)',
+                  borderColor: 'var(--border-strong)',
+                }}
+              >
+                {mode !== 'notes' && (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                        {lang === 'en' ? 'Map' : '当前地图'}
+                      </span>
+                      <select
+                        value={mapId}
+                        onChange={(e) => {
+                          const nextMap = e.target.value as MapId;
+                          setMapId(nextMap);
+                          if (mode === 'strat') {
+                            updateActiveStrat((s) => ({ ...s, map: nextMap }));
+                          }
+                        }}
+                        className="h-8 px-2 rounded border text-xs font-semibold flex-1 max-w-[190px] outline-none"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-default)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {MAP_LIST.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} · {m.zhName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {mode === 'strat' && (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            createNewStrat();
+                            setMoreOpen(false);
+                          }}
+                          className="h-8 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[#F0B232] font-semibold flex items-center justify-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> {tStudio(lang, 'newStrat')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStratViewMode('edit');
+                            setMoreOpen(false);
+                          }}
+                          className={`h-8 rounded font-semibold ${
+                            stratViewMode === 'edit'
+                              ? 'bg-[#4DA6FF] text-[#0B0E13]'
+                              : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {tStudio(lang, 'editMode')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStratViewMode('present');
+                            setMoreOpen(false);
+                          }}
+                          className={`h-8 rounded font-semibold ${
+                            stratViewMode === 'present'
+                              ? 'bg-[#30A46C] text-white'
+                              : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {tStudio(lang, 'presentMode')}
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMapStyle(mapStyle === 'official' ? 'vector' : 'official');
+                        }}
+                        className="h-8 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center gap-1.5 font-medium"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>{mapStyle === 'vector' ? tStudio(lang, 'styleVector') : tStudio(lang, 'styleOfficial')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cycleCalloutLang}
+                        className="h-8 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center gap-1.5 font-medium"
+                      >
+                        <Tag className="w-3.5 h-3.5" />
+                        <span>{calloutLabel[calloutLang]}</span>
+                      </button>
+                      {mapMeta.hasLower && (
+                        <button
+                          type="button"
+                          onClick={cycleFloorMode}
+                          className="col-span-2 h-8 px-2 rounded border border-[#F0B232]/50 bg-[#F0B232]/15 text-[#F0B232] font-semibold"
+                        >
+                          {floorLabel[floorMode]}
+                        </button>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                        {lang === 'en' ? 'Tactical Layers' : '图层与工具'}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleLayer('showFov')}
+                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
+                            showFov
+                              ? 'bg-[var(--bg-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
+                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          <Eye className="w-3.5 h-3.5" /> FOV
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleLayer('showTrails')}
+                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
+                            showTrails
+                              ? 'bg-[var(--bg-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
+                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          <TrendingUp className="w-3.5 h-3.5" /> {lang === 'en' ? 'Trails' : '轨迹'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleLayer('showUtilities')}
+                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
+                            showUtilities
+                              ? 'bg-[var(--bg-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
+                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          <Flame className="w-3.5 h-3.5" /> {lang === 'en' ? 'Util' : '道具'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={cycleHeatmapMode}
+                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
+                            heatmapMode !== 'off'
+                              ? 'bg-[#E5484D]/25 border-[#E5484D]/50 text-[#F87171]'
+                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          <Crosshair className="w-3.5 h-3.5" /> {lang === 'en' ? 'Heat' : '热力'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRulerActive(!rulerActive);
+                            setMoreOpen(false);
+                          }}
+                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
+                            rulerActive
+                              ? 'bg-[#38BDF8]/25 border-[#38BDF8]/50 text-[#38BDF8]'
+                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          <Ruler className="w-3.5 h-3.5" /> {lang === 'en' ? 'Ruler' : '测距'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreOpen(false);
+                            fileInputRef.current?.click();
+                          }}
+                          className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[11px] font-medium flex items-center justify-center gap-1"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5 text-[#F0B232]" /> {tStudio(lang, 'importShort')}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (mode === 'strat' && activeStrat) {
+                            setPendingNoteInsert({
+                              markdown: buildStratEmbedMarkdown(
+                                activeStrat,
+                                mapStyle,
+                                stratCurrentTime,
+                                !BUILTIN_STRAT_IDS.has(activeStrat.id)
+                              ),
+                              titleHint: activeStrat.title,
+                              map: activeStrat.map,
+                              customStrat: !BUILTIN_STRAT_IDS.has(activeStrat.id) ? activeStrat : undefined,
+                            });
+                          } else if (mode === 'replay' && activeDemo && activeRound) {
+                            setPendingNoteInsert({
+                              markdown: buildReplayEmbedMarkdown(activeDemo, activeRound.number, mapStyle),
+                              titleHint: `${activeDemo.title} R${activeRound.number}`,
+                              map: activeDemo.meta.map,
+                            });
+                          }
+                          setMode('notes');
+                          setMoreOpen(false);
+                        }}
+                        className="h-8 px-2 rounded border border-[var(--accent)]/40 bg-[var(--accent-dim)] text-[var(--accent)] font-semibold flex items-center justify-center gap-1"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" /> {tStudio(lang, 'writeNote')}
+                      </button>
+                      {mode === 'replay' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStatsDrawerOpen(true);
+                            setMoreOpen(false);
+                          }}
+                          className="h-8 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-semibold flex items-center justify-center gap-1"
+                        >
+                          <BarChart3 className="w-3.5 h-3.5 text-[#F0B232]" /> {tStudio(lang, 'stats')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExportModalOpen(true);
+                            setMoreOpen(false);
+                          }}
+                          className="h-8 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-semibold flex items-center justify-center gap-1"
+                        >
+                          <Share2 className="w-3.5 h-3.5" /> {tStudio(lang, 'exportShort')}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-[var(--border-subtle)]">
+                  <button
+                    type="button"
+                    onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
+                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num font-bold"
+                  >
+                    {tStudio(lang, 'langChip')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center"
+                    title={tStudio(lang, 'toggleTheme')}
+                  >
+                    {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShortcutsOpen(true);
+                      setMoreOpen(false);
+                    }}
+                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center"
+                    title={tStudio(lang, 'shortcuts')}
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      requestHostFullscreen();
+                      setMoreOpen(false);
+                    }}
+                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center"
+                    title={tStudio(lang, 'enterFullscreen')}
+                  >
+                    {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+
+                {mode === 'replay' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportModalOpen(true);
+                      setMoreOpen(false);
+                    }}
+                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-medium flex items-center justify-center gap-1.5"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> {tStudio(lang, 'exportEmbed')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <TacticalTooltip placement="bottom" title={lang === 'en' ? 'Toggle Right Panel' : '切换右侧详情面板'}>
           <button
-            onClick={() => setRightPanelOpen(!rightPanelOpen)}
+            onClick={() => {
+              const next = !rightPanelOpen;
+              setRightPanelOpen(next);
+              if (next && isCompact) setLeftPanelOpen(false);
+            }}
             className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1 xl:px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
           >
             {rightPanelOpen ? (

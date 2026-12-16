@@ -85,8 +85,8 @@ describe('Map-Aware A* Corridor Pathfinder & Walkability', () => {
     }
   });
 
-  it('evaluates all 7 built-in strats with autoNav keeping single-floor movement walkable', () => {
-    expect(BUILTIN_STRATS).toHaveLength(7);
+  it('evaluates all 9 built-in strats with autoNav keeping single-floor movement walkable', () => {
+    expect(BUILTIN_STRATS).toHaveLength(9);
     for (const strat of BUILTIN_STRATS) {
       const map = CS_MAPS[strat.map];
       let samples = 0;

@@ -2,7 +2,7 @@
   var activeCleanup = null;
   var LOCAL_NOTES_KEY = 'cs2_tactics_custom_notes_v1';
   var NOTES_CHANNEL = 'cs2-tactics-notes-sync';
-  var FEATURED_SLUGS = { dust2: true, mirage: true, nuke: true, inferno: true };
+  var FEATURED_SLUGS = { dust2: true, mirage: true, nuke: true, inferno: true, ancient: true, anubis: true };
 
   var MAP_LABELS = {
     de_dust2: 'Dust2',
@@ -196,6 +196,8 @@
         'Mirage战术': ['Mirage Playbook', '/en/cs2/mirage/'],
         'Nuke战术': ['Nuke Playbook', '/en/cs2/nuke/'],
         'Inferno战术': ['Inferno Playbook', '/en/cs2/inferno/'],
+        'Ancient战术': ['Ancient Playbook', '/en/cs2/ancient/'],
+        'Anubis战术': ['Anubis Playbook', '/en/cs2/anubis/'],
       };
       var navLinks = Array.prototype.slice.call(document.querySelectorAll('.md-nav--primary a.md-nav__link'));
       navLinks.forEach(function (a) {
@@ -264,6 +266,8 @@
         'Mirage Playbook': ['Mirage战术', '/cs2/mirage/'],
         'Nuke Playbook': ['Nuke战术', '/cs2/nuke/'],
         'Inferno Playbook': ['Inferno战术', '/cs2/inferno/'],
+        'Ancient Playbook': ['Ancient战术', '/cs2/ancient/'],
+        'Anubis Playbook': ['Anubis战术', '/cs2/anubis/'],
       };
       var zhNavLinks = Array.prototype.slice.call(document.querySelectorAll('.md-nav--primary a.md-nav__link'));
       zhNavLinks.forEach(function (a) {
@@ -319,7 +323,7 @@
       if (curPath !== '/' && !curPath.endsWith('/')) curPath += '/';
       var targetSub = curPath.replace(/^\/en(?=\/|$)/, '') || '/';
       if (targetSub !== '/' && !targetSub.endsWith('/')) targetSub += '/';
-      var mirroredKnown = /^\/($|tag\/$|cs2\/($|(tactics|editor|dust2|mirage|nuke|inferno)\/$))/;
+      var mirroredKnown = /^\/($|tag\/$|cs2\/($|(tactics|editor|dust2|mirage|nuke|inferno|ancient|anubis)\/$))/;
 
       langLinks.forEach(function (link) {
         var hl = (link.getAttribute('hreflang') || '').toLowerCase();
@@ -699,12 +703,16 @@
           { slug: 'mirage', title: 'Mirage Playbook', map: 'de_mirage', summary: 'A-Site Smokes + Side Swap', isBuiltin: true },
           { slug: 'nuke', title: 'Nuke Playbook', map: 'de_nuke', summary: 'Dual-Layer Upper/Lower Sync', isBuiltin: true },
           { slug: 'inferno', title: 'Inferno Playbook', map: 'de_inferno', summary: 'Banana Utility & B Execute', isBuiltin: true },
+          { slug: 'ancient', title: 'Ancient Playbook', map: 'de_ancient', summary: 'Mid Control + Donut A Split', isBuiltin: true },
+          { slug: 'anubis', title: 'Anubis Playbook', map: 'de_anubis', summary: 'Canal Control + A Execute', isBuiltin: true },
         ]
       : [
           { slug: 'dust2', title: 'Dust II · 炙热沙城 II', map: 'de_dust2', summary: '5v5 实战 + 快提 B 执行', isBuiltin: true },
           { slug: 'mirage', title: 'Mirage · 荒漠迷城', map: 'de_mirage', summary: 'A区一线烟 + 攻防换边', isBuiltin: true },
           { slug: 'nuke', title: 'Nuke · 核子危机', map: 'de_nuke', summary: '上下两层同步视图', isBuiltin: true },
           { slug: 'inferno', title: 'Inferno · 炼狱小镇', map: 'de_inferno', summary: '香蕉道火烟博弈', isBuiltin: true },
+          { slug: 'ancient', title: 'Ancient · 远古遗迹', map: 'de_ancient', summary: '中路抢黑屋 + 甜甜圈夹 A', isBuiltin: true },
+          { slug: 'anubis', title: 'Anubis · 阿努比斯', map: 'de_anubis', summary: '水下控图 + A 厅爆弹', isBuiltin: true },
         ];
     var manifestCache = DEFAULT_MANIFEST.slice();
 

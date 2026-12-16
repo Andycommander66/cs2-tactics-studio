@@ -87,6 +87,10 @@ export const STUDIO_I18N = {
     linesUnit: '行',
     chaptersUnit: '章节',
     statusHint: '输入 # / - / [ ] 自动排版 · Ctrl+S 保存',
+    mobileMore: '更多操作',
+    closeDrawer: '收起',
+    toolsTitle: '战术工具',
+    inspectorTitle: '战术属性',
   },
   en: {
     modeReplay: '2D Replay',
@@ -174,6 +178,10 @@ export const STUDIO_I18N = {
     linesUnit: 'lines',
     chaptersUnit: 'headings',
     statusHint: 'Type # / - / [ ] to format · Ctrl+S to save',
+    mobileMore: 'More Controls',
+    closeDrawer: 'Close',
+    toolsTitle: 'Tools',
+    inspectorTitle: 'Inspector',
   },
 } as const;
 

@@ -12,6 +12,8 @@ interface ReplayBroadcastHudProps {
   players: InterpolatedPlayer[];
   followPlayerId: number | null;
   onClearFollow: () => void;
+  onToggleCtHud?: () => void;
+  onToggleTHud?: () => void;
 }
 
 export const ReplayBroadcastHud: React.FC<ReplayBroadcastHudProps> = ({
@@ -21,6 +23,8 @@ export const ReplayBroadcastHud: React.FC<ReplayBroadcastHudProps> = ({
   players,
   followPlayerId,
   onClearFollow,
+  onToggleCtHud,
+  onToggleTHud,
 }) => {
   const tickRate = demo.meta.tickRate || 64;
   const map = CS_MAPS[demo.meta.map];
@@ -55,7 +59,7 @@ export const ReplayBroadcastHud: React.FC<ReplayBroadcastHudProps> = ({
     >
       {/* Main Broadcast Score + Clock / C4 Pill */}
       <div
-        className="flex items-center gap-2.5 px-3 py-1 rounded-md border shadow-2xl font-mono-num studio-sheen"
+        className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1 rounded-md border shadow-2xl font-mono-num studio-sheen"
         style={{
           backgroundColor: 'rgba(9, 13, 20, 0.92)',
           borderColor:
@@ -64,8 +68,13 @@ export const ReplayBroadcastHud: React.FC<ReplayBroadcastHudProps> = ({
               : 'var(--border-strong)',
         }}
       >
-        {/* CT Alive Pips */}
-        <div className="flex items-center gap-1" title={`CT 存活 ${ctAlive} 人`}>
+        {/* CT Alive Pips (clickable on compact viewports to open CT HUD drawer) */}
+        <button
+          type="button"
+          onClick={onToggleCtHud}
+          className="pointer-events-auto flex items-center gap-1 rounded px-1 py-0.5 hover:bg-white/10 active:bg-white/15 transition-colors"
+          title={`CT 存活 ${ctAlive} 人（点击展开/收起 CT 状态栏）`}
+        >
           <span className="text-[10px] font-bold text-[#4DA6FF] mr-0.5">{ctAlive}</span>
           <div className="flex items-center gap-0.5">
             {[0, 1, 2, 3, 4].map((idx) => (
@@ -77,7 +86,7 @@ export const ReplayBroadcastHud: React.FC<ReplayBroadcastHudProps> = ({
               />
             ))}
           </div>
-        </div>
+        </button>
 
         {/* Center Clock or Live C4 Countdown */}
         {c4.status === 'planted' || c4.status === 'defusing' ? (
@@ -111,8 +120,13 @@ export const ReplayBroadcastHud: React.FC<ReplayBroadcastHudProps> = ({
           </div>
         )}
 
-        {/* T Alive Pips */}
-        <div className="flex items-center gap-1" title={`T 存活 ${tAlive} 人`}>
+        {/* T Alive Pips (clickable on compact viewports to open T HUD drawer) */}
+        <button
+          type="button"
+          onClick={onToggleTHud}
+          className="pointer-events-auto flex items-center gap-1 rounded px-1 py-0.5 hover:bg-white/10 active:bg-white/15 transition-colors"
+          title={`T 存活 ${tAlive} 人（点击展开/收起 T 状态栏）`}
+        >
           <div className="flex items-center gap-0.5">
             {[0, 1, 2, 3, 4].map((idx) => (
               <span
@@ -124,7 +138,7 @@ export const ReplayBroadcastHud: React.FC<ReplayBroadcastHudProps> = ({
             ))}
           </div>
           <span className="text-[10px] font-bold text-[#F0B232] ml-0.5">{tAlive}</span>
-        </div>
+        </button>
       </div>
 
       {/* Defuse Feasibility Indicator */}

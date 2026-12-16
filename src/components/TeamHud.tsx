@@ -1,5 +1,5 @@
 import React from 'react';
-import { Crosshair, Flame, Cloud, Sparkles } from 'lucide-react';
+import { Crosshair, Flame, Cloud, Sparkles, X } from 'lucide-react';
 import type { InterpolatedPlayer } from '../engine/ReplayRenderer';
 import type { TeamSide } from '../types/replay';
 import { useStudioStore } from '../store/useStudioStore';
@@ -19,6 +19,8 @@ interface TeamHudProps {
   killsByPlayer: Map<number, number>;
   deathsByPlayer: Map<number, number>;
   assistsByPlayer?: Map<number, number>;
+  isOverlay?: boolean;
+  onClose?: () => void;
 }
 
 const WEAPON_DISPLAY_NAMES: Record<string, string> = {
@@ -104,6 +106,8 @@ export const TeamHud: React.FC<TeamHudProps> = ({
   killsByPlayer,
   deathsByPlayer,
   assistsByPlayer,
+  isOverlay = false,
+  onClose,
 }) => {
   const followPlayerId = useStudioStore((s) => s.followPlayerId);
   const setFollowPlayerId = useStudioStore((s) => s.setFollowPlayerId);
@@ -135,7 +139,11 @@ export const TeamHud: React.FC<TeamHudProps> = ({
   return (
     <aside
       data-testid={`team-hud-${side.toLowerCase()}`}
-      className="w-[var(--hud-w)] shrink-0 flex flex-col border-x overflow-y-auto tactical-scroll"
+      className={`${
+        isOverlay
+          ? `w-[min(240px,82vw)] absolute inset-y-0 ${isCT ? 'left-0' : 'right-0'} z-40 shadow-2xl`
+          : 'w-[var(--hud-w)] shrink-0'
+      } flex flex-col border-x overflow-y-auto tactical-scroll`}
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',
@@ -171,6 +179,16 @@ export const TeamHud: React.FC<TeamHudProps> = ({
             <span className="font-mono-num text-[10px] font-bold text-[var(--text-secondary)]">
               {totalAlive}/{teamPlayers.length}
             </span>
+            {isOverlay && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="ml-1 p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+                aria-label="Close team HUD"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
 

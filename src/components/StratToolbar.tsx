@@ -16,6 +16,7 @@ import {
   Undo2,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 import { MAP_FORMATIONS } from '../data/formations';
 import { PRO_LINEUPS } from '../data/proLineups';
@@ -30,6 +31,8 @@ interface StratToolbarProps {
   setActiveUtilityType: (g: GrenadeType) => void;
   onSnapshotPng: () => void;
   onToggleRecordWebm: () => void;
+  isOverlay?: boolean;
+  onClose?: () => void;
 }
 
 const COLORS = ['#F0B232', '#4DA6FF', '#E5484D', '#30A46C', '#E2E8F0'];
@@ -46,6 +49,8 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
   setActiveUtilityType,
   onSnapshotPng,
   onToggleRecordWebm,
+  isOverlay = false,
+  onClose,
 }) => {
   const mapId = useStudioStore((s) => s.mapId);
   const stratTool = useStudioStore((s) => s.stratTool);
@@ -82,12 +87,26 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
   return (
     <aside
       data-testid="strat-toolbar"
-      className="w-[var(--rail-w)] shrink-0 relative flex flex-col items-center border-r py-2 gap-1.5 z-20 select-none"
+      className={`${
+        isOverlay
+          ? 'w-[var(--rail-w)] absolute inset-y-0 left-0 z-40 shadow-2xl'
+          : 'w-[var(--rail-w)] shrink-0 relative z-20'
+      } flex flex-col items-center border-r py-2 gap-1.5 select-none`}
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',
       }}
     >
+      {isOverlay && onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-[var(--rail-btn)] h-6 rounded flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+          aria-label="Close tools drawer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
       {/* 1-Click 5-Player Formation Preset Button */}
       <div className="relative">
         <TacticalTooltip title="一键 5 人布阵" desc="按当前地图快速摆放 CT/T 默认站位">
@@ -111,7 +130,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
         {formationsOpen && (
           <div
             data-testid="formation-popover"
-            className="absolute left-12 top-0 w-52 rounded border p-1.5 shadow-2xl z-50 flex flex-col gap-1"
+            className="absolute left-12 top-0 w-52 max-w-[calc(100vw-68px)] rounded border p-1.5 shadow-2xl z-50 flex flex-col gap-1"
             style={{
               backgroundColor: 'var(--bg-panel)',
               borderColor: 'var(--border-strong)',
@@ -169,7 +188,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
         {lineupsLibOpen && (
           <div
             data-testid="pro-lineups-popover"
-            className="absolute left-12 top-0 w-72 max-h-80 overflow-y-auto tactical-scroll rounded border p-2 shadow-2xl z-50 flex flex-col gap-1.5"
+            className="absolute left-12 top-0 w-72 max-w-[calc(100vw-68px)] max-h-80 overflow-y-auto tactical-scroll rounded border p-2 shadow-2xl z-50 flex flex-col gap-1.5"
             style={{
               backgroundColor: 'var(--bg-panel)',
               borderColor: 'var(--border-strong)',

@@ -92,6 +92,42 @@ comments: false
 <div class="cs2-map-footer"><span>进入 Inferno 战术本</span><span>→</span></div>
 </div>
 </a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 240ms" href="ancient/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_ancient_vector.png" alt="Ancient 极简底图" />
+<span class="cs2-map-badge-chip">4 回合实战</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../apps/cs2-tactics/maps/icons/de_ancient.png" alt="Ancient" />
+<div>
+<div class="cs2-map-title">Ancient · 远古遗迹</div>
+<div class="cs2-map-sub">中路抢黑屋 + 甜甜圈夹 A</div>
+</div>
+</div>
+<p class="cs2-map-desc">神庙/CT 隔断烟、A 大箱燃烧瓶与甜甜圈同步破点完整推演。</p>
+<div class="cs2-map-footer"><span>进入 Ancient 战术本</span><span>→</span></div>
+</div>
+</a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 300ms" href="anubis/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_anubis_vector.png" alt="Anubis 极简底图" />
+<span class="cs2-map-badge-chip">4 回合实战</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../apps/cs2-tactics/maps/icons/de_anubis.png" alt="Anubis" />
+<div>
+<div class="cs2-map-title">Anubis · 阿努比斯</div>
+<div class="cs2-map-sub">水下控图 + A 厅爆弹</div>
+</div>
+</div>
+<p class="cs2-map-desc">水下桥下争夺战、天台/镜头位封烟与多路夹击破点复盘。</p>
+<div class="cs2-map-footer"><span>进入 Anubis 战术本</span><span>→</span></div>
+</div>
+</a>
 </div>
 
 <div id="cs2-synced-notes-root"></div>

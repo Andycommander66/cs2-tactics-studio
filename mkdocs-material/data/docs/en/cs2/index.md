@@ -92,6 +92,42 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <div class="cs2-map-footer"><span>Open Inferno Playbook</span><span>→</span></div>
 </div>
 </a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 240ms" href="ancient/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_ancient_vector.png" alt="Ancient Tactical Vector" />
+<span class="cs2-map-badge-chip">4 Real Rounds</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../../apps/cs2-tactics/maps/icons/de_ancient.png" alt="Ancient" />
+<div>
+<div class="cs2-map-title">Ancient</div>
+<div class="cs2-map-sub">Mid Control + Donut A Split</div>
+</div>
+</div>
+<p class="cs2-map-desc">Temple / CT smokes from A Main, Default Box molotov clears, and Donut pinch timing.</p>
+<div class="cs2-map-footer"><span>Open Ancient Playbook</span><span>→</span></div>
+</div>
+</a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 300ms" href="anubis/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_anubis_vector.png" alt="Anubis Tactical Vector" />
+<span class="cs2-map-badge-chip">4 Real Rounds</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../../apps/cs2-tactics/maps/icons/de_anubis.png" alt="Anubis" />
+<div>
+<div class="cs2-map-title">Anubis</div>
+<div class="cs2-map-sub">Canal Control + A Execute</div>
+</div>
+</div>
+<p class="cs2-map-desc">Canal &amp; Mid Bridge fights paired with synchronized Heaven / Camera smokes on A Site.</p>
+<div class="cs2-map-footer"><span>Open Anubis Playbook</span><span>→</span></div>
+</div>
+</a>
 </div>
 
 <div id="cs2-synced-notes-root"></div>
