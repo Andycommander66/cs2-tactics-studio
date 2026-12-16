@@ -35,7 +35,15 @@
 
     <div class="cs2-footer-bottom md-grid">
       <div class="cs2-footer-copy">
-        <span>{% if config.copyright %}{{ config.copyright }}{% endif %}</span>
+        <span id="cs2-footer-copy-text">{% if config.copyright %}{{ config.copyright }}{% endif %}</span>
+        <script>
+          (function () {
+            var el = document.getElementById('cs2-footer-copy-text');
+            if (el) {
+              el.innerHTML = el.innerHTML.replace(/(?:©|&copy;)\s*\d{4}/i, '© ' + new Date().getFullYear());
+            }
+          })();
+        </script>
         {% if config.extra.generator %}
           <span class="cs2-footer-sep">·</span>
           <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">Material for MkDocs</a>
