@@ -533,7 +533,11 @@ async function run() {
     const scrolledDown = await mkPage.evaluate(() => document.body.classList.contains('cs2-scrolled'));
     assert(scrolledDown, 'Expected body.cs2-scrolled active after scrolling down');
     await mkPage.locator('[data-hscroll="next"]').click();
-    await mkPage.waitForTimeout(480);
+    await mkPage.waitForFunction(
+      () => (document.querySelector('.cs2-hscroll-track')?.scrollLeft || 0) > 50,
+      { timeout: 3000 }
+    ).catch(() => {});
+    await mkPage.waitForTimeout(200);
     const hScrollLeft = await mkPage.evaluate(() => {
       const tr = document.querySelector('.cs2-hscroll-track');
       return tr ? Math.round(tr.scrollLeft) : 0;
@@ -1157,6 +1161,7 @@ async function run() {
     assert(
       enHubCheck.primaryItems.includes('Workbench') &&
         enHubCheck.primaryItems.includes('Dust II Playbook') &&
+        !enHubCheck.primaryItems.includes('API & Schema') &&
         enHubCheck.tocLabel === 'On this page' &&
         enHubCheck.tocLinks.length >= 2 &&
         enHubCheck.menuBrokenImgs === 0,
@@ -1215,20 +1220,35 @@ async function run() {
     assert(enSearchHits >= 1, 'Expected English search hits for mirage');
     await mkPage.keyboard.press('Escape');
 
-    // robots.txt (200), nonexistent 404, & 9/9 playbooks + API docs HTTP 200 checks
+    // robots.txt (200), nonexistent 404, 4-tab API separation, & 9/9 playbooks
     const robotsRes = await mkContext.request.get(`${BASE_URL}/robots.txt`);
     assert(robotsRes.status() === 200, `Expected /robots.txt 200, got ${robotsRes.status()}`);
+    const robotsText = await robotsRes.text();
+    assert(robotsText.includes('Disallow: /api/notes/'), `Expected /robots.txt Disallow: /api/notes/, got: ${robotsText}`);
     const notFoundRes = await mkContext.request.get(`${BASE_URL}/no-such-page-404/`);
     assert(notFoundRes.status() === 404, `Expected /no-such-page-404/ to return 404, got ${notFoundRes.status()}`);
+
+    await mkPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    const zhTop4Tabs = await mkPage.evaluate(() =>
+      Array.from(document.querySelectorAll('.md-tabs__link')).map((a) => a.textContent.trim())
+    );
+    console.log('ZH Top 4 tabs:', zhTop4Tabs);
+    assert(
+      zhTop4Tabs.length === 4 && zhTop4Tabs.includes('数据与API'),
+      `Expected 4 ZH top tabs incl. 数据与API, got ${JSON.stringify(zhTop4Tabs)}`
+    );
+
     const expectedRoutes = [
       '/cs2/train/',
       '/cs2/overpass/',
       '/cs2/vertigo/',
-      '/cs2/api-and-schema/',
+      '/api/',
+      '/api/skills/',
       '/en/cs2/train/',
       '/en/cs2/overpass/',
       '/en/cs2/vertigo/',
-      '/en/cs2/api-and-schema/',
+      '/en/api/',
+      '/en/api/skills/',
     ];
     for (const rPath of expectedRoutes) {
       await mkPage.goto(`${BASE_URL}${rPath}`, { waitUntil: 'load' });
@@ -1236,13 +1256,60 @@ async function run() {
       const title = await mkPage.title();
       assert(title.length > 0, `Empty title on ${rPath}`);
     }
+
+    // Verify dedicated /api/ and /en/api/ top-level tab, sidebars, TOC, and ZH<->EN switch
+    await mkPage.goto(`${BASE_URL}/api/`, { waitUntil: 'load' });
+    await mkPage.waitForTimeout(450);
+    const zhApiCheck = await mkPage.evaluate(() => ({
+      activeTab: document.querySelector('.md-tabs__item--active .md-tabs__link')?.textContent?.trim() || '',
+      primaryItems: Array.from(document.querySelectorAll('.md-sidebar--primary a.md-nav__link'))
+        .filter((a) => a.offsetParent !== null)
+        .map((a) => a.textContent.trim()),
+      tocCount: document.querySelectorAll('.md-sidebar--secondary .md-nav__link').length,
+    }));
+    console.log('ZH /api/ nav check:', zhApiCheck);
+    assert(
+      zhApiCheck.activeTab === '数据与API' &&
+        zhApiCheck.primaryItems.some((t) => t.includes('Skill')) &&
+        zhApiCheck.tocCount >= 4,
+      `ZH /api/ nav check failed: ${JSON.stringify(zhApiCheck)}`
+    );
+    await mkPage.screenshot({ path: path.join(QA_DIR, '52_api_schema_docs.png') });
+
+    await mkPage.goto(`${BASE_URL}/api/skills/`, { waitUntil: 'load' });
+    await mkPage.waitForTimeout(450);
+    await mkPage.screenshot({ path: path.join(QA_DIR, '53_api_skills_docs.png') });
+
+    await mkPage.locator('.md-select').hover();
+    await mkPage.waitForTimeout(180);
+    await mkPage.locator('.md-select__link[hreflang="en"]').click();
+    await mkPage.waitForFunction(() => window.location.pathname === '/en/api/skills/', { timeout: 10000 });
+    await mkPage.waitForTimeout(450);
+    const enApiCheck = await mkPage.evaluate(() => ({
+      path: window.location.pathname,
+      tabs: Array.from(document.querySelectorAll('.md-tabs__link')).map((a) => a.textContent.trim()),
+      activeTab: document.querySelector('.md-tabs__item--active .md-tabs__link')?.textContent?.trim() || '',
+      primaryItems: Array.from(document.querySelectorAll('.md-sidebar--primary a.md-nav__link'))
+        .filter((a) => a.offsetParent !== null)
+        .map((a) => a.textContent.trim()),
+      tocLabel: document.querySelector('.md-sidebar--secondary .md-nav__title')?.textContent?.trim() || '',
+      tocCount: document.querySelectorAll('.md-sidebar--secondary .md-nav__link').length,
+    }));
+    console.log('EN /en/api/skills/ nav check:', enApiCheck);
+    assert(
+      enApiCheck.tabs.includes('API & Schema') &&
+        enApiCheck.activeTab === 'API & Schema' &&
+        enApiCheck.primaryItems.includes('AI Skills Integration') &&
+        enApiCheck.tocLabel === 'On this page' &&
+        enApiCheck.tocCount >= 2,
+      `EN /en/api/skills/ nav check failed: ${JSON.stringify(enApiCheck)}`
+    );
+    await mkPage.screenshot({ path: path.join(QA_DIR, '54_en_api_tab.png') });
+
     await mkPage.goto(`${BASE_URL}/cs2/train/`, { waitUntil: 'load' });
     await mkPage.waitForTimeout(700);
     await mkPage.screenshot({ path: path.join(QA_DIR, '51_train_playbook.png') });
-    await mkPage.goto(`${BASE_URL}/cs2/api-and-schema/`, { waitUntil: 'load' });
-    await mkPage.waitForTimeout(400);
-    await mkPage.screenshot({ path: path.join(QA_DIR, '52_api_schema_docs.png') });
-    console.log('Verified robots.txt, Chinese search, all 9 playbooks, api-and-schema & screenshots 51/52');
+    console.log('Verified robots.txt, 4-tab API separation, Chinese search, all 9 playbooks, and screenshots 51-54');
 
     await mkContext.close();
 

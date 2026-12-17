@@ -11,6 +11,7 @@ TAB_ZH_TO_EN = {
     '主页': ('Home', '/en/'),
     '标签': ('Tags', '/en/tag/'),
     'CS2': ('CS2', '/en/cs2/'),
+    '数据与API': ('API & Schema', '/en/api/'),
 }
 
 NAV_ZH_TO_EN = {
@@ -29,7 +30,9 @@ NAV_ZH_TO_EN = {
     'Train战术': ('Train Playbook', '/en/cs2/train/'),
     'Overpass战术': ('Overpass Playbook', '/en/cs2/overpass/'),
     'Vertigo战术': ('Vertigo Playbook', '/en/cs2/vertigo/'),
-    '数据格式与API': ('API & Schema', '/en/cs2/api-and-schema/'),
+    '数据与API': ('API & Schema', '/en/api/'),
+    '数据格式与 API 文档': ('API & Schema', '/en/api/'),
+    'AI Skill 集成指南': ('AI Skills Integration', '/en/api/skills/'),
 }
 
 
@@ -96,6 +99,7 @@ def _rewrite_en_tabs(html: str, current_path: str) -> str:
                 (en_href == '/en/' and current_path == '/en/')
                 or (en_href == '/en/tag/' and current_path == '/en/tag/')
                 or (en_href == '/en/cs2/' and current_path.startswith('/en/cs2/'))
+                or (en_href == '/en/api/' and current_path.startswith('/en/api/'))
             )
             cls = 'md-tabs__item md-tabs__item--active' if is_active else 'md-tabs__item'
             return (
@@ -133,25 +137,26 @@ def _rewrite_en_primary_sidebar(html: str, current_path: str) -> str:
         count=1,
     )
 
-    # Activate nested CS2 section when on /en/cs2/...
-    if current_path.startswith('/en/cs2/'):
+    # Activate nested CS2 (__nav_3) or API (__nav_4) section independently
+    active_nested_id = '__nav_3' if current_path.startswith('/en/cs2/') else ('__nav_4' if current_path.startswith('/en/api/') else None)
+    if active_nested_id:
         nav = re.sub(
-            r'<li class="md-nav__item\b([^"]*md-nav__item--nested[^"]*)">',
+            rf'<li class="md-nav__item\b([^"]*md-nav__item--nested[^"]*)">(?=[\s\S]{{0,500}}?\bid="{active_nested_id}")',
             lambda lm: (
                 lm.group(0)
-                if 'md-nav__item--active' in lm.group(1)
-                else f'<li class="md-nav__item md-nav__item--active{lm.group(1)}">'
+                if ('md-nav__item--active' in lm.group(1) and 'md-nav__item--section' in lm.group(1))
+                else f'<li class="md-nav__item md-nav__item--active md-nav__item--section{lm.group(1).replace("md-nav__item--active", "").replace("md-nav__item--section", "")}">'
             ),
             nav,
             count=1,
         )
         nav = re.sub(
-            r'(<input class="[^"]*"\s+type="checkbox"\s+id="__nav_3"[^>]*)(?<!checked)>',
+            rf'(<input class="[^"]*"\s+type="checkbox"\s+id="{active_nested_id}"[^>]*)(?<!checked)>',
             lambda im: im.group(0) if 'checked' in im.group(1) else f'{im.group(1)} checked>',
             nav,
         )
         nav = re.sub(
-            r'(<nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label"\s+aria-expanded=")false(")',
+            rf'(<nav class="md-nav" data-md-level="1" aria-labelledby="{active_nested_id}_label"\s+aria-expanded=")false(")',
             r'\1true\2',
             nav,
         )
@@ -172,8 +177,11 @@ def _rewrite_en_primary_sidebar(html: str, current_path: str) -> str:
             return lm.group(0)
         en_label, en_href = mapped
         is_current = current_path == en_href
-        is_cs2_parent = en_href == '/en/cs2/' and current_path.startswith('/en/cs2/')
-        link_cls = 'md-nav__link md-nav__link--active' if (is_current or is_cs2_parent) else 'md-nav__link'
+        is_parent_active = (
+            (en_href == '/en/cs2/' and current_path.startswith('/en/cs2/'))
+            or (en_href == '/en/api/' and current_path.startswith('/en/api/'))
+        )
+        link_cls = 'md-nav__link md-nav__link--active' if (is_current or is_parent_active) else 'md-nav__link'
 
         if prefix and li_cls is not None and 'md-nav__item--nested' not in li_cls:
             clean_cls = re.sub(r'\s*md-nav__item--active\b', '', li_cls)
@@ -191,13 +199,20 @@ def _rewrite_en_primary_sidebar(html: str, current_path: str) -> str:
 
     nav = link_re.sub(sub_link, nav)
 
-    # Ensure CS2 expandable chevron label carries active class on /en/cs2/
-    if current_path.startswith('/en/cs2/'):
+    # Ensure CS2 / API expandable label carries active class when inside its section
+    if active_nested_id:
         nav = re.sub(
-            r'<label class="md-nav__link\s*"(\s+for="__nav_3"\s+id="__nav_3_label")',
+            rf'<label class="md-nav__link\s*"(\s+for="{active_nested_id}"\s+id="{active_nested_id}_label")',
             r'<label class="md-nav__link md-nav__link--active"\1',
             nav,
         )
+
+    # Localize nested section mobile drawer title for API section
+    nav = re.sub(
+        r'(<label class="md-nav__title" for="__nav_4">\s*<span class="md-nav__icon md-icon"></span>\s*)数据与API(\s*</label>)',
+        r'\1API & Schema\2',
+        nav,
+    )
 
     return html[:m.start(1)] + nav + html[m.end(1):]
 

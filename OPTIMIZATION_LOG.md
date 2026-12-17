@@ -390,6 +390,21 @@
   - `npm.cmd run build` + `npm.cmd run sync:mkdocs`：`index-*.js` 375.90 kB（gzip 107.05 kB），`NotesStudio` 60.54 kB、`tiptap` 487.54 kB、`markdown` 112.79 kB 与 `demParser.worker` 466.94 kB 完全拆离首屏。
   - `node tools/e2e-verify.mjs`（启用 `navigation.instant` 实机 `mkdocs serve`）：`console:0, page:0, http:0, forbiddenCdn:0`；实测零 Google Fonts/jsDelivr 请求、WebP Hero 激活、初始 `.cstec.json.gz` 请求为 `0` 且切换地图按需拉取、`荒漠迷城`/`列车停放站`/`mirage` 检索命中、`/robots.txt` 返回 200、不存在路由返回 404、全 9 张战术本与 API 文档页访问正常，并人工通过 `read_file` 复核核心及移动端实机截图。
 
+---
+
+### Round 24（独立顶层「数据与API」导航拆分 · OpenResty IPv6 502 根因根治 · 主流 AI Agent 全平台 Skill 统一同步）
+- **背景与目标**：
+  1. 将数据协议、嵌入接口与 AI Skill 文档从 `CS2` 战术本目录中拆出，建立独立顶层导航Tab（`数据与API` / `API & Schema`，路径 `/api/` 与 `/en/api/`），让玩家地图攻略与开发者文档各归其位。
+  2. 记录并固化服务端 1Panel OpenResty `localhost` IPv6 `[::1]:8111` 引发 502/503 的真实根因修复与 301 旧链接兼容重定向。
+  3. 让 `cs2-tactics-analyst` Skill 兼容全部主流 AI 编程代理与 IDE（Antigravity、Claude Code、OpenAI Codex、Gemini CLI、Cursor、Windsurf、GitHub Copilot、Roo Code、Cline、OpenCode、`npx skills`）。
+- **核心改动**：
+  - **独立顶层 `数据与API` 导航架构**（[mkdocs.yml](mkdocs-material/data/mkdocs.yml)、[api/index.md](mkdocs-material/data/docs/api/index.md)、[api/skills.md](mkdocs-material/data/docs/api/skills.md)、[en/api/index.md](mkdocs-material/data/docs/en/api/index.md)、[en/api/skills.md](mkdocs-material/data/docs/en/api/skills.md)、[i18n_site.py](mkdocs-material/data/docs/overrides/hooks/i18n_site.py)、[cs2-motion.js](mkdocs-material/data/docs/javascripts/cs2-motion.js)、[footer.html](mkdocs-material/data/docs/overrides/partials/footer.html)、[tactics.html](mkdocs-material/data/docs/overrides/tactics.html)、[cs2/index.md](mkdocs-material/data/docs/cs2/index.md)、[robots.txt](mkdocs-material/data/docs/robots.txt)、[deploy/nginx.conf](deploy/nginx.conf)）：
+    - 移除原 `cs2/api-and-schema.md`，新增顶层第 4 页签 `数据与API`（`api/index.md` + `api/skills.md`）与完整 `/en/api/` 英文镜像，并在 `deploy/nginx.conf` 增加 `/cs2/api-and-schema/` → `/api/` 与 `/en/cs2/api-and-schema/` → `/en/api/` 的 301 跳转，`robots.txt` 收窄为 `Disallow: /api/notes/`；重构 `i18n_site.py` 与 `cs2-motion.js` 按 section (`__nav_3` vs `__nav_4`) 独立激活双语顶栏与左侧导航。
+  - **多平台主流 Skill 自动同步与路径自适应**（[.agents/skills/cs2-tactics-analyst/SKILL.md](.agents/skills/cs2-tactics-analyst/SKILL.md)、[tools/sync-skills.mjs](tools/sync-skills.mjs)、[package.json](package.json)、[src/__tests__/skillTools.test.ts](src/__tests__/skillTools.test.ts)）：
+    - 为 `SKILL.md` 补充 `license`/`compatibility`/`allowed-tools`/`metadata` 标准字段，为脚本补充与目录深度无关的 `resolveRepoRoot()` 与内置 `references/maps-meta.json` 兜底（全局安装也能独立校验 `.strat.json` 坐标）；
+    - 新增 `npm run sync:skills` 从单源同步至 `skills/`（`npx skills add` / AgentSkills.io）、`.claude/skills/` + `CLAUDE.md`、`.cursor/skills/` + `.cursor/rules/cs2-tactics-analyst.mdc`、`.windsurf/skills/` + `.windsurf/workflows/cs2-tactics-analyst.md`、`.github/skills/` + `.github/copilot-instructions.md`、`.roo/skills/`、`.clinerules/cs2-tactics-analyst.md` 与 `AGENTS.md`，并在 [skillTools.test.ts](src/__tests__/skillTools.test.ts) 加入防漂移单元测试。
+  - **OpenResty 反代修复与文档同步**（[README.md](README.md)、[README.en.md](README.en.md)、[DEPLOYMENT.md](DEPLOYMENT.md)）：补充 `proxy_pass http://127.0.0.1:<PORT>` 防 IPv6 502 说明与全平台 Skill 路径表格。
+
 
 
 

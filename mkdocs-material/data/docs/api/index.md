@@ -8,7 +8,10 @@ comments: false
 
 # 数据协议、嵌入接口与开源许可
 
-本页面向开发者、战队分析师与 AI Agent（如配套的 `cs2-tactics-analyst` Skill），完整说明 **CS2 Tactical Studio** 的 `.cstec.json(.gz)` 复盘协议、`.strat.json` 战术板协议、MkDocs 嵌入规范、Notes Sync REST API 及开源授权信息。
+本页面向开发者、战队分析师与 AI Agent（配套规范见 [AI Skill 集成指南](./skills.md)），完整说明 **CS2 Tactical Studio** 的 `.cstec.json(.gz)` 复盘协议、`.strat.json` 战术板协议、MkDocs 嵌入规范、Notes Sync REST API 及开源授权信息。
+
+!!! tip "全平台 AI Agent Skill 支持"
+    本项目已适配 **Antigravity、Claude Code、OpenAI Codex、Gemini CLI、Cursor、Windsurf、GitHub Copilot、Cline、Roo Code** 与 `agentskills.io` 标准——点击查看 [AI Skill 集成指南](./skills.md) 获取路径矩阵与一键分析/编排用法。
 
 ---
 
@@ -143,7 +146,7 @@ node tools/convert-demo.mjs match.dem --out=public/demos/my-match.cstec.json --m
 <div class="cs2-tactics-embed"
      data-mode="replay"
      data-src="./demos/mirage-real.cstec.json.gz"
-     data-round="4"
+     data-round="3"
      data-style="official"
      data-height="620px"></div>
 

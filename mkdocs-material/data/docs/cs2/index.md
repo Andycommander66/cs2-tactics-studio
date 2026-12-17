@@ -15,7 +15,7 @@ comments: false
 <a class="cs2-btn-primary" href="tactics/">启动全视口工作台 →</a>
 <a class="cs2-btn-secondary" href="tactics/?mode=strat">打开战术板</a>
 <a class="cs2-btn-secondary" href="editor/">写战术笔记</a>
-<a class="cs2-btn-secondary" href="api-and-schema/">数据协议 &amp; Skill API</a>
+<a class="cs2-btn-secondary" href="../api/">数据与 API 文档</a>
 </div>
 </div>
 

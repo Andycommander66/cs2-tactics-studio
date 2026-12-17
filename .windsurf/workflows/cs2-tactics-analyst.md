@@ -1,0 +1,78 @@
+---
+description: Analyze CS2 .dem/.cstec.json.gz replays or author validated .strat.json tactical playbooks and publish to MkDocs
+---
+
+# CS2 Tactics Analyst & Playbook Authoring Skill
+
+This skill equips an AI agent to use **CS2 Tactical Studio** as both a **match analysis workbench** (Mode A) and a **pro research & tactical authoring pipeline** (Mode B).
+
+---
+
+## Mode A — Analyze a Personal CS2 Demo
+
+Use when the user provides a `.dem`, `.cstec.json`, or `.cstec.json.gz` match file (or selects a match in `public/demos/`):
+
+1. **Convert & Analyze with Round Evidence**
+   Run [scripts/analyze-demo.mjs](../skills/cs2-tactics-analyst/scripts/analyze-demo.mjs):
+   ```bash
+   node .windsurf/skills/cs2-tactics-analyst/scripts/analyze-demo.mjs \
+     --input path/to/match.dem \
+     --player "PlayerName" \
+     --convert-out public/demos/my-review.cstec.json.gz \
+     --out-json tmp-review-stats.json \
+     --out-md tmp-review-draft.md
+   ```
+   - `.dem` inputs are automatically converted via `tools/convert-demo.mjs` with **17-digit Steam64 IDs stripped**.
+   - Outputs structured JSON metrics (`kills`, `deaths`, `assists`, `adr`, `hsPct`, `openingKills`, `openingDeaths`, `flashAssists`, `utilityThrown`, `plantSite`, `buyTier`, highlight/mistake rounds) plus a Markdown review draft with pre-built `.cs2-tactics-embed` replay cards pointing to concrete rounds (`data-round="<N>"`).
+
+2. **Synthesize Actionable Coaching Diagnostics**
+   Inspect `tmp-review-stats.json` and enrich `tmp-review-draft.md` with concrete evidence:
+   - **Opening Duels & Spacing**: Compare `openingKills` vs. `openingDeaths` on Rifle / Force / Pistol rounds; link exact rounds (`R4`, `R9`, etc.) where untraded early picks happened.
+   - **Utility Impact**: Check `utilityThrown` per round and `flashAssists`; flag low-utility death rounds (`hp == 0` while carrying unused `utilMask`).
+   - **Bombsite & Post-Plant Tendencies**: Contrast `A` vs. `B` plant share and `bomb_defused` / `bomb_exploded` outcomes.
+
+3. **Publish & Verify**
+   Publish into local MkDocs or a live server using [scripts/publish-to-studio.mjs](../skills/cs2-tactics-analyst/scripts/publish-to-studio.mjs):
+   ```bash
+   node .windsurf/skills/cs2-tactics-analyst/scripts/publish-to-studio.mjs \
+     --local --slug my-mirage-review --md tmp-review-draft.md
+   ```
+   Or remotely against a live server (`ENABLE_NOTES_SYNC_API=1`):
+   ```bash
+   node .windsurf/skills/cs2-tactics-analyst/scripts/publish-to-studio.mjs \
+     --site https://docs.example.com --token "$NOTES_SYNC_TOKEN" \
+     --slug my-mirage-review --md tmp-review-draft.md
+   ```
+
+---
+
+## Mode B — Research Reference Demos/Lineups & Author a Tactical Playbook
+
+Use when asked to create a new team execute, default setup, or anti-strat guide for any of the 9 supported maps (`de_mirage`, `de_dust2`, `de_inferno`, `de_nuke`, `de_ancient`, `de_anubis`, `de_train`, `de_overpass`, `de_vertigo`):
+
+1. **Gather Grounded Evidence**
+   - Inspect real pro/match demos via `analyze-demo.mjs` (or search external CS2 tactical guides/HLTV breakdowns when online) to gather concrete timings, role assignments (`1–5`), utility sequences, and real round evidence.
+   - Read [references/map-coordinates.md](../skills/cs2-tactics-analyst/references/map-coordinates.md) to get exact `(rx, ry)` radar coordinates, `(pos_x, pos_y, scale)`, `lowerMaxZ` floor thresholds, bombsite boxes, and conversion formulas so every waypoint, utility arc, and lineup pin lands on walkable geometry—never guess raw world coordinates.
+
+2. **Author & Validate `.strat.json`**
+   Follow the `v1` schema documented in [references/schema-and-api.md](../skills/cs2-tactics-analyst/references/schema-and-api.md), then validate before publishing:
+   ```bash
+   node .windsurf/skills/cs2-tactics-analyst/scripts/validate-strat.mjs my-strat.strat.json
+   ```
+   Validation asserts schema version, valid `map`, `1–5` actors, monotonic keyframes/phases, supported `utilities`/`lineups` types (`smoke`, `flash`, `molotov`, `incendiary`, `he`), and radar coordinates strictly within `[0, 1024]`.
+
+3. **Draft High-Density Markdown Playbook**
+   Include:
+   - Role & Timing table (`号位 / Slot | 初始站位 | 核心道具 | 时间窗`)
+   - Concrete Lineup Reference table (`道具 | 站位点 Stand | 落点 Landing | 投掷方式 | 瞄点参照物 | 战术目的`)
+   - Grounded Replay Evidence table referencing verified rounds & clickable `./tactics.md?mode=replay&demo=...&round=...` links
+   - Embedded `<div class="cs2-tactics-embed" data-mode="strat" data-present="1" ...>` block referencing the validated `.strat.json`.
+
+4. **Publish & Verify Live**
+   Use [scripts/publish-to-studio.mjs](../skills/cs2-tactics-analyst/scripts/publish-to-studio.mjs) with `--strat my-strat.strat.json` and check that the endpoint returns HTTP `200` and `/cs2/<slug>/` renders cleanly.
+
+---
+
+## References
+- [Schema, Embed Tags & REST API](../skills/cs2-tactics-analyst/references/schema-and-api.md)
+- [CS2 9-Map Coordinates, Bombsites & Callouts](../skills/cs2-tactics-analyst/references/map-coordinates.md)

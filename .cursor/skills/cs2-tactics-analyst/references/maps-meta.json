@@ -1,0 +1,242 @@
+{
+  "de_mirage": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_mirage_radar_psd.png"
+    ],
+    "hasLower": false,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_mirage.txt",
+      "pos_x": -3230,
+      "pos_y": 1713,
+      "scale": 5,
+      "rotate": 0,
+      "zoom": 0
+    }
+  },
+  "de_inferno": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_inferno_radar_psd.png"
+    ],
+    "hasLower": false,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_inferno.txt",
+      "pos_x": -2087,
+      "pos_y": 3870,
+      "scale": 4.9
+    }
+  },
+  "de_dust2": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_dust2_radar_psd.png"
+    ],
+    "hasLower": false,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_dust2.txt",
+      "pos_x": -2476,
+      "pos_y": 3239,
+      "scale": 4.4,
+      "rotate": 1,
+      "zoom": 1.1
+    }
+  },
+  "de_ancient": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_ancient_radar_psd.png",
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_ancient_v1_radar_psd.png"
+    ],
+    "hasLower": false,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_ancient.txt",
+      "pos_x": -2953,
+      "pos_y": 2164,
+      "scale": 5,
+      "rotate": 0,
+      "zoom": 0
+    }
+  },
+  "de_nuke": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_nuke_lower_radar_psd.png",
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_nuke_radar_psd.png"
+    ],
+    "hasLower": true,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_nuke.txt",
+      "pos_x": -3453,
+      "pos_y": 2887,
+      "scale": 7,
+      "verticalsections": {
+        "default": {
+          "AltitudeMax": 10000,
+          "AltitudeMin": -495
+        },
+        "lower": {
+          "AltitudeMax": -495,
+          "AltitudeMin": -10000
+        }
+      }
+    }
+  },
+  "de_anubis": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_anubis_radar_psd.png"
+    ],
+    "hasLower": false,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_anubis.txt",
+      "pos_x": -2796,
+      "pos_y": 3328,
+      "scale": 5.22
+    }
+  },
+  "de_train": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_train_lower_radar_psd.png",
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_train_radar_psd.png"
+    ],
+    "hasLower": true,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_train.txt",
+      "pos_x": -2308,
+      "pos_y": 2078,
+      "scale": 4.082077,
+      "verticalsections": {
+        "default": {
+          "AltitudeMax": 20000,
+          "AltitudeMin": -50
+        },
+        "lower": {
+          "AltitudeMax": -50,
+          "AltitudeMin": -5000
+        }
+      }
+    }
+  },
+  "de_overpass": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_overpass_radar_psd.png"
+    ],
+    "hasLower": false,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_overpass.txt",
+      "pos_x": -4831,
+      "pos_y": 1781,
+      "scale": 5.2,
+      "rotate": 0,
+      "zoom": 0
+    }
+  },
+  "de_vertigo": {
+    "entryKeys": [
+      "origin",
+      "hash",
+      "display_name",
+      "first_seen",
+      "path",
+      "radar_paths",
+      "radar_info",
+      "thumb_paths"
+    ],
+    "radarPaths": [
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_vertigo_lower_radar_psd.png",
+      "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/radars/de_vertigo_radar_psd.png"
+    ],
+    "hasLower": true,
+    "info": {
+      "path": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_vertigo.txt",
+      "pos_x": -3168,
+      "pos_y": 1762,
+      "scale": 4,
+      "verticalsections": {
+        "default": {
+          "AltitudeMax": 20000,
+          "AltitudeMin": 11700
+        },
+        "lower": {
+          "AltitudeMax": 11700,
+          "AltitudeMin": -10000
+        }
+      }
+    }
+  }
+}

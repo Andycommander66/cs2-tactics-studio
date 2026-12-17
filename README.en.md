@@ -24,7 +24,13 @@
 - **Bilingual (ZH / EN) & Dual-Mode Sync**: Full-site **Chinese / English (`/en/`)** documentation plus an instant **`中 / EN` workbench toggle**. Automatically detects `ENABLE_NOTES_SYNC_API=1` inside Docker/server deployments to persist notes & uploaded images via `/api/notes`, or falls back seamlessly to `BroadcastChannel` + `localStorage` on static hosting.
 - **Mobile & Touch-First + Full 9-Map Deep Coverage**: Responsive overlays for team HUDs, strat tools, inspector, and Notes Studio outline on phones & tablets; two-finger pinch-to-zoom & pan; Pointer Events scrubbing timelines; **9/9 built-in strat templates**, **9/9 Steam64-anonymized real match demos (8–10 rounds each)**, and **all 9 bilingual map playbooks** complete with 1–5 roles, lineup coordinates, and round-evidence tables.
 - **Zero-CDN Performance & Bilingual Jieba Search**: Zero external Google Fonts or MathJax CDNs; `~16 KB` theme-scoped WebP hero visuals; code-split initial workbench (`~107 KB` gzip) with lazy-loaded Tiptap/Markdown/DemoWorker chunks & on-demand demo catalog fetching; built-in `jieba` Chinese + English search.
-- **Open Schema / REST API Docs & AI Agent Skill**: Full developer specification in [`api-and-schema`](./mkdocs-material/data/docs/en/cs2/api-and-schema.md) (`.cstec.json`, `.strat.json`, Notes Sync API, MIT License) plus a ready-to-use **[`cs2-tactics-analyst` Agent Skill](./.agents/skills/cs2-tactics-analyst/SKILL.md)** to analyze `.dem`/`.cstec.json.gz` matches, validate strat coordinates, and publish playbooks directly to the site.
+- **Dedicated `API & Schema` Top-Level Docs & Multi-Agent AI Skills (`cs2-tactics-analyst`)**:
+  - Dedicated top-level **`API & Schema`** tab ([`api/index.md`](./mkdocs-material/data/docs/api/index.md) · [`AI Skills Guide`](./mkdocs-material/data/docs/api/skills.md) | English [`en/api/`](./mkdocs-material/data/docs/en/api/index.md)) documenting `.cstec.json`, `.strat.json`, Notes Sync REST API, and MIT licensing cleanly separated from CS2 playbooks.
+  - Cross-platform **`cs2-tactics-analyst` Skill** auto-synced via `npm run sync:skills` across every major AI coding agent:
+    - **Antigravity / OpenAI Codex / Gemini CLI / OpenCode**: [`.agents/skills/cs2-tactics-analyst/SKILL.md`](./.agents/skills/cs2-tactics-analyst/SKILL.md) + [`AGENTS.md`](./AGENTS.md)
+    - **AgentSkills.io (`npx skills`) / OpenClaw**: [`skills/cs2-tactics-analyst/SKILL.md`](./skills/cs2-tactics-analyst/SKILL.md) (`npx skills add Andycommander66/cs2-tactics-studio`)
+    - **Claude Code**: [`.claude/skills/cs2-tactics-analyst/SKILL.md`](./.claude/skills/cs2-tactics-analyst/SKILL.md) + [`CLAUDE.md`](./CLAUDE.md)
+    - **Cursor / Windsurf / GitHub Copilot / Roo Code / Cline**: [`.cursor/`](./.cursor/skills/cs2-tactics-analyst/SKILL.md), [`.windsurf/`](./.windsurf/skills/cs2-tactics-analyst/SKILL.md), [`.github/skills/`](./.github/skills/cs2-tactics-analyst/SKILL.md), [`.roo/skills/`](./.roo/skills/cs2-tactics-analyst/SKILL.md), and [`.clinerules/`](./.clinerules/cs2-tactics-analyst.md)
 
 ---
 
@@ -87,9 +93,10 @@ To embed an interactive tactical board or demo round inside any Markdown page:
 
 ```bash
 npm run typecheck   # TypeScript strict check
-npm run test        # 47 Vitest unit tests (math, physics, C4 state, Markdown codec, SteamID-free fixture guard, skill scripts)
+npm run test        # 48 Vitest tests across 11 suites (math, physics, SteamID-free fixture guard, multi-agent skill sync)
 npm run build       # Production Vite bundle
 npm run sync:mkdocs # Sync bundle & notes manifest into MkDocs docs/
+npm run sync:skills # Sync canonical skill across Claude Code / Cursor / Windsurf / Copilot / Roo / Cline / skills/
 ```
 
 Released under the [MIT License](./LICENSE).

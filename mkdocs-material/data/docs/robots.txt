@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /api/
+Disallow: /api/notes/
 
 Sitemap: /sitemap.xml

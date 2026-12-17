@@ -99,4 +99,55 @@ describe('cs2-tactics-analyst Agent Skill Scripts', () => {
       await fs.rm(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  it('keeps all mainstream AI skill targets in sync with .agents/skills/cs2-tactics-analyst', async () => {
+    const mirrorDirs: Array<{ dir: string; prefix: string }> = [
+      { dir: 'skills/cs2-tactics-analyst', prefix: 'skills/cs2-tactics-analyst' },
+      { dir: '.claude/skills/cs2-tactics-analyst', prefix: '.claude/skills/cs2-tactics-analyst' },
+      { dir: '.cursor/skills/cs2-tactics-analyst', prefix: '.cursor/skills/cs2-tactics-analyst' },
+      { dir: '.windsurf/skills/cs2-tactics-analyst', prefix: '.windsurf/skills/cs2-tactics-analyst' },
+      { dir: '.github/skills/cs2-tactics-analyst', prefix: '.github/skills/cs2-tactics-analyst' },
+      { dir: '.roo/skills/cs2-tactics-analyst', prefix: '.roo/skills/cs2-tactics-analyst' },
+    ];
+    const scripts = ['analyze-demo.mjs', 'validate-strat.mjs', 'publish-to-studio.mjs'];
+
+    for (const scriptName of scripts) {
+      const canonicalBytes = await fs.readFile(
+        path.resolve(`.agents/skills/cs2-tactics-analyst/scripts/${scriptName}`),
+        'utf8'
+      );
+      for (const m of mirrorDirs) {
+        const mirrorBytes = await fs.readFile(path.resolve(`${m.dir}/scripts/${scriptName}`), 'utf8');
+        expect(mirrorBytes, `Script drift detected in ${m.dir}/scripts/${scriptName}`).toBe(canonicalBytes);
+      }
+    }
+
+    for (const m of mirrorDirs) {
+      const md = await fs.readFile(path.resolve(`${m.dir}/SKILL.md`), 'utf8');
+      expect(md).toContain('name: cs2-tactics-analyst');
+      expect(md).toContain('description:');
+      expect(md).toContain(m.prefix);
+    }
+
+    for (const extraFile of [
+      'AGENTS.md',
+      'CLAUDE.md',
+      '.github/copilot-instructions.md',
+      '.cursor/rules/cs2-tactics-analyst.mdc',
+      '.windsurf/workflows/cs2-tactics-analyst.md',
+      '.clinerules/cs2-tactics-analyst.md',
+    ]) {
+      const st = await fs.stat(path.resolve(extraFile));
+      expect(st.isFile(), `Missing skill companion file ${extraFile}`).toBe(true);
+    }
+
+    // Verify depth-3 mirror skill resolveMapsMetaPath() and validateStratDocument()
+    // @ts-ignore - JS helper script imported dynamically for standalone test
+    const rootSkillMod = await import('../../skills/cs2-tactics-analyst/scripts/validate-strat.mjs');
+    const resolvedMeta = rootSkillMod.resolveMapsMetaPath();
+    expect(resolvedMeta).toContain('metadata.json');
+    const mapsMeta = JSON.parse(await fs.readFile(resolvedMeta, 'utf8'));
+    const errs: string[] = await rootSkillMod.validateStratDocument(BUILTIN_STRATS[0], mapsMeta);
+    expect(errs).toEqual([]);
+  });
 });

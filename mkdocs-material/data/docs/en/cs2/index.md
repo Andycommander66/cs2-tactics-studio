@@ -15,7 +15,7 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <a class="cs2-btn-primary" href="tactics/">Launch Workbench →</a>
 <a class="cs2-btn-secondary" href="tactics/?mode=strat">Open Strat Board</a>
 <a class="cs2-btn-secondary" href="editor/">Write Playbook Note</a>
-<a class="cs2-btn-secondary" href="api-and-schema/">Schema &amp; API Docs</a>
+<a class="cs2-btn-secondary" href="../api/">API &amp; Schema</a>
 </div>
 </div>
 

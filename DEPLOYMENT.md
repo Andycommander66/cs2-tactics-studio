@@ -63,6 +63,7 @@ server {
     client_max_body_size 10m;
 
     location / {
+        # 必须显式使用 127.0.0.1（切勿写 http://localhost:8080，避免 /etc/hosts 解析 ::1 IPv6 导致容器 IPv4 端口报 502）
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -103,7 +104,7 @@ npm run sync:mkdocs
 # 2. 创建 Python 虚拟环境并安装 MkDocs Material 9.6.8
 python3 -m venv .venv-mkdocs
 .venv-mkdocs/bin/pip install --upgrade pip
-.venv-mkdocs/bin/pip install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3
+.venv-mkdocs/bin/pip install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3 jieba==0.42.1
 
 # 3. 构建静态文档站点（产物位于 mkdocs-material/data/site/）
 cd mkdocs-material/data
@@ -172,7 +173,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # 2. 创建虚拟环境并安装 MkDocs Material 9.6.8（若已存在 .venv-mkdocs 可跳过创建）
 python -m venv .venv-mkdocs
-.venv-mkdocs\Scripts\pip.exe install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3
+.venv-mkdocs\Scripts\pip.exe install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3 jieba==0.42.1
 
 # 3. 构建站点（输出到 mkdocs-material\data\site）
 Set-Location C:\path\to\cs2-tactics-studio\mkdocs-material\data
@@ -214,4 +215,5 @@ cd C:\path\to\cs2-tactics-studio\mkdocs-material\data
 | 编辑器显示「本地同步模式」而非「站点实时同步」 | 确认后端进程 `notes-sync-server.mjs` 已运行且 Nginx 已正确将 `/api/notes` 反代至 `127.0.0.1:3001`，访问 `/api/notes/health` 应返回 `{"ok":true}`。 |
 | 保存笔记返回 401 口令无效 | 服务端启用了 `NOTES_SYNC_TOKEN`，在编辑器顶部栏点击钥匙图标输入一致口令即可。 |
 | 拖入 `.dem` 或上传战术 JSON 报 413 | 检查反代层 `client_max_body_size`（建议至少 `5m`）；`.dem` 本身在浏览器本地解析，不会上传到服务端。 |
+| 访问不存在路径或 `/robots.txt` 报 502 Bad Gateway | 检查外层 OpenResty / Nginx 反代地址：必须写 `http://127.0.0.1:<端口>` 而非 `http://localhost:<端口>`（否则会轮询 `[::1]` 触发 `Connection refused`）；并确认使用最新版 `deploy/nginx.conf`。 |
 | 容器内 `mkdocs build` 报错或导航不生效 | 检查挂载的 `mkdocs.yml` 中 `- CS2:` 章节格式是否正确，使用 `docker compose logs -f cs2-tactics` 查看启动输出。 |

@@ -176,23 +176,40 @@
     var curPageNorm = (window.location.pathname || '/').replace(/index\.html$/, '') || '/';
     if (curPageNorm !== '/' && !curPageNorm.endsWith('/')) curPageNorm += '/';
 
+    function resolveHrefPath(rawHref) {
+      try {
+        var p = new URL(rawHref || '', window.location.href).pathname.replace(/index\.html$/, '') || '/';
+        if (p !== '/' && !p.endsWith('/')) p += '/';
+        return p;
+      } catch (e) {
+        return rawHref || '/';
+      }
+    }
+
     if (isEnRoute) {
-      var tabMap = { '主页': ['Home', '/en/'], '标签': ['Tags', '/en/tag/'], 'CS2': ['CS2', '/en/cs2/'] };
+      var tabMap = {
+        '主页': ['Home', '/en/'],
+        '标签': ['Tags', '/en/tag/'],
+        'CS2': ['CS2', '/en/cs2/'],
+        '数据与API': ['API & Schema', '/en/api/'],
+      };
       tabsLinksEarly.forEach(function (a) {
         var raw = (a.textContent || '').trim();
         var mappedTab = tabMap[raw];
         var nextLabel = mappedTab ? mappedTab[0] : raw;
-        var nextHref = mappedTab ? mappedTab[1] : (a.getAttribute('href') || '');
+        var rawHref = mappedTab ? mappedTab[1] : (a.getAttribute('href') || '');
         if (mappedTab) {
           a.textContent = nextLabel;
-          a.setAttribute('href', nextHref);
+          a.setAttribute('href', rawHref);
         }
+        var nextHref = resolveHrefPath(rawHref);
         var liTab = a.closest ? a.closest('.md-tabs__item') : null;
-        if (liTab && (nextLabel === 'Home' || nextLabel === 'Tags' || nextLabel === 'CS2')) {
+        if (liTab && (nextLabel === 'Home' || nextLabel === 'Tags' || nextLabel === 'CS2' || nextLabel === 'API & Schema')) {
           var tabActive =
             (nextHref === '/en/' && curPageNorm === '/en/') ||
             (nextHref === '/en/tag/' && curPageNorm === '/en/tag/') ||
-            (nextHref === '/en/cs2/' && curPageNorm.indexOf('/en/cs2/') === 0);
+            (nextHref === '/en/cs2/' && curPageNorm.indexOf('/en/cs2/') === 0) ||
+            (nextHref === '/en/api/' && curPageNorm.indexOf('/en/api/') === 0);
           liTab.classList.toggle('md-tabs__item--active', tabActive);
         }
       });
@@ -212,35 +229,49 @@
         'Train战术': ['Train Playbook', '/en/cs2/train/'],
         'Overpass战术': ['Overpass Playbook', '/en/cs2/overpass/'],
         'Vertigo战术': ['Vertigo Playbook', '/en/cs2/vertigo/'],
-        '数据格式与API': ['API & Schema', '/en/cs2/api-and-schema/'],
+        '数据与API': ['API & Schema', '/en/api/'],
+        '数据格式与 API 文档': ['API & Schema', '/en/api/'],
+        'AI Skill 集成指南': ['AI Skills Integration', '/en/api/skills/'],
       };
       var navLinks = Array.prototype.slice.call(document.querySelectorAll('.md-nav--primary a.md-nav__link'));
       navLinks.forEach(function (a) {
         var txt = (a.textContent || '').trim();
         var item = navMap[txt];
-        var nextHref = item ? item[1] : (a.getAttribute('href') || '');
+        var rawHref = item ? item[1] : (a.getAttribute('href') || '');
         if (item) {
           var ell = a.querySelector('.md-ellipsis');
           if (ell) ell.textContent = item[0];
           else a.textContent = item[0];
           a.setAttribute('href', item[1]);
         }
+        var nextHref = resolveHrefPath(rawHref);
         var active =
           curPageNorm === nextHref ||
-          (nextHref === '/en/cs2/' && curPageNorm.indexOf('/en/cs2/') === 0);
+          (nextHref === '/en/cs2/' && curPageNorm.indexOf('/en/cs2/') === 0) ||
+          (nextHref === '/en/api/' && curPageNorm.indexOf('/en/api/') === 0);
         a.classList.toggle('md-nav__link--active', active);
         var liNav = a.closest ? a.closest('li.md-nav__item') : null;
         if (liNav && !liNav.classList.contains('md-nav__item--nested')) {
           liNav.classList.toggle('md-nav__item--active', curPageNorm === nextHref);
         }
       });
-      var cs2NestedLi = document.querySelector('.md-nav--primary li.md-nav__item--nested');
-      if (cs2NestedLi) {
-        var inEnCs2 = curPageNorm.indexOf('/en/cs2/') === 0;
-        cs2NestedLi.classList.toggle('md-nav__item--active', inEnCs2);
-        var navToggle = cs2NestedLi.querySelector('input.md-nav__toggle');
-        if (navToggle) navToggle.checked = inEnCs2;
-      }
+      var nestedItems = Array.prototype.slice.call(document.querySelectorAll('.md-nav--primary li.md-nav__item--nested'));
+      nestedItems.forEach(function (nLi) {
+        var childAnchors = Array.prototype.slice.call(nLi.querySelectorAll('a.md-nav__link'));
+        var isApiGroup = childAnchors.some(function (ca) {
+          return resolveHrefPath(ca.getAttribute('href') || '').indexOf('/en/api/') === 0;
+        });
+        var isCs2Group = !isApiGroup && childAnchors.some(function (ca) {
+          return resolveHrefPath(ca.getAttribute('href') || '').indexOf('/en/cs2/') === 0;
+        });
+        var shouldOpen =
+          (isCs2Group && curPageNorm.indexOf('/en/cs2/') === 0) ||
+          (isApiGroup && curPageNorm.indexOf('/en/api/') === 0);
+        nLi.classList.toggle('md-nav__item--active', shouldOpen);
+        nLi.classList.toggle('md-nav__item--section', shouldOpen);
+        var navToggle = nLi.querySelector('input.md-nav__toggle');
+        if (navToggle) navToggle.checked = shouldOpen;
+      });
       var searchInputTop = document.querySelector('.md-search__input');
       if (searchInputTop) {
         searchInputTop.setAttribute('placeholder', 'Search');
@@ -251,22 +282,29 @@
         setTextPreservingChildren(tocTitle, 'On this page');
       }
     } else {
-      var zhTabMap = { 'Home': ['主页', '/'], 'Tags': ['标签', '/tag/'], 'CS2': ['CS2', '/cs2/'] };
+      var zhTabMap = {
+        'Home': ['主页', '/'],
+        'Tags': ['标签', '/tag/'],
+        'CS2': ['CS2', '/cs2/'],
+        'API & Schema': ['数据与API', '/api/'],
+      };
       tabsLinksEarly.forEach(function (a) {
         var raw = (a.textContent || '').trim();
         var mappedTab = zhTabMap[raw];
         var nextLabel = mappedTab ? mappedTab[0] : raw;
-        var nextHref = mappedTab ? mappedTab[1] : (a.getAttribute('href') || '');
+        var rawHref = mappedTab ? mappedTab[1] : (a.getAttribute('href') || '');
         if (mappedTab) {
           a.textContent = nextLabel;
-          a.setAttribute('href', nextHref);
+          a.setAttribute('href', rawHref);
         }
+        var nextHref = resolveHrefPath(rawHref);
         var liTab = a.closest ? a.closest('.md-tabs__item') : null;
-        if (liTab && (nextLabel === '主页' || nextLabel === '标签' || nextLabel === 'CS2')) {
+        if (liTab && (nextLabel === '主页' || nextLabel === '标签' || nextLabel === 'CS2' || nextLabel === '数据与API')) {
           var tabActive =
             (nextHref === '/' && curPageNorm === '/') ||
             (nextHref === '/tag/' && curPageNorm === '/tag/') ||
-            (nextHref === '/cs2/' && curPageNorm.indexOf('/cs2/') === 0);
+            (nextHref === '/cs2/' && curPageNorm.indexOf('/cs2/') === 0) ||
+            (nextHref === '/api/' && curPageNorm.indexOf('/api/') === 0);
           liTab.classList.toggle('md-tabs__item--active', tabActive);
         }
       });
@@ -286,22 +324,25 @@
         'Train Playbook': ['Train战术', '/cs2/train/'],
         'Overpass Playbook': ['Overpass战术', '/cs2/overpass/'],
         'Vertigo Playbook': ['Vertigo战术', '/cs2/vertigo/'],
-        'API & Schema': ['数据格式与API', '/cs2/api-and-schema/'],
+        'API & Schema': ['数据与API', '/api/'],
+        'AI Skills Integration': ['AI Skill 集成指南', '/api/skills/'],
       };
       var zhNavLinks = Array.prototype.slice.call(document.querySelectorAll('.md-nav--primary a.md-nav__link'));
       zhNavLinks.forEach(function (a) {
         var txt = (a.textContent || '').trim();
         var item = zhNavMap[txt];
-        var nextHref = item ? item[1] : (a.getAttribute('href') || '');
+        var rawHref = item ? item[1] : (a.getAttribute('href') || '');
         if (item) {
           var ell = a.querySelector('.md-ellipsis');
           if (ell) ell.textContent = item[0];
           else a.textContent = item[0];
           a.setAttribute('href', item[1]);
         }
+        var nextHref = resolveHrefPath(rawHref);
         var active =
           curPageNorm === nextHref ||
-          (nextHref === '/cs2/' && curPageNorm.indexOf('/cs2/') === 0);
+          (nextHref === '/cs2/' && curPageNorm.indexOf('/cs2/') === 0) ||
+          (nextHref === '/api/' && curPageNorm.indexOf('/api/') === 0);
         a.classList.toggle('md-nav__link--active', active);
         var liNav = a.closest ? a.closest('li.md-nav__item') : null;
         if (liNav && !liNav.classList.contains('md-nav__item--nested')) {
@@ -342,7 +383,7 @@
       if (curPath !== '/' && !curPath.endsWith('/')) curPath += '/';
       var targetSub = curPath.replace(/^\/en(?=\/|$)/, '') || '/';
       if (targetSub !== '/' && !targetSub.endsWith('/')) targetSub += '/';
-      var mirroredKnown = /^\/($|tag\/$|cs2\/($|(tactics|editor|dust2|mirage|nuke|inferno|ancient|anubis|train|overpass|vertigo|api-and-schema)\/$))/;
+      var mirroredKnown = /^\/($|tag\/$|api\/($|skills\/$)|cs2\/($|(tactics|editor|dust2|mirage|nuke|inferno|ancient|anubis|train|overpass|vertigo)\/$))/;
 
       langLinks.forEach(function (link) {
         var hl = (link.getAttribute('hreflang') || '').toLowerCase();

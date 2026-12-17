@@ -7,6 +7,13 @@ description: >-
   into CS2 Tactical Studio / Material for MkDocs. Use when the user asks to analyze
   a personal CS2 match demo, research or write a new CS2 map strat or lineup playbook,
   or publish tactical notes to this site.
+license: MIT
+compatibility: Requires Node.js 20+ (and CS2_STUDIO_ROOT pointing to cs2-tactics-studio if installed globally outside the repo)
+allowed-tools: Bash(node:*) Read Write Edit Grep Glob WebFetch WebSearch
+metadata:
+  author: cs2-tactics-studio
+  version: "1.1.0"
+  homepage: "https://github.com/Andycommander66/cs2-tactics-studio"
 ---
 
 # CS2 Tactics Analyst & Playbook Authoring Skill

@@ -1,10 +1,31 @@
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const REPO_ROOT = path.resolve(__dirname, '../../../..');
+const SKILL_ROOT = path.resolve(__dirname, '..');
+
+export function resolveMapsMetaPath() {
+  const envRoot = process.env.CS2_STUDIO_ROOT;
+  if (envRoot && fsSync.existsSync(path.join(envRoot, 'public/maps/metadata.json'))) {
+    return path.join(path.resolve(envRoot), 'public/maps/metadata.json');
+  }
+  for (const start of [process.cwd(), __dirname]) {
+    let dir = path.resolve(start);
+    while (true) {
+      const candidate = path.join(dir, 'public/maps/metadata.json');
+      if (fsSync.existsSync(candidate)) return candidate;
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  const bundled = path.join(SKILL_ROOT, 'references/maps-meta.json');
+  if (fsSync.existsSync(bundled)) return bundled;
+  return path.resolve(__dirname, '../../../../public/maps/metadata.json');
+}
 
 const VALID_MAPS = new Set([
   'de_mirage',
@@ -102,7 +123,7 @@ async function main() {
   }
   const [rawDoc, rawMeta] = await Promise.all([
     fs.readFile(path.resolve(filePath), 'utf8'),
-    fs.readFile(path.join(REPO_ROOT, 'public/maps/metadata.json'), 'utf8'),
+    fs.readFile(resolveMapsMetaPath(), 'utf8'),
   ]);
   const doc = JSON.parse(rawDoc);
   const mapsMeta = JSON.parse(rawMeta);

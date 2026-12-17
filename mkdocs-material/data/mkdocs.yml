@@ -89,7 +89,9 @@ nav:
     - Train战术: cs2/train.md
     - Overpass战术: cs2/overpass.md
     - Vertigo战术: cs2/vertigo.md
-    - 数据格式与API: cs2/api-and-schema.md
+  - 数据与API:
+    - api/index.md
+    - AI Skill 集成指南: api/skills.md
 
 
 

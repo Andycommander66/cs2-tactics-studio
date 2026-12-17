@@ -1,11 +1,32 @@
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const REPO_ROOT = path.resolve(__dirname, '../../../..');
+
+export function resolveRepoRoot() {
+  const envRoot = process.env.CS2_STUDIO_ROOT;
+  if (envRoot && fsSync.existsSync(path.join(envRoot, 'server/notes-sync-server.mjs'))) {
+    return path.resolve(envRoot);
+  }
+  for (const start of [process.cwd(), __dirname]) {
+    let dir = path.resolve(start);
+    while (true) {
+      if (fsSync.existsSync(path.join(dir, 'server/notes-sync-server.mjs'))) {
+        return dir;
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return path.resolve(__dirname, '../../../..');
+}
+
+const REPO_ROOT = resolveRepoRoot();
 
 function parseArgs(argv) {
   const opts = {};
@@ -25,7 +46,11 @@ function parseArgs(argv) {
 }
 
 function validateSlug(slug) {
-  return typeof slug === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(slug) && !['index', 'tactics', 'editor'].includes(slug);
+  return (
+    typeof slug === 'string' &&
+    /^[a-z0-9][a-z0-9-]{0,63}$/.test(slug) &&
+    !['index', 'tactics', 'editor', 'api-and-schema'].includes(slug)
+  );
 }
 
 export async function publishLocal({ slug, markdown, title, stratJson, stratId }) {
@@ -40,7 +65,7 @@ export async function publishLocal({ slug, markdown, title, stratJson, stratId }
     await fs.writeFile(path.join(stratsDir, `${stratId}.strat.json`), stratJson, 'utf8');
   }
 
-  const syncMod = await import(path.join(REPO_ROOT, 'server/notes-sync-server.mjs'));
+  const syncMod = await import(pathToFileURL(path.join(REPO_ROOT, 'server/notes-sync-server.mjs')).href);
   const ymlPath = path.join(REPO_ROOT, 'mkdocs-material/data/mkdocs.yml');
   const curYml = await fs.readFile(ymlPath, 'utf8');
   const nextYml = syncMod.upsertNavEntry(curYml, slug, title || slug);

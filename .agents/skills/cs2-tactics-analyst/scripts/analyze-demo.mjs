@@ -1,3 +1,4 @@
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -6,7 +7,27 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const REPO_ROOT = path.resolve(__dirname, '../../../..');
+
+export function resolveRepoRoot() {
+  const envRoot = process.env.CS2_STUDIO_ROOT;
+  if (envRoot && fsSync.existsSync(path.join(envRoot, 'public/maps/metadata.json'))) {
+    return path.resolve(envRoot);
+  }
+  for (const start of [process.cwd(), __dirname]) {
+    let dir = path.resolve(start);
+    while (true) {
+      if (fsSync.existsSync(path.join(dir, 'public/maps/metadata.json'))) {
+        return dir;
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return path.resolve(__dirname, '../../../..');
+}
+
+const REPO_ROOT = resolveRepoRoot();
 
 function parseArgs(argv) {
   const opts = {};

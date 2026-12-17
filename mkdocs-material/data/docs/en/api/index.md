@@ -8,7 +8,10 @@ comments: false
 
 # Data Schemas, Embed API & Open-Source License
 
-Developer reference for `.cstec.json(.gz)` replay files, `.strat.json` animated playbooks, MkDocs embed attributes, the Notes Sync REST API, the bundled `cs2-tactics-analyst` Agent Skill, and licensing.
+Developer reference for `.cstec.json(.gz)` replay files, `.strat.json` animated playbooks, MkDocs embed attributes, the Notes Sync REST API, multi-agent `cs2-tactics-analyst` skill integration, and licensing.
+
+!!! tip "Multi-Platform AI Agent Skills"
+    `cs2-tactics-analyst` ships natively for **Antigravity, Claude Code, OpenAI Codex, Gemini CLI, Cursor, Windsurf, GitHub Copilot, Cline, Roo Code**, and the `agentskills.io` CLI standard. See [AI Skills Integration](./skills.md).
 
 ---
 
@@ -25,7 +28,7 @@ worldY = pos_y - radarY * scale
 ```
 
 - Multi-floor thresholds (`z < lowerMaxZ` -> `'lower'`): Nuke (`-495`), Vertigo (`11700`), Train (`-50`).
-- Full metadata for all 9 maps lives in [`src/data/maps.ts`](https://github.com/Andycommander66/cs2-tactics-studio/blob/main/src/data/maps.ts) and `/apps/cs2-tactics/maps/metadata.json`.
+- Full metadata for all 9 maps lives in [`src/data/maps.ts`](https://github.com/Andycommander66/cs2-tactics-studio/blob/main/src/data/maps.ts) and [`public/maps/metadata.json`](../../apps/cs2-tactics/maps/metadata.json).
 
 ---
 
@@ -67,7 +70,7 @@ Embed interactive replay rounds or read-only strat animations in any Markdown ar
 <div class="cs2-tactics-embed"
      data-mode="replay"
      data-src="./demos/mirage-real.cstec.json.gz"
-     data-round="4"
+     data-round="3"
      data-style="official"
      data-lang="en"
      data-height="620px"></div>

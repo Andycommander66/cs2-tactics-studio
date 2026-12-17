@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "sync:mkdocs": "node tools/sync-mkdocs.mjs",
+    "sync:skills": "node tools/sync-skills.mjs",
     "notes-server": "node server/notes-sync-server.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
