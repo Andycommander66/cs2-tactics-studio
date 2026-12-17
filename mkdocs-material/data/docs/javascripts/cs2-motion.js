@@ -2,7 +2,18 @@
   var activeCleanup = null;
   var LOCAL_NOTES_KEY = 'cs2_tactics_custom_notes_v1';
   var NOTES_CHANNEL = 'cs2-tactics-notes-sync';
-  var FEATURED_SLUGS = { dust2: true, mirage: true, nuke: true, inferno: true, ancient: true, anubis: true };
+  var FEATURED_SLUGS = {
+    dust2: true,
+    mirage: true,
+    nuke: true,
+    inferno: true,
+    ancient: true,
+    anubis: true,
+    train: true,
+    overpass: true,
+    vertigo: true,
+    'api-and-schema': true,
+  };
 
   var MAP_LABELS = {
     de_dust2: 'Dust2',
@@ -198,6 +209,10 @@
         'Inferno战术': ['Inferno Playbook', '/en/cs2/inferno/'],
         'Ancient战术': ['Ancient Playbook', '/en/cs2/ancient/'],
         'Anubis战术': ['Anubis Playbook', '/en/cs2/anubis/'],
+        'Train战术': ['Train Playbook', '/en/cs2/train/'],
+        'Overpass战术': ['Overpass Playbook', '/en/cs2/overpass/'],
+        'Vertigo战术': ['Vertigo Playbook', '/en/cs2/vertigo/'],
+        '数据格式与API': ['API & Schema', '/en/cs2/api-and-schema/'],
       };
       var navLinks = Array.prototype.slice.call(document.querySelectorAll('.md-nav--primary a.md-nav__link'));
       navLinks.forEach(function (a) {
@@ -268,6 +283,10 @@
         'Inferno Playbook': ['Inferno战术', '/cs2/inferno/'],
         'Ancient Playbook': ['Ancient战术', '/cs2/ancient/'],
         'Anubis Playbook': ['Anubis战术', '/cs2/anubis/'],
+        'Train Playbook': ['Train战术', '/cs2/train/'],
+        'Overpass Playbook': ['Overpass战术', '/cs2/overpass/'],
+        'Vertigo Playbook': ['Vertigo战术', '/cs2/vertigo/'],
+        'API & Schema': ['数据格式与API', '/cs2/api-and-schema/'],
       };
       var zhNavLinks = Array.prototype.slice.call(document.querySelectorAll('.md-nav--primary a.md-nav__link'));
       zhNavLinks.forEach(function (a) {
@@ -323,7 +342,7 @@
       if (curPath !== '/' && !curPath.endsWith('/')) curPath += '/';
       var targetSub = curPath.replace(/^\/en(?=\/|$)/, '') || '/';
       if (targetSub !== '/' && !targetSub.endsWith('/')) targetSub += '/';
-      var mirroredKnown = /^\/($|tag\/$|cs2\/($|(tactics|editor|dust2|mirage|nuke|inferno|ancient|anubis)\/$))/;
+      var mirroredKnown = /^\/($|tag\/$|cs2\/($|(tactics|editor|dust2|mirage|nuke|inferno|ancient|anubis|train|overpass|vertigo|api-and-schema)\/$))/;
 
       langLinks.forEach(function (link) {
         var hl = (link.getAttribute('hreflang') || '').toLowerCase();
@@ -699,20 +718,26 @@
 
     var DEFAULT_MANIFEST = isEnRoute
       ? [
-          { slug: 'dust2', title: 'Dust II Playbook', map: 'de_dust2', summary: '5v5 Replay + B Split Exec', isBuiltin: true },
-          { slug: 'mirage', title: 'Mirage Playbook', map: 'de_mirage', summary: 'A-Site Smokes + Side Swap', isBuiltin: true },
-          { slug: 'nuke', title: 'Nuke Playbook', map: 'de_nuke', summary: 'Dual-Layer Upper/Lower Sync', isBuiltin: true },
-          { slug: 'inferno', title: 'Inferno Playbook', map: 'de_inferno', summary: 'Banana Utility & B Execute', isBuiltin: true },
-          { slug: 'ancient', title: 'Ancient Playbook', map: 'de_ancient', summary: 'Mid Control + Donut A Split', isBuiltin: true },
-          { slug: 'anubis', title: 'Anubis Playbook', map: 'de_anubis', summary: 'Canal Control + A Execute', isBuiltin: true },
+          { slug: 'dust2', title: 'Dust II Playbook', map: 'de_dust2', summary: '10R 5v5 Replay + B Split Exec', isBuiltin: true },
+          { slug: 'mirage', title: 'Mirage Playbook', map: 'de_mirage', summary: '10R Replay + A-Site Smoke Wall', isBuiltin: true },
+          { slug: 'nuke', title: 'Nuke Playbook', map: 'de_nuke', summary: '10R Dual-Layer Upper/Lower Sync', isBuiltin: true },
+          { slug: 'inferno', title: 'Inferno Playbook', map: 'de_inferno', summary: '10R Replay + Banana Utility Exec', isBuiltin: true },
+          { slug: 'ancient', title: 'Ancient Playbook', map: 'de_ancient', summary: '10R Mid Control + Donut A Split', isBuiltin: true },
+          { slug: 'anubis', title: 'Anubis Playbook', map: 'de_anubis', summary: '10R Canal Control + A Execute', isBuiltin: true },
+          { slug: 'train', title: 'Train Playbook', map: 'de_train', summary: '8R Match Replay + Ivy/Main A Split', isBuiltin: true },
+          { slug: 'overpass', title: 'Overpass Playbook', map: 'de_overpass', summary: 'B-Short/Monster Exec + Wingman Sample', isBuiltin: true },
+          { slug: 'vertigo', title: 'Vertigo Playbook', map: 'de_vertigo', summary: 'Dual-Layer A Ramp Split + Wingman Sample', isBuiltin: true },
         ]
       : [
-          { slug: 'dust2', title: 'Dust II · 炙热沙城 II', map: 'de_dust2', summary: '5v5 实战 + 快提 B 执行', isBuiltin: true },
-          { slug: 'mirage', title: 'Mirage · 荒漠迷城', map: 'de_mirage', summary: 'A区一线烟 + 攻防换边', isBuiltin: true },
-          { slug: 'nuke', title: 'Nuke · 核子危机', map: 'de_nuke', summary: '上下两层同步视图', isBuiltin: true },
-          { slug: 'inferno', title: 'Inferno · 炼狱小镇', map: 'de_inferno', summary: '香蕉道火烟博弈', isBuiltin: true },
-          { slug: 'ancient', title: 'Ancient · 远古遗迹', map: 'de_ancient', summary: '中路抢黑屋 + 甜甜圈夹 A', isBuiltin: true },
-          { slug: 'anubis', title: 'Anubis · 阿努比斯', map: 'de_anubis', summary: '水下控图 + A 厅爆弹', isBuiltin: true },
+          { slug: 'dust2', title: 'Dust II · 炙热沙城 II', map: 'de_dust2', summary: '10 回合实战 + 快提 B 执行', isBuiltin: true },
+          { slug: 'mirage', title: 'Mirage · 荒漠迷城', map: 'de_mirage', summary: '10 回合实战 + A 区一线烟', isBuiltin: true },
+          { slug: 'nuke', title: 'Nuke · 核子危机', map: 'de_nuke', summary: '10 回合上下双层同步视图', isBuiltin: true },
+          { slug: 'inferno', title: 'Inferno · 炼狱小镇', map: 'de_inferno', summary: '10 回合香蕉道火烟博弈', isBuiltin: true },
+          { slug: 'ancient', title: 'Ancient · 远古遗迹', map: 'de_ancient', summary: '10 回合中路夺控 + 甜甜圈夹 A', isBuiltin: true },
+          { slug: 'anubis', title: 'Anubis · 阿努比斯', map: 'de_anubis', summary: '10 回合水下控图 + A 厅爆弹', isBuiltin: true },
+          { slug: 'train', title: 'Train · 列车停放站', map: 'de_train', summary: '8 回合实战 + 绿通匪口夹 A', isBuiltin: true },
+          { slug: 'overpass', title: 'Overpass · 死亡游乐园', map: 'de_overpass', summary: '工地长管爆弹 + 实战回放', isBuiltin: true },
+          { slug: 'vertigo', title: 'Vertigo · 陨命大厦', map: 'de_vertigo', summary: '双层 A 坡推进 + 实机回放', isBuiltin: true },
         ];
     var manifestCache = DEFAULT_MANIFEST.slice();
 

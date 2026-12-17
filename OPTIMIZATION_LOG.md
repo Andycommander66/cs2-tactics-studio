@@ -368,6 +368,28 @@
   - `npm.cmd run test`：10/10 测试文件、44/44 用例 100% 通过（验证全 9 图内置战术与走廊寻路）。
   - `node tools/e2e-verify.mjs`：覆盖桌面（1440×900 / 1366×768 / 1920×1080）、手机触控（390×844 `hasTouch: true`）与平板（768×1024）共 50 张实机截图，输出 `console:0, page:0, http:0`，全页面 `scrollWidth === innerWidth` 零横向溢出。
 
+---
+
+### Round 23（外部体验审计整改：零 CDN 字体 · 96% 首屏减重 · 代码按需分包 · 中英搜索修复 · 全 9 图匿名高深度录像与战术本 · `cs2-tactics-analyst` Agent Skill）
+- **外部审计发现与对应根因**：
+  1. **国外字体与未用 MathJax CDN 拖慢加载**：`index.html`、`main.html` 与 `mkdocs.yml` 加载了 `fonts.googleapis.com` 与 `cdn.jsdelivr.net` MathJax，触发海外网络阻塞。
+  2. **首页封图与工作台首屏过重**：暗/亮两张 `hero-3d-*.jpg` 各约 `463 KB` 且以 `<img src>` 双双加载；工作台首屏一次性打包 `@tiptap/*` + `marked` + `turndown`（~1.3 MB JS）并在初始化阶段并行拉取全部 `.cstec.json.gz` 录像。
+  3. **中文搜索及前缀检索失效**：`mkdocs.yml` 原未启用 `jieba` 中文分词；改为 `[zh, en]` 时又触发 Material 9.6.8 `lunr.zh.min.js`（依赖 Node 端 `@node-rs/jieba`）浏览器 Worker 异常，且默认 `stemmer` 导致英文后缀匹配失败。
+  4. **战术本仅覆盖 6/9 张图、缺少站位/回合证据、录像带 Steam64 ID**：缺少 `Train` / `Overpass` / `Vertigo` 页面，缺少 `1–5 号位` 分工、`PRO_LINEUPS` 坐标及录像回合证据表，且旧 `.cstec.json.gz` 含原始 17 位 Steam64 ID。
+  5. **缺少面向外部开发者/Agent 的协议文档与专属分析 Skill**：未文档化 `.cstec.json` / `.strat.json` / Notes API / MIT 授权，也无配套分析与发布自动化 Skill。
+  6. **Nginx 静态配置规则冲突 & 原子化构建**：`deploy/nginx.conf` 缺失 `error_page 404`、`robots.txt`、`gzip_vary on` 且与 `expires` 冲突，预压缩 `.cstec.json.gz` 未禁用二次 gzip；`mkdocs build` 需先写 `site.staging` 再原子替换 `site/` 防止 503。
+- **修复与重构方案**：
+  - **零外链资源与 96% 首页视觉减重**（[mkdocs.yml](mkdocs-material/data/mkdocs.yml)、[main.html](mkdocs-material/data/docs/overrides/main.html)、[index.html](index.html)、[cs2-site-theme.css](mkdocs-material/data/docs/stylesheets/cs2-site-theme.css)、[index.css](src/styles/index.css)）：设置 `theme.font: false`、移除 Google Fonts 与 MathJax CDN，改为系统无衬线 + 等宽字体栈；将 `hero-3d-light.webp`（`16,220 B`）与 `hero-3d-dark.webp`（`16,816 B`）按当前主题通过 CSS 按需加载。
+  - **Vite 懒加载分包与录像按需加载**（[App.tsx](src/App.tsx)、[vite.config.ts](vite.config.ts)、[embedSnippet.ts](src/utils/embedSnippet.ts)、[demoCatalog.ts](src/data/demoCatalog.ts)、[useStudioStore.ts](src/store/useStudioStore.ts)）：使用 `React.lazy` 分离 `NotesStudio` / `MatchStatsDrawer` / `Modals` 与 `tiptap`/`markdown`/`icons`/`react`/`state` 分片（首屏核心入口 `index-*.js` 降至 `375.90 kB` / `gzip 107.05 kB`）；建立 `STATIC_DEMO_CATALOG` 按需拉取，进入复盘工作台初始请求 `0` 个 `.cstec.json.gz` 文件。
+  - **中英双语检索精调与基础设施加固**（[mkdocs.yml](mkdocs-material/data/mkdocs.yml)、[Dockerfile](Dockerfile)、[deploy/nginx.conf](deploy/nginx.conf)、[deploy/entrypoint.sh](deploy/entrypoint.sh)、[server/notes-sync-server.mjs](server/notes-sync-server.mjs)、[robots.txt](mkdocs-material/data/docs/robots.txt)）：在 Python 环境与 Docker 中预装 `jieba==0.42.1`，`plugins.search` 配置 `lang: [en]` + `pipeline: [stopWordFilter]` + 含 `\u200b` 分隔符，实测同时稳定命中 `荒漠迷城`（3）、`列车停放站`（3）与 `mirage`（10）；修复 Nginx 404/gzip/cache 与原子化 `site.staging` 切换。
+  - **全 9 图匿名深层战术本与协议文档**（[tools/convert-demo.mjs](tools/convert-demo.mjs)、[api-and-schema.md](mkdocs-material/data/docs/cs2/api-and-schema.md)、[train.md](mkdocs-material/data/docs/cs2/train.md)、[overpass.md](mkdocs-material/data/docs/cs2/overpass.md)、[vertigo.md](mkdocs-material/data/docs/cs2/vertigo.md) 及全 9 图双语攻略、[fixturesIntegrity.test.ts](src/__tests__/fixturesIntegrity.test.ts)）：`convert-demo.mjs` 默认剥离 17 位 Steam64 ID，重生成全部 9 张图 8–10 回合样本（Train 8R、其余 8 图各 10R），全部 9 张地图均补齐 `1–5 号位分工`、`PRO_LINEUPS` 瞄点坐标表与真实回合证据索引表，修复 Ancient 攻略 `data-round` 越界，并上线中英双语 `api-and-schema` 开发者文档与 `RESERVED_SLUGS` 保护。
+  - **创建 `.agents/skills/cs2-tactics-analyst/` Skill**（[SKILL.md](.agents/skills/cs2-tactics-analyst/SKILL.md)、[analyze-demo.mjs](.agents/skills/cs2-tactics-analyst/scripts/analyze-demo.mjs)、[validate-strat.mjs](.agents/skills/cs2-tactics-analyst/scripts/validate-strat.mjs)、[publish-to-studio.mjs](.agents/skills/cs2-tactics-analyst/scripts/publish-to-studio.mjs)、[references/schema-and-api.md](.agents/skills/cs2-tactics-analyst/references/schema-and-api.md)、[references/map-coordinates.md](.agents/skills/cs2-tactics-analyst/references/map-coordinates.md)）：支持 Agent 本地解析玩家 `.dem`/`.cstec.json.gz`、校验 `.strat.json` 地图越界与自动发布至站点或 `/api/notes`。
+- **验证证据**：
+  - `npx.cmd tsc --noEmit`：0 错误。
+  - `npm.cmd run test`：11 个测试文件、47 条单元测试 100% 通过（含全 9 图 `.cstec.json.gz` 零 Steam64 ID 回归守护及 `skillTools.test.ts`）。
+  - `npm.cmd run build` + `npm.cmd run sync:mkdocs`：`index-*.js` 375.90 kB（gzip 107.05 kB），`NotesStudio` 60.54 kB、`tiptap` 487.54 kB、`markdown` 112.79 kB 与 `demParser.worker` 466.94 kB 完全拆离首屏。
+  - `node tools/e2e-verify.mjs`（启用 `navigation.instant` 实机 `mkdocs serve`）：`console:0, page:0, http:0, forbiddenCdn:0`；实测零 Google Fonts/jsDelivr 请求、WebP Hero 激活、初始 `.cstec.json.gz` 请求为 `0` 且切换地图按需拉取、`荒漠迷城`/`列车停放站`/`mirage` 检索命中、`/robots.txt` 返回 200、不存在路由返回 404、全 9 张战术本与 API 文档页访问正常，并人工通过 `read_file` 复核核心及移动端实机截图。
+
 
 
 

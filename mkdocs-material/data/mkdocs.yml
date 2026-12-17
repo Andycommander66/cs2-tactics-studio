@@ -12,6 +12,7 @@ theme:
   #   code: Roboto Mono  #代码字体
   logo: assets/logo.svg
   favicon: assets/favicon.svg
+  font: false
   language: zh
   palette:
     - scheme: default
@@ -85,6 +86,10 @@ nav:
     - Inferno战术: cs2/inferno.md
     - Ancient战术: cs2/ancient.md
     - Anubis战术: cs2/anubis.md
+    - Train战术: cs2/train.md
+    - Overpass战术: cs2/overpass.md
+    - Vertigo战术: cs2/vertigo.md
+    - 数据格式与API: cs2/api-and-schema.md
 
 
 
@@ -93,7 +98,12 @@ hooks:
   - docs/overrides/hooks/i18n_site.py
 
 plugins:
-  - search #搜索配置
+  - search:
+      lang:
+        - en
+      pipeline:
+        - stopWordFilter
+      separator: '[\s\u200b\u3000\-_,:!=\[\]()"`/、。，．？！；]+|\.(?!\d)|&[lg]t;|(?!\b)(?=[A-Z][a-z])'
   - blog: #博客配置
       post_date_format: full #时间
       draft: true
@@ -156,8 +166,6 @@ extra_javascript:
   - javascripts/extra.js #自定义javascript
   - javascripts/cs2-tactics-embed.js #CS2 2D战术复盘与演示嵌入
   - javascripts/cs2-motion.js #滚动叙事、悬停菜单与微交互引擎
-  - javascripts/mathjax.js #Latex支持
-  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js #Latex支持
   # - ckplayer/js/ckplayer.js #播放器配置
   # - https://cdn.jsdelivr.net/npm/gitalk@latest/dist/gitalk.min.js  #gitalk支持
   # - https://cdn.jsdelivr.net/npm/mermaid@10.0.2/dist/add-html-label-6e56ed67.min.js

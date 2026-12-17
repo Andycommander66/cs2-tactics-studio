@@ -92,12 +92,17 @@ export function initMkDocsBridge(): () => void {
 
   const demoIdParam = params.get('demo');
   if (demoIdParam) {
-    const match = useStudioStore
-      .getState()
-      .demos.find((d) => d.id === demoIdParam);
-    if (match) {
-      useStudioStore.getState().selectDemo(match.id);
-    }
+    const roundParam = Number(params.get('round'));
+    Promise.resolve(useStudioStore.getState().selectDemo(demoIdParam))
+      .then(() => {
+        if (roundParam > 0) {
+          const st = useStudioStore.getState();
+          const demo = st.demos.find((d) => d.id === demoIdParam);
+          const idx = demo ? demo.rounds.findIndex((r) => r.number === roundParam) : -1;
+          if (idx >= 0) st.selectRound(idx);
+        }
+      })
+      .catch(() => {});
   }
 
   // Load external demo/strat URL if ?src=... is passed

@@ -15,6 +15,7 @@ comments: false
 <a class="cs2-btn-primary" href="tactics/">启动全视口工作台 →</a>
 <a class="cs2-btn-secondary" href="tactics/?mode=strat">打开战术板</a>
 <a class="cs2-btn-secondary" href="editor/">写战术笔记</a>
+<a class="cs2-btn-secondary" href="api-and-schema/">数据协议 &amp; Skill API</a>
 </div>
 </div>
 
@@ -24,7 +25,7 @@ comments: false
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 0ms" href="dust2/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_dust2_vector.png" alt="Dust II 矢量底图" />
-<span class="cs2-map-badge-chip">4 回合实战</span>
+<span class="cs2-map-badge-chip">10 回合实战</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -42,7 +43,7 @@ comments: false
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 60ms" href="mirage/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_mirage_vector.png" alt="Mirage 极简底图" />
-<span class="cs2-map-badge-chip">5 回合实战</span>
+<span class="cs2-map-badge-chip">10 回合实战</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -60,7 +61,7 @@ comments: false
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 120ms" href="nuke/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_nuke_vector.png" alt="Nuke 极简底图" />
-<span class="cs2-map-badge-chip">上下双层</span>
+<span class="cs2-map-badge-chip">上下双层 · 10R</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -78,7 +79,7 @@ comments: false
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 180ms" href="inferno/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_inferno_vector.png" alt="Inferno 极简底图" />
-<span class="cs2-map-badge-chip">3 回合实战</span>
+<span class="cs2-map-badge-chip">10 回合实战</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -96,7 +97,7 @@ comments: false
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 240ms" href="ancient/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_ancient_vector.png" alt="Ancient 极简底图" />
-<span class="cs2-map-badge-chip">4 回合实战</span>
+<span class="cs2-map-badge-chip">10 回合实战</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -114,7 +115,7 @@ comments: false
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 300ms" href="anubis/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_anubis_vector.png" alt="Anubis 极简底图" />
-<span class="cs2-map-badge-chip">4 回合实战</span>
+<span class="cs2-map-badge-chip">10 回合实战</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -126,6 +127,60 @@ comments: false
 </div>
 <p class="cs2-map-desc">水下桥下争夺战、天台/镜头位封烟与多路夹击破点复盘。</p>
 <div class="cs2-map-footer"><span>进入 Anubis 战术本</span><span>→</span></div>
+</div>
+</a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 360ms" href="train/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_train_vector.png" alt="Train 极简底图" />
+<span class="cs2-map-badge-chip">8 回合实战</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../apps/cs2-tactics/maps/icons/de_train.png" alt="Train" />
+<div>
+<div class="cs2-map-title">Train · 列车停放站</div>
+<div class="cs2-map-sub">绿通匪口夹 A + 管道防卫</div>
+</div>
+</div>
+<p class="cs2-map-desc">A 大口 Z 字通道烟、绿通隔断与双层管道攻防回合复盘。</p>
+<div class="cs2-map-footer"><span>进入 Train 战术本</span><span>→</span></div>
+</div>
+</a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 420ms" href="overpass/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_overpass_vector.png" alt="Overpass 极简底图" />
+<span class="cs2-map-badge-chip">10 回合实机</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../apps/cs2-tactics/maps/icons/de_overpass.png" alt="Overpass" />
+<div>
+<div class="cs2-map-title">Overpass · 死亡游乐园</div>
+<div class="cs2-map-sub">工地 + 长管爆弹攻 B</div>
+</div>
+</div>
+<p class="cs2-map-desc">水路三楼烟、CT 桥下烟与长管清油桶燃烧瓶配合（含实机样张）。</p>
+<div class="cs2-map-footer"><span>进入 Overpass 战术本</span><span>→</span></div>
+</div>
+</a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 480ms" href="vertigo/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../apps/cs2-tactics/maps/vector/de_vertigo_vector.png" alt="Vertigo 极简底图" />
+<span class="cs2-map-badge-chip">上下双层 · 10R</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../apps/cs2-tactics/maps/icons/de_vertigo.png" alt="Vertigo" />
+<div>
+<div class="cs2-map-title">Vertigo · 陨命大厦</div>
+<div class="cs2-map-sub">双层 A 坡推进 + 三楼夹击</div>
+</div>
+</div>
+<p class="cs2-map-desc">Z 轴上下层切换复盘与黄布双烟隔离下包标准战术演练。</p>
+<div class="cs2-map-footer"><span>进入 Vertigo 战术本</span><span>→</span></div>
 </div>
 </a>
 </div>

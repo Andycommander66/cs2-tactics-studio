@@ -13,11 +13,15 @@ if [ -z "$(ls -A "$MKDOCS_ROOT/docs/cs2" 2>/dev/null)" ] && [ -d "$SEED_DIR/docs
   cp -r "$SEED_DIR/docs/cs2/." "$MKDOCS_ROOT/docs/cs2/"
 fi
 
-# Refresh notes manifest and build MkDocs static site on container start
+# Refresh notes manifest and build MkDocs static site atomically on container start
 cd /app
 ENABLE_NOTES_SYNC_API=1 SYNC_MANIFEST_ONLY=1 node /app/tools/sync-mkdocs.mjs
 cd "$MKDOCS_ROOT"
-mkdocs build
+rm -rf site.staging site.prev
+mkdocs build -d site.staging
+if [ -d site ]; then mv site site.prev; fi
+mv site.staging site
+rm -rf site.prev
 
 # Start Markdown Notes Sync Server in background
 export PORT=3001

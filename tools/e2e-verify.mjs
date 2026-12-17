@@ -122,8 +122,19 @@ async function run() {
   const consoleErrors = [];
   const pageErrors = [];
   const httpErrors = [];
+  const externalForbiddenRequests = [];
+  const studioGzRequests = [];
 
   const attachErrorGuards = (page, label) => {
+    page.on('request', (req) => {
+      const url = req.url();
+      if (/fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net/i.test(url)) {
+        externalForbiddenRequests.push(`[${label}] external request: ${url}`);
+      }
+      if (label === 'Studio' && /\.cstec\.json\.gz(\?|$)/i.test(url)) {
+        studioGzRequests.push(url);
+      }
+    });
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
         const text = msg.text();
@@ -162,6 +173,12 @@ async function run() {
 
     await page.goto(APP_URL, { waitUntil: 'load' });
     await waitForCanvasReady(page);
+    await page.waitForTimeout(300);
+    console.log('Initial Studio .cstec.json.gz requests:', studioGzRequests.length);
+    assert(
+      studioGzRequests.length <= 1,
+      `Expected on-demand lazy demo catalog (<=1 .gz fetch on boot), got ${studioGzRequests.length}: ${studioGzRequests.join(', ')}`
+    );
 
     // Discover UI selects & testids
     const domInfo = await page.evaluate(() => {
@@ -198,9 +215,16 @@ async function run() {
     };
 
     // 1.1 Inferno Official Radar & bottom-half pixel check
+    const gzCountBeforeSelect = studioGzRequests.length;
     const demoSelect = await findSelectByOption('inferno');
     await selectBySubstr(page, demoSelect, 'inferno');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="demo-loading-spinner"]'), { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(600);
     await waitForCanvasReady(page);
+    assert(
+      studioGzRequests.length > gzCountBeforeSelect,
+      `Expected selecting Inferno in catalog to trigger on-demand .cstec.json.gz fetch`
+    );
     const infernoPixels = await inspectBottomHalfHasPixels(page);
     console.log('Inferno bottom-half canvas check:', infernoPixels);
     assert(infernoPixels.ok, `Inferno canvas bottom half appears empty/truncated: ${JSON.stringify(infernoPixels)}`);
@@ -1146,6 +1170,80 @@ async function run() {
       window.localStorage.removeItem('cs2_tactics_image_bed_v1');
     });
 
+    // =========================================================================
+    // PART 5B: Zero-CDN / WebP Hero, Chinese Jieba Search, 9/9 Playbooks + API + Robots/404
+    // =========================================================================
+    await mkPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    await mkPage.waitForTimeout(450);
+
+    // WebP hero background active check (no legacy hero JPG)
+    const heroBgCheck = await mkPage.evaluate(() => {
+      const stage = document.querySelector('.cs2-hero-3d-media');
+      const bg = stage ? getComputedStyle(stage).backgroundImage : '';
+      return {
+        hasWebp: bg.includes('hero-3d-') && bg.includes('.webp'),
+        hasJpg: bg.includes('.jpg'),
+        bg,
+      };
+    });
+    console.log('Home hero background check:', heroBgCheck);
+    assert(heroBgCheck.hasWebp && !heroBgCheck.hasJpg, `Expected WebP hero asset, got ${JSON.stringify(heroBgCheck)}`);
+
+    // Chinese + English Search (jieba + DP segmenter) check: "荒漠迷城", "列车停放站", "mirage"
+    const searchInput = mkPage.locator('.md-search__input').first();
+    await searchInput.click();
+    await mkPage.waitForTimeout(800);
+    await searchInput.fill('荒漠迷城');
+    await searchInput.dispatchEvent('keyup');
+    await mkPage.waitForFunction(() => document.querySelectorAll('.md-search-result__item').length > 0, { timeout: 6000 });
+    const mirageSearchHits = await mkPage.locator('.md-search-result__item').count();
+    console.log('Chinese search hits for "荒漠迷城":', mirageSearchHits);
+    assert(mirageSearchHits >= 1, 'Expected Chinese search hits for 荒漠迷城');
+
+    await searchInput.fill('列车停放站');
+    await searchInput.dispatchEvent('keyup');
+    await mkPage.waitForFunction(() => document.querySelectorAll('.md-search-result__item').length > 0, { timeout: 6000 });
+    const trainSearchHits = await mkPage.locator('.md-search-result__item').count();
+    console.log('Chinese search hits for "列车停放站":', trainSearchHits);
+    assert(trainSearchHits >= 1, 'Expected Chinese search hits for 列车停放站');
+
+    await searchInput.fill('mirage');
+    await searchInput.dispatchEvent('keyup');
+    await mkPage.waitForFunction(() => document.querySelectorAll('.md-search-result__item').length > 0, { timeout: 6000 });
+    const enSearchHits = await mkPage.locator('.md-search-result__item').count();
+    console.log('English search hits for "mirage":', enSearchHits);
+    assert(enSearchHits >= 1, 'Expected English search hits for mirage');
+    await mkPage.keyboard.press('Escape');
+
+    // robots.txt (200), nonexistent 404, & 9/9 playbooks + API docs HTTP 200 checks
+    const robotsRes = await mkContext.request.get(`${BASE_URL}/robots.txt`);
+    assert(robotsRes.status() === 200, `Expected /robots.txt 200, got ${robotsRes.status()}`);
+    const notFoundRes = await mkContext.request.get(`${BASE_URL}/no-such-page-404/`);
+    assert(notFoundRes.status() === 404, `Expected /no-such-page-404/ to return 404, got ${notFoundRes.status()}`);
+    const expectedRoutes = [
+      '/cs2/train/',
+      '/cs2/overpass/',
+      '/cs2/vertigo/',
+      '/cs2/api-and-schema/',
+      '/en/cs2/train/',
+      '/en/cs2/overpass/',
+      '/en/cs2/vertigo/',
+      '/en/cs2/api-and-schema/',
+    ];
+    for (const rPath of expectedRoutes) {
+      await mkPage.goto(`${BASE_URL}${rPath}`, { waitUntil: 'load' });
+      await mkPage.waitForTimeout(300);
+      const title = await mkPage.title();
+      assert(title.length > 0, `Empty title on ${rPath}`);
+    }
+    await mkPage.goto(`${BASE_URL}/cs2/train/`, { waitUntil: 'load' });
+    await mkPage.waitForTimeout(700);
+    await mkPage.screenshot({ path: path.join(QA_DIR, '51_train_playbook.png') });
+    await mkPage.goto(`${BASE_URL}/cs2/api-and-schema/`, { waitUntil: 'load' });
+    await mkPage.waitForTimeout(400);
+    await mkPage.screenshot({ path: path.join(QA_DIR, '52_api_schema_docs.png') });
+    console.log('Verified robots.txt, Chinese search, all 9 playbooks, api-and-schema & screenshots 51/52');
+
     await mkContext.close();
 
     // ========== PART 6: MOBILE (390x844 TOUCH) & TABLET (768x1024) RESPONSIVE QA ==========
@@ -1327,9 +1425,11 @@ async function run() {
     await browser.close();
   }
 
-  console.log(`Errors summary -> console:${consoleErrors.length}, page:${pageErrors.length}, http:${httpErrors.length}`);
-  if (consoleErrors.length || pageErrors.length || httpErrors.length) {
-    console.error([...consoleErrors, ...pageErrors, ...httpErrors].join('\n'));
+  console.log(
+    `Errors summary -> console:${consoleErrors.length}, page:${pageErrors.length}, http:${httpErrors.length}, forbiddenCdn:${externalForbiddenRequests.length}`
+  );
+  if (consoleErrors.length || pageErrors.length || httpErrors.length || externalForbiddenRequests.length) {
+    console.error([...consoleErrors, ...pageErrors, ...httpErrors, ...externalForbiddenRequests].join('\n'));
     process.exitCode = 1;
   } else {
     console.log('ALL E2E ASSERTIONS PASSED WITH 0 ERRORS.');

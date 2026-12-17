@@ -15,6 +15,7 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <a class="cs2-btn-primary" href="tactics/">Launch Workbench →</a>
 <a class="cs2-btn-secondary" href="tactics/?mode=strat">Open Strat Board</a>
 <a class="cs2-btn-secondary" href="editor/">Write Playbook Note</a>
+<a class="cs2-btn-secondary" href="api-and-schema/">Schema &amp; API Docs</a>
 </div>
 </div>
 
@@ -24,7 +25,7 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 0ms" href="dust2/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_dust2_vector.png" alt="Dust II Tactical Vector" />
-<span class="cs2-map-badge-chip">4 Real Rounds</span>
+<span class="cs2-map-badge-chip">10 Real Rounds</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -42,7 +43,7 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 60ms" href="mirage/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_mirage_vector.png" alt="Mirage Tactical Vector" />
-<span class="cs2-map-badge-chip">5 Real Rounds</span>
+<span class="cs2-map-badge-chip">10 Real Rounds</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -60,7 +61,7 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 120ms" href="nuke/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_nuke_vector.png" alt="Nuke Tactical Vector" />
-<span class="cs2-map-badge-chip">Dual Layer</span>
+<span class="cs2-map-badge-chip">Dual Layer · 10R</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -78,7 +79,7 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 180ms" href="inferno/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_inferno_vector.png" alt="Inferno Tactical Vector" />
-<span class="cs2-map-badge-chip">3 Real Rounds</span>
+<span class="cs2-map-badge-chip">10 Real Rounds</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -96,7 +97,7 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 240ms" href="ancient/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_ancient_vector.png" alt="Ancient Tactical Vector" />
-<span class="cs2-map-badge-chip">4 Real Rounds</span>
+<span class="cs2-map-badge-chip">10 Real Rounds</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -114,7 +115,7 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 300ms" href="anubis/">
 <div class="cs2-map-banner">
 <img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_anubis_vector.png" alt="Anubis Tactical Vector" />
-<span class="cs2-map-badge-chip">4 Real Rounds</span>
+<span class="cs2-map-badge-chip">10 Real Rounds</span>
 </div>
 <div class="cs2-map-body">
 <div class="cs2-map-card-head">
@@ -126,6 +127,60 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 </div>
 <p class="cs2-map-desc">Canal &amp; Mid Bridge fights paired with synchronized Heaven / Camera smokes on A Site.</p>
 <div class="cs2-map-footer"><span>Open Anubis Playbook</span><span>→</span></div>
+</div>
+</a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 360ms" href="train/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_train_vector.png" alt="Train Tactical Vector" />
+<span class="cs2-map-badge-chip">8 Real Rounds</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../../apps/cs2-tactics/maps/icons/de_train.png" alt="Train" />
+<div>
+<div class="cs2-map-title">Train</div>
+<div class="cs2-map-sub">Ivy + T-Main A Split</div>
+</div>
+</div>
+<p class="cs2-map-desc">Z-Connector &amp; Camera isolation smokes paired with Ivy timing and Popdog defense.</p>
+<div class="cs2-map-footer"><span>Open Train Playbook</span><span>→</span></div>
+</div>
+</a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 420ms" href="overpass/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_overpass_vector.png" alt="Overpass Tactical Vector" />
+<span class="cs2-map-badge-chip">10 Real Rounds</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../../apps/cs2-tactics/maps/icons/de_overpass.png" alt="Overpass" />
+<div>
+<div class="cs2-map-title">Overpass</div>
+<div class="cs2-map-sub">Water + Monster B Split</div>
+</div>
+</div>
+<p class="cs2-map-desc">Heaven / Bridge smokes from Water, Barrels molotov clear, plus recorded Wingman rounds.</p>
+<div class="cs2-map-footer"><span>Open Overpass Playbook</span><span>→</span></div>
+</div>
+</a>
+
+<a class="cs2-map-card cs2-reveal" style="--reveal-delay: 480ms" href="vertigo/">
+<div class="cs2-map-banner">
+<img class="cs2-map-banner-bg" src="../../apps/cs2-tactics/maps/vector/de_vertigo_vector.png" alt="Vertigo Tactical Vector" />
+<span class="cs2-map-badge-chip">Dual Layer · 10R</span>
+</div>
+<div class="cs2-map-body">
+<div class="cs2-map-card-head">
+<img class="cs2-map-icon" src="../../apps/cs2-tactics/maps/icons/de_vertigo.png" alt="Vertigo" />
+<div>
+<div class="cs2-map-title">Vertigo</div>
+<div class="cs2-map-sub">Dual-Layer A Ramp Split</div>
+</div>
+</div>
+<p class="cs2-map-desc">Z-axis multi-floor switching, double Sandbags smokes, and recorded Wingman rounds.</p>
+<div class="cs2-map-footer"><span>Open Vertigo Playbook</span><span>→</span></div>
 </div>
 </a>
 </div>

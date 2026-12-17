@@ -49,21 +49,25 @@ describe('Static Fixtures, 9 Maps, PNG Assets, 9 Strats & 36+ Pro Lineups Integr
     }
   });
 
-  it('verifies all compressed .cstec.json.gz demo fixtures in public/demos/', () => {
+  it('verifies all compressed .cstec.json.gz demo fixtures in public/demos/ cover 9 maps with zero SteamID leaks', () => {
     const demosDir = path.resolve('public/demos');
     const files = fs.readdirSync(demosDir);
     const gzFiles = files.filter((f) => f.endsWith('.cstec.json.gz'));
     const rawJsonFiles = files.filter((f) => f.endsWith('.cstec.json'));
 
     expect(rawJsonFiles).toHaveLength(0);
-    expect(gzFiles.length).toBeGreaterThanOrEqual(8);
+    expect(gzFiles.length).toBeGreaterThanOrEqual(9);
 
+    const demoMapSet = new Set<string>();
     for (const file of gzFiles) {
       const buf = fs.readFileSync(path.join(demosDir, file));
-      const demo = JSON.parse(zlib.gunzipSync(buf).toString('utf8')) as ReplayDemo;
+      const rawJson = zlib.gunzipSync(buf).toString('utf8');
+      expect(/7656119\d{10}/.test(rawJson), `Steam64 ID leaked in ${file}`).toBe(false);
+      const demo = JSON.parse(rawJson) as ReplayDemo;
       expect(demo.version).toBe(1);
       expect(CS_MAPS[demo.meta.map]).toBeDefined();
-      expect(demo.rounds.length).toBeGreaterThan(0);
+      demoMapSet.add(demo.meta.map);
+      expect(demo.rounds.length).toBeGreaterThanOrEqual(8);
       for (const r of demo.rounds) {
         expect(r.frames.length).toBeGreaterThan(0);
         for (const ev of r.events) {
@@ -72,6 +76,9 @@ describe('Static Fixtures, 9 Maps, PNG Assets, 9 Strats & 36+ Pro Lineups Integr
           }
         }
       }
+    }
+    for (const m of MAP_LIST) {
+      expect(demoMapSet.has(m.id), `missing real .cstec.json.gz fixture for ${m.id}`).toBe(true);
     }
   });
 

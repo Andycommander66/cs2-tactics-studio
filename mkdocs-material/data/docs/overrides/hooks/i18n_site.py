@@ -26,6 +26,10 @@ NAV_ZH_TO_EN = {
     'Inferno战术': ('Inferno Playbook', '/en/cs2/inferno/'),
     'Ancient战术': ('Ancient Playbook', '/en/cs2/ancient/'),
     'Anubis战术': ('Anubis Playbook', '/en/cs2/anubis/'),
+    'Train战术': ('Train Playbook', '/en/cs2/train/'),
+    'Overpass战术': ('Overpass Playbook', '/en/cs2/overpass/'),
+    'Vertigo战术': ('Vertigo Playbook', '/en/cs2/vertigo/'),
+    '数据格式与API': ('API & Schema', '/en/cs2/api-and-schema/'),
 }
 
 

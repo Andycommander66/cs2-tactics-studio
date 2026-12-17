@@ -16,9 +16,21 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom'],
-          state: ['zustand', 'lz-string'],
+        manualChunks(id) {
+          if (id.includes('@tiptap/') || id.includes('prosemirror')) return 'tiptap';
+          if (
+            id.includes('/marked/') ||
+            id.includes('\\marked\\') ||
+            id.includes('dompurify') ||
+            id.includes('turndown')
+          ) {
+            return 'markdown';
+          }
+          if (id.includes('lucide-react')) return 'icons';
+          if (id.includes('zustand') || id.includes('lz-string')) return 'state';
+          if (id.includes('react-dom') || id.includes('/react/') || id.includes('\\react\\') || id.includes('scheduler')) {
+            return 'react';
+          }
         },
       },
     },

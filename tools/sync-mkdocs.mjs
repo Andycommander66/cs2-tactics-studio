@@ -53,7 +53,7 @@ export async function generateNotesManifest() {
   }
 
   // Keep featured map notes first in clean order, newest custom notes after
-  const featuredOrder = ['dust2', 'mirage', 'nuke', 'inferno', 'ancient', 'anubis'];
+  const featuredOrder = ['dust2', 'mirage', 'nuke', 'inferno', 'ancient', 'anubis', 'train', 'overpass', 'vertigo'];
   manifest.sort((a, b) => {
     const ia = featuredOrder.indexOf(a.slug);
     const ib = featuredOrder.indexOf(b.slug);

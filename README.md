@@ -32,7 +32,12 @@
 - **双模无缝同步 · 中英双语 · 双主题融合**：
   - 同时支持 **Docker / 服务端实时写入（`ENABLE_NOTES_SYNC_API=1` 自动激活 `/api/notes` 更新 `docs/cs2/` 并重建 MkDocs）** 与 **GitHub Pages 纯静态浏览器本地同步**，全站支持 **简体中文 / English (`/en/`)** 与工作台右上角 `中/EN` 实时切换，自动同步 MkDocs 亮色 / 暗色主题。
 - **全端响应与移动端触控优化**：
-  - 全面适配手机（390px）与平板触控交互：侧栏自动切换为不挤占雷达的遮罩抽屉、双指捏合缩放与双指平移画布、Pointer Events 触控进度条、顶部极简模式切换与 `⋯` 全功能溢出菜单，并内置 **9/9 全图动态战术模板** 与 **6 张精选双语地图攻略本**（Dust II、Mirage、Nuke、Inferno、Ancient、Anubis）。
+  - 全面适配手机（390px）与平板触控交互：侧栏自动切换为不挤占雷达的遮罩抽屉、双指捏合缩放与双指平移画布、Pointer Events 触控进度条、顶部极简模式切换与 `⋯` 全功能溢出菜单，并内置 **9/9 全图动态战术模板** 与 **全 9 张匿名实战录像（各 8–10 回合，已剥离 Steam64 ID）+ 双语深度战术本**（含 1–5 号位分工、标准道具坐标及真实回合证据表）。
+- **零外部 CDN · 首屏按需分包 · 中英全文检索**：
+  - 彻底移除 Google Fonts 与 MathJax 等外部 CDN 依赖；首页 3D 视觉资产采用 WebP（~16 KB）按亮暗主题加载；核心工作台入口拆离富文本与解析器（入口 JS gzip 仅 `~107 KB`），并按需拉取示例录像；内置 `jieba` 中文分词支持中英文即时检索（如 `荒漠迷城`、`列车停放站`、`mirage`）。
+- **开发者文档与 AI Agent Skill 集成（`cs2-tactics-analyst`）**：
+  - 站点内置 [`数据协议与 API 文档`](./mkdocs-material/data/docs/cs2/api-and-schema.md)，完整公开 `.cstec.json`、`.strat.json` 坐标协议与 Notes Sync REST API，遵循 MIT 开源协议；
+  - 仓库内置 Antigravity Skill **[`.agents/skills/cs2-tactics-analyst/`](./.agents/skills/cs2-tactics-analyst/SKILL.md)**，支持 AI Agent 本地脚本分析个人 `.dem`/`.cstec.json.gz` 录像、校验 `.strat.json` 坐标边界并一键发布战术攻略到站点。
 
 ---
 
@@ -64,10 +69,10 @@ npm ci
 npm run build
 npm run sync:mkdocs
 
-# 2. 创建 Python 虚拟环境并安装 MkDocs Material 9.6.8
+# 2. 创建 Python 虚拟环境并安装 MkDocs Material 9.6.8（含 jieba 中文分词支持）
 python -m venv .venv-mkdocs
-# Linux / macOS: .venv-mkdocs/bin/pip install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3
-# Windows:       .venv-mkdocs\Scripts\pip.exe install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3
+# Linux / macOS: .venv-mkdocs/bin/pip install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3 jieba==0.42.1
+# Windows:       .venv-mkdocs\Scripts\pip.exe install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3 jieba==0.42.1
 
 # 3. 本地预览完整文档站点（默认端口 8000）
 cd mkdocs-material/data
@@ -141,7 +146,8 @@ extra:
 ## 目录结构
 
 ```text
-├── src/                        # React 19 + TypeScript 前端核心（复盘引擎 / 战术板 / 类 Word 笔记工作台）
+├── .agents/skills/cs2-tactics-analyst/ # AI Agent 录像诊断、战术校验与自动发布 Skill
+├── src/                        # React 19 + TypeScript 前端核心（按需分包的复盘 / 战术板 / 笔记工作台）
 │   ├── components/notes/       # Tiptap v3 自定义 CS2 沙盘卡片与提示框节点
 │   ├── engine/                 # 坐标映射、道具物理、C4 状态机与路径规划引擎
 │   └── utils/                  # .dem 解析调度、Markdown 双向编解码与笔记同步逻辑
@@ -159,7 +165,7 @@ extra:
 
 ```bash
 npm run typecheck   # TypeScript 严格类型检查
-npm run test        # Vitest 44 项核心单测（坐标、道具、状态机、Markdown 编解码、图床与同步校验）
+npm run test        # Vitest 47 项核心单测（坐标、道具、状态机、Markdown 编解码、匿名化录像守护、Agent Skill 校验）
 npm run build       # Vite 生产打包
 npm run sync:mkdocs # 同步静态资源与笔记索引清单到 MkDocs
 ```

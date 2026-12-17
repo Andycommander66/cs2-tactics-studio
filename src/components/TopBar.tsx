@@ -29,10 +29,11 @@ import { useStudioStore } from '../store/useStudioStore';
 import { requestHostFullscreen } from '../bridge/mkdocsBridge';
 import type { MapId } from '../types/map';
 import { TacticalTooltip } from './TacticalTooltip';
+import { STATIC_DEMO_CATALOG } from '../data/demoCatalog';
 import {
   buildReplayEmbedMarkdown,
   buildStratEmbedMarkdown,
-} from '../utils/notesSync';
+} from '../utils/embedSnippet';
 import { BUILTIN_STRAT_IDS } from '../store/useStudioStore';
 import { tStudio } from '../i18n/studioI18n';
 import { useViewport } from '../hooks/useViewport';
@@ -222,6 +223,11 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
             {demos.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.title}
+              </option>
+            ))}
+            {STATIC_DEMO_CATALOG.filter((c) => !demos.some((d) => d.id === c.id)).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
               </option>
             ))}
           </select>

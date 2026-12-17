@@ -24,8 +24,7 @@ comments: false
 </div>
 </div>
 <div class="cs2-hero-3d-stage" aria-label="CS2 建筑立体战术模型插图">
-<img class="cs2-hero-img--light" src="assets/hero-3d-light.jpg" alt="极简立体战术地形模型（浅色）" />
-<img class="cs2-hero-img--dark" src="assets/hero-3d-dark.jpg" alt="极简立体战术地形模型（暗色）" />
+<div class="cs2-hero-3d-media" role="img" aria-label="极简立体战术地形模型"></div>
 <span class="cs2-hero-3d-caption">2D 复盘 · 战术沙盘</span>
 </div>
 </div>

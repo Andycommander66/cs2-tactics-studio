@@ -27,7 +27,8 @@ COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
 RUN pip install --no-cache-dir \
   mkdocs==1.6.1 \
   mkdocs-material==9.6.8 \
-  pymdown-extensions==10.21.3
+  pymdown-extensions==10.21.3 \
+  jieba==0.42.1
 
 WORKDIR /app
 COPY --from=frontend-builder /build/mkdocs-material/data /app/mkdocs-material/data

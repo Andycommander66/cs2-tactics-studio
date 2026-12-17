@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { BookOpen, Check, Copy, Download, X } from 'lucide-react';
 import { BUILTIN_STRAT_IDS, useStudioStore } from '../store/useStudioStore';
 import { encodeStratToHash, exportDemoAsGzip } from '../utils/demoLoader';
-import { buildReplayEmbedMarkdown, buildStratEmbedMarkdown } from '../utils/notesSync';
+import { buildReplayEmbedMarkdown, buildStratEmbedMarkdown } from '../utils/embedSnippet';
 import { downloadBlob } from '../engine/Recorder';
 
 export const ShortcutsModal: React.FC = () => {

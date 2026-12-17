@@ -24,8 +24,7 @@ Open CS2 <code>.dem</code> match demos and animate executes directly in the brow
 </div>
 </div>
 <div class="cs2-hero-3d-stage" aria-label="CS2 tactical architectural diorama">
-<img class="cs2-hero-img--light" src="../assets/hero-3d-light.jpg" alt="Minimalist 3D tactical map terrain model (light)" />
-<img class="cs2-hero-img--dark" src="../assets/hero-3d-dark.jpg" alt="Minimalist 3D tactical map terrain model (dark)" />
+<div class="cs2-hero-3d-media" role="img" aria-label="Minimalist 3D tactical map terrain model"></div>
 <span class="cs2-hero-3d-caption">2D Replay · Strat Board</span>
 </div>
 </div>

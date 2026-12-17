@@ -22,7 +22,9 @@
 - **Tactical Strat Animator**: 5-player corridor pathing, timing auto-calibration, drag-to-throw utility trajectories (smokes, HE smoke-break, spreading molotovs, smoke-extinguish, flashes), phase timelines, and PNG/WebM export.
 - **Word-Style Markdown Notes Studio & Built-In Image Bed**: Powered by Tiptap v3 + Turndown for direct WYSIWYG editing alongside source/split views, live H1–H4 outline navigation, interactive task checklists, contextual table editing, **built-in image bed** (`Ctrl+V` screenshot paste + upload gallery saved to `docs/assets/uploads/` or browser storage), and one-click embedding of active tactical boards or replay rounds right inside Markdown articles.
 - **Bilingual (ZH / EN) & Dual-Mode Sync**: Full-site **Chinese / English (`/en/`)** documentation plus an instant **`中 / EN` workbench toggle**. Automatically detects `ENABLE_NOTES_SYNC_API=1` inside Docker/server deployments to persist notes & uploaded images via `/api/notes`, or falls back seamlessly to `BroadcastChannel` + `localStorage` on static hosting.
-- **Mobile & Touch-First Studio UX**: Responsive overlays for team HUDs, strat tools, inspector, and Notes Studio outline on phones & tablets; two-finger pinch-to-zoom & pan on the radar canvas; Pointer Events touch scrubbing timelines; compact overflow `⋯` menu; **9/9 built-in map strat templates**; and **6 featured bilingual playbooks** (Dust II, Mirage, Nuke, Inferno, Ancient, Anubis).
+- **Mobile & Touch-First + Full 9-Map Deep Coverage**: Responsive overlays for team HUDs, strat tools, inspector, and Notes Studio outline on phones & tablets; two-finger pinch-to-zoom & pan; Pointer Events scrubbing timelines; **9/9 built-in strat templates**, **9/9 Steam64-anonymized real match demos (8–10 rounds each)**, and **all 9 bilingual map playbooks** complete with 1–5 roles, lineup coordinates, and round-evidence tables.
+- **Zero-CDN Performance & Bilingual Jieba Search**: Zero external Google Fonts or MathJax CDNs; `~16 KB` theme-scoped WebP hero visuals; code-split initial workbench (`~107 KB` gzip) with lazy-loaded Tiptap/Markdown/DemoWorker chunks & on-demand demo catalog fetching; built-in `jieba` Chinese + English search.
+- **Open Schema / REST API Docs & AI Agent Skill**: Full developer specification in [`api-and-schema`](./mkdocs-material/data/docs/en/cs2/api-and-schema.md) (`.cstec.json`, `.strat.json`, Notes Sync API, MIT License) plus a ready-to-use **[`cs2-tactics-analyst` Agent Skill](./.agents/skills/cs2-tactics-analyst/SKILL.md)** to analyze `.dem`/`.cstec.json.gz` matches, validate strat coordinates, and publish playbooks directly to the site.
 
 ---
 
@@ -51,8 +53,8 @@ npm run build
 npm run sync:mkdocs
 
 python -m venv .venv-mkdocs
-# Linux/macOS: .venv-mkdocs/bin/pip install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3
-# Windows:     .venv-mkdocs\Scripts\pip.exe install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3
+# Linux/macOS: .venv-mkdocs/bin/pip install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3 jieba==0.42.1
+# Windows:     .venv-mkdocs\Scripts\pip.exe install mkdocs==1.6.1 mkdocs-material==9.6.8 pymdown-extensions==10.21.3 jieba==0.42.1
 
 cd mkdocs-material/data
 ../../.venv-mkdocs/bin/mkdocs serve -a 127.0.0.1:8000
@@ -85,7 +87,7 @@ To embed an interactive tactical board or demo round inside any Markdown page:
 
 ```bash
 npm run typecheck   # TypeScript strict check
-npm run test        # 44 Vitest unit tests (math, physics, C4 state, Markdown codec, image bed, sync server)
+npm run test        # 47 Vitest unit tests (math, physics, C4 state, Markdown codec, SteamID-free fixture guard, skill scripts)
 npm run build       # Production Vite bundle
 npm run sync:mkdocs # Sync bundle & notes manifest into MkDocs docs/
 ```

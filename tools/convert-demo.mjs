@@ -196,23 +196,29 @@ async function main() {
   const args = process.argv.slice(2);
   const demPath = args.find((a) => !a.startsWith('--'));
   if (!demPath) {
-    console.error('Usage: node tools/convert-demo.mjs <path-to.dem> [--out=out.cstec.json] [--rounds=1,3,5] [--sample=16] [--gzip]');
+    console.error('Usage: node tools/convert-demo.mjs <path-to.dem> [--out=out.cstec.json] [--rounds=1,3,5] [--max-rounds=12] [--sample=16] [--gzip] [--keep-steamid]');
     process.exit(1);
   }
 
   let outPath = null;
   let filterRounds = null;
+  let maxRounds = 12;
   let sampleRate = 16;
   let alsoGzip = false;
+  let keepSteamId = false;
 
   for (const a of args) {
     if (a.startsWith('--out=')) outPath = a.slice(6);
     else if (a.startsWith('--rounds=')) {
       filterRounds = new Set(a.slice(9).split(',').map((x) => Number(x.trim())).filter(Boolean));
+    } else if (a.startsWith('--max-rounds=')) {
+      maxRounds = Math.max(1, Number(a.slice(13)) || 12);
     } else if (a.startsWith('--sample=')) {
       sampleRate = Math.max(4, Math.min(64, Number(a.slice(9)) || 16));
     } else if (a === '--gzip') {
       alsoGzip = true;
+    } else if (a === '--keep-steamid') {
+      keepSteamId = true;
     }
   }
 
@@ -248,13 +254,14 @@ async function main() {
     const id = players.length + 1;
     const slot = isCT ? ctSlot++ : tSlot++;
     steamToId.set(key, id);
-    players.push({
+    const playerEntry = {
       id,
       name: String(name || `Player ${id}`).trim(),
-      steamId: key,
       slot,
       initialSide,
-    });
+    };
+    if (keepSteamId) playerEntry.steamId = key;
+    players.push(playerEntry);
     return id;
   };
 
@@ -412,9 +419,17 @@ async function main() {
     return { sampled, bounces };
   }
 
-  const selectedRounds = filterRounds
+  let selectedRounds = filterRounds
     ? roundsRaw.filter((r) => filterRounds.has(r.number))
     : roundsRaw;
+  if (!filterRounds && selectedRounds.length > maxRounds) {
+    const step = selectedRounds.length / maxRounds;
+    const picked = [];
+    for (let k = 0; k < maxRounds; k++) {
+      picked.push(selectedRounds[Math.min(selectedRounds.length - 1, Math.floor(k * step))]);
+    }
+    selectedRounds = picked;
+  }
 
   const stepTicks = Math.max(1, Math.round(tickRate / sampleRate));
   const wantedTicks = [];

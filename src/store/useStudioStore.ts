@@ -22,7 +22,9 @@ import { TRAIN_A_EXEC_STRAT } from '../data/strats/trainAExec';
 import { OVERPASS_B_EXEC_STRAT } from '../data/strats/overpassBExec';
 import { VERTIGO_A_EXEC_STRAT } from '../data/strats/vertigoAExec';
 import { MAP_FORMATIONS } from '../data/formations';
+import { STATIC_DEMO_CATALOG } from '../data/demoCatalog';
 import { CS_MAPS } from '../data/maps';
+import { fetchDemoAsset } from '../utils/demoLoader';
 import {
   computePolylineMetrics,
   estimateRealisticMoveSec,
@@ -170,7 +172,7 @@ interface StudioState {
   setStatsDrawerOpen: (open: boolean) => void;
 
   // Replay actions
-  selectDemo: (demoId: string) => void;
+  selectDemo: (demoId: string) => void | Promise<void>;
   addOrActivateDemo: (demo: ReplayDemo) => void;
   selectRound: (idx: number) => void;
   advanceToNextRound: () => boolean;
@@ -379,19 +381,44 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setExportModalOpen: (exportModalOpen) => set({ exportModalOpen }),
   setStatsDrawerOpen: (statsDrawerOpen) => set({ statsDrawerOpen }),
 
-  selectDemo: (demoId) => {
-    const demo = get().demos.find((d) => d.id === demoId);
-    if (!demo) return;
-    const round = demo.rounds[0];
+  selectDemo: async (demoId) => {
+    const existing = get().demos.find((d) => d.id === demoId);
+    if (existing) {
+      const round = existing.rounds[0];
+      set({
+        mode: 'replay',
+        activeDemoId: demoId,
+        mapId: existing.meta.map,
+        selectedRoundIdx: 0,
+        isPlaying: false,
+        followPlayerId: null,
+        replayCurrentTick: round ? round.freezeEndTick : 0,
+      });
+      return;
+    }
+
+    const catalogItem = STATIC_DEMO_CATALOG.find((c) => c.id === demoId);
+    if (!catalogItem) return;
+
     set({
-      mode: 'replay',
-      activeDemoId: demoId,
-      mapId: demo.meta.map,
-      selectedRoundIdx: 0,
-      isPlaying: false,
-      followPlayerId: null,
-      replayCurrentTick: round ? round.freezeEndTick : 0,
+      parseProgress: { active: true, percent: 35, stage: `正在加载 ${catalogItem.title}...` },
     });
+    try {
+      const realDemo = await fetchDemoAsset(catalogItem.url);
+      realDemo.id = catalogItem.id;
+      realDemo.title = catalogItem.title;
+      get().addOrActivateDemo(realDemo);
+      set({ parseProgress: { active: false, percent: 100, stage: '' } });
+    } catch (err) {
+      set({
+        parseProgress: {
+          active: true,
+          percent: 0,
+          stage: '加载内置复盘失败',
+          error: err instanceof Error ? err.message : String(err),
+        },
+      });
+    }
   },
 
   addOrActivateDemo: (demo) =>

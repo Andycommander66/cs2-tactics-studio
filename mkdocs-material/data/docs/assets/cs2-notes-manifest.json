@@ -9,7 +9,7 @@
       "dust2"
     ],
     "url": "cs2/dust2/",
-    "updatedAt": "2026-12-16T16:23:50.417Z"
+    "updatedAt": "2026-12-17T02:40:22.185Z"
   },
   {
     "slug": "mirage",
@@ -21,7 +21,7 @@
       "mirage"
     ],
     "url": "cs2/mirage/",
-    "updatedAt": "2026-12-16T17:04:10.176Z"
+    "updatedAt": "2026-12-17T02:40:22.186Z"
   },
   {
     "slug": "nuke",
@@ -33,7 +33,7 @@
       "nuke"
     ],
     "url": "cs2/nuke/",
-    "updatedAt": "2026-12-15T15:06:36.335Z"
+    "updatedAt": "2026-12-17T02:40:22.187Z"
   },
   {
     "slug": "inferno",
@@ -45,7 +45,7 @@
       "inferno"
     ],
     "url": "cs2/inferno/",
-    "updatedAt": "2026-12-15T15:06:36.401Z"
+    "updatedAt": "2026-12-17T02:40:22.188Z"
   },
   {
     "slug": "ancient",
@@ -57,7 +57,7 @@
       "ancient"
     ],
     "url": "cs2/ancient/",
-    "updatedAt": "2026-12-16T18:33:06.123Z"
+    "updatedAt": "2026-12-17T02:40:22.190Z"
   },
   {
     "slug": "anubis",
@@ -69,6 +69,42 @@
       "anubis"
     ],
     "url": "cs2/anubis/",
-    "updatedAt": "2026-12-16T18:33:06.155Z"
+    "updatedAt": "2026-12-17T02:40:22.191Z"
+  },
+  {
+    "slug": "train",
+    "title": "Train战术",
+    "map": "de_train",
+    "summary": "完整收录真实 5v5 对局前 8 回合道具与走位轨迹（含 Z 字通道与绿通夹击，右上角可切换极简矢量图）；[前往全视口工作台](./tactic...",
+    "tags": [
+      "cs2",
+      "train"
+    ],
+    "url": "cs2/train/",
+    "updatedAt": "2026-12-17T02:40:22.198Z"
+  },
+  {
+    "slug": "overpass",
+    "title": "Overpass战术",
+    "map": "de_overpass",
+    "summary": "上方播放器加载了真实 10 回合对局采样（注：该样本源自真实 2v2 Wingman 搭档对局实录，用于验证坐标映射与残局走位）；下方为你提供标...",
+    "tags": [
+      "cs2",
+      "overpass"
+    ],
+    "url": "cs2/overpass/",
+    "updatedAt": "2026-12-17T02:40:22.199Z"
+  },
+  {
+    "slug": "vertigo",
+    "title": "Vertigo战术",
+    "map": "de_vertigo",
+    "summary": "使用顶部楼层开关或快捷键 L 可在 双层并排 / 叠层透视 / 仅上层 / 仅下层 间切换（内置录像为 4 名玩家实机搭档 10 回合样本，包含...",
+    "tags": [
+      "cs2",
+      "vertigo"
+    ],
+    "url": "cs2/vertigo/",
+    "updatedAt": "2026-12-17T02:40:22.199Z"
   }
 ]

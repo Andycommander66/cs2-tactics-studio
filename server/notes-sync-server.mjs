@@ -8,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-export const RESERVED_SLUGS = new Set(['index', 'tactics', 'editor']);
+export const RESERVED_SLUGS = new Set(['index', 'tactics', 'editor', 'api-and-schema']);
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_STRAT_BYTES = 512 * 1024;
 const MAX_IMAGE_JSON_BYTES = 6 * 1024 * 1024;
@@ -208,19 +208,32 @@ export function createNotesSyncServer(config = {}) {
     if (skipBuild) return Promise.resolve({ rebuilt: false });
     buildQueue = buildQueue
       .catch(() => {})
-      .then(
-        () =>
-          new Promise((resolve) => {
-            execFile(mkdocsBin, ['build'], { cwd: mkdocsRoot, timeout: 60000 }, (err) => {
-              if (err) {
-                console.error('[notes-sync] mkdocs build warning:', err.message);
-                resolve({ rebuilt: false, error: err.message });
-              } else {
-                resolve({ rebuilt: true });
-              }
-            });
-          })
-      );
+      .then(async () => {
+        const stagingDir = path.join(mkdocsRoot, 'site.staging');
+        const siteDir = path.join(mkdocsRoot, 'site');
+        const prevDir = path.join(mkdocsRoot, 'site.prev');
+        await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+        await fs.rm(prevDir, { recursive: true, force: true }).catch(() => {});
+
+        const buildErr = await new Promise((resolve) => {
+          execFile(mkdocsBin, ['build', '-d', stagingDir], { cwd: mkdocsRoot, timeout: 60000 }, (err) => {
+            resolve(err || null);
+          });
+        });
+
+        if (buildErr) {
+          console.error('[notes-sync] mkdocs build warning:', buildErr.message);
+          await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+          return { rebuilt: false, error: buildErr.message };
+        }
+
+        // Atomic swap so live requests never see missing index.html / 404 mid-rebuild
+        const hadSite = await fs.stat(siteDir).then((s) => s.isDirectory()).catch(() => false);
+        if (hadSite) await fs.rename(siteDir, prevDir);
+        await fs.rename(stagingDir, siteDir);
+        if (hadSite) await fs.rm(prevDir, { recursive: true, force: true }).catch(() => {});
+        return { rebuilt: true };
+      });
     return buildQueue;
   }
 

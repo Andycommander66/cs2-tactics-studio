@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { initMkDocsBridge } from './bridge/mkdocsBridge';
 import { useViewport } from './hooks/useViewport';
 import { Killfeed } from './components/Killfeed';
-import { MatchStatsDrawer } from './components/MatchStatsDrawer';
-import { ExportModal, ShortcutsModal } from './components/Modals';
-import { NotesStudio } from './components/NotesStudio';
 import { ReplayBroadcastHud } from './components/ReplayBroadcastHud';
 import { ReplayTimeline } from './components/ReplayTimeline';
 import { StratInspector } from './components/StratInspector';
@@ -20,10 +17,22 @@ import { useStudioStore } from './store/useStudioStore';
 import type { GrenadeType, ReplayDemo } from './types/replay';
 import type { StratDocument } from './types/strat';
 import {
-  fetchDemoAsset,
   parseDemWithWorker,
   readGzipJson,
 } from './utils/demoLoader';
+
+const NotesStudio = lazy(() =>
+  import('./components/NotesStudio').then((m) => ({ default: m.NotesStudio }))
+);
+const MatchStatsDrawer = lazy(() =>
+  import('./components/MatchStatsDrawer').then((m) => ({ default: m.MatchStatsDrawer }))
+);
+const ExportModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.ExportModal }))
+);
+const ShortcutsModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.ShortcutsModal }))
+);
 
 export function App() {
   const canvasHandleRef = useRef<TacticalCanvasHandle>(null);
@@ -77,37 +86,9 @@ export function App() {
   const activeRound = activeDemo?.rounds[selectedRoundIdx];
   const activeStrat = strats.find((s) => s.id === activeStratId);
 
-  // Initialize MkDocs Bridge + lazy-load real CS2 match fixtures (.cstec.json.gz)
+  // Initialize MkDocs Bridge (static demos in STATIC_DEMO_CATALOG now load strictly on-demand via selectDemo)
   useEffect(() => {
-    const cleanup = initMkDocsBridge();
-
-    const staticDemos: { url: string; id: string; title: string }[] = [
-      { url: './demos/real-match.cstec.json.gz', id: 'dust2-real-match', title: 'Dust2 实战复盘 (完美天梯 4 Rounds)' },
-      { url: './demos/nuke-real.cstec.json.gz', id: 'nuke-real-match', title: 'Nuke 实战复盘 (上下层 6 Rounds)' },
-      { url: './demos/mirage-real.cstec.json.gz', id: 'mirage-real-match', title: 'Mirage 实战复盘 (换边 5 Rounds)' },
-      { url: './demos/inferno-real.cstec.json.gz', id: 'inferno-real-match', title: 'Inferno 实战复盘 (3 Rounds)' },
-      { url: './demos/vertigo-real.cstec.json.gz', id: 'vertigo-real-match', title: 'Vertigo 实战复盘 (多层 4 Rounds)' },
-      { url: './demos/train-real.cstec.json.gz', id: 'train-real-match', title: 'Train 实战复盘 (4 Rounds)' },
-      { url: './demos/anubis-pro.cstec.json.gz', id: 'anubis-pro-match', title: 'Anubis 实战复盘 (Valve 4 Rounds)' },
-      { url: './demos/ancient-real.cstec.json.gz', id: 'ancient-real-match', title: 'Ancient 实战复盘 (Valve 4 Rounds)' },
-    ];
-
-    for (const item of staticDemos) {
-      fetchDemoAsset(item.url)
-        .then((realDemo) => {
-          realDemo.id = item.id;
-          realDemo.title = item.title;
-          useStudioStore.setState((s) => {
-            if (s.demos.some((d) => d.id === realDemo.id)) return s;
-            return { demos: [...s.demos, realDemo] };
-          });
-        })
-        .catch(() => {
-          // Optional static fixture absent
-        });
-    }
-
-    return cleanup;
+    return initMkDocsBridge();
   }, []);
 
   // Smooth Studio theme transition when light <-> dark flips (without touching <canvas>)
@@ -386,7 +367,15 @@ export function App() {
 
       {/* Main Workspace */}
       {mode === 'notes' ? (
-        <NotesStudio />
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center text-xs text-[var(--text-muted)]">
+              Loading Notes Studio...
+            </div>
+          }
+        >
+          <NotesStudio />
+        </Suspense>
       ) : (
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
         {/* Drawer Backdrop on Compact / Tablet */}
@@ -612,9 +601,11 @@ export function App() {
         </div>
       )}
 
-      <ShortcutsModal />
-      <ExportModal />
-      <MatchStatsDrawer demo={activeDemo} />
+      <Suspense fallback={null}>
+        <ShortcutsModal />
+        <ExportModal />
+        <MatchStatsDrawer demo={activeDemo} />
+      </Suspense>
     </div>
   );
 }

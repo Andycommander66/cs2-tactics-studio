@@ -50,3 +50,49 @@ comments: false
 | #3   | Support / Flex | Molotov, Smoke |
 | #4   | B Short / Mid | Molotov, Smoke, HE, Flash |
 | #5   | Sniper (Window / A) | Molotov, Smoke, Flash |
+
+<!-- cs2-playbook-sections -->
+
+## 1–5 Role & Timing Breakdown (A-Site Execute)
+
+| Slot | Primary Role | Route & Responsibility | Key Utility & Timing Window |
+| --- | --- | --- | --- |
+| **#1** | A-Ramp Lead Entry | Takes close Ramp space and explodes behind site flashes | Crosses on `t=7.5s` A-wall bloom; clears `Tetris / Sandwich` |
+| **#2** | A-Palace Dual Entry | Creeps Palace balcony to pinch site opposite Ramp | Swings on entry flash timing to clear `Default / Firebox` |
+| **#3** | Stairs Smoke Anchor | Throws `Stairs Smoke` from T-Ramp step then trades Ramp | `t=6.0s` Stairs smoke -> `t=8.5s` molotov `Under-Palace / Shadow` |
+| **#4** | Mid / CT Smoke Flex | Controls Mid with `Window W-Jumpthrow` or covers `Ticket` | `t=1.5s` Mid Window smoke -> rotate `Connector` or `A-Ramp` |
+| **#5** | Bombsite Support / Lurker | Carries C4 up A-Ramp or holds `Underpass / Short` flank | Plants `Default / Triple` safe -> post-plant vs `CT / Jungle` |
+
+## Standard Utility Lineup Reference
+
+| Type | Lineup (`proLineups.ts`) | Throw | Stand Anchor | Landmark Cue | Radar Coords (From -> To) |
+| --- | --- | --- | --- | --- | --- |
+| Smoke | **T 家垃圾桶 VIP 单向烟 (Window)** (`pro-mir-vip`) | `W + Jumpthrow` | T 家垃圾桶右侧死角贴紧 | 按住 W + 跳投对齐中路门框右上凸起 | `(856, 560) -> (422, 462)` |
+| Smoke | **A 区跳台一线烟 (Stairs)** (`pro-mir-stairs`) | `Stand Jumpthrow` | T 家阶梯石墩边缘对齐 | 上方木梁右侧端头处跳投 | `(760, 632) -> (522, 594)` |
+| Smoke | **B 外超市窗口烟 (Market Window)** (`pro-mir-bmarket`) | `Stand Jumpthrow` | B 二楼外走廊阳台栏杆角 | 远处高楼尖塔右上缺口跳投 | `(412, 232) -> (262, 434)` |
+| Flash | **中路高箱进拱门反清闪** (`pro-mir-shortflash`) | `Stand Left-Click` | 中路高箱后方掩体 | 贴天线上方墙沿左键直投 | `(576, 424) -> (498, 492)` |
+
+## Real 10-Round Match Replay & Round Evidence (R3 / R11 / R19)
+
+<div class="cs2-tactics-embed"
+     data-mode="replay"
+     data-src="./demos/mirage-real.cstec.json.gz"
+     data-round="3"
+     data-style="official"
+     data-lang="en"
+     data-height="580px"></div>
+
+> Source: `./demos/mirage-real.cstec.json.gz` (Steam64-anonymized, **10 sampled rounds**)
+
+| Round | Score (CT:T) | Winner | Outcome | CT / T Buy Tier | Plant Site | Kills | Utility Events |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **R1** | 0 : 1 | **T** | Elimination | `Pistol / Eco` vs `ECO` | B | 8 | 4 |
+| **R3** | 1 : 2 | **CT** | Bomb Defused | `Full Buy` vs `Full Buy` | A | 8 | 18 |
+| **R5** | 1 : 4 | **T** | Elimination | `ECO` vs `Full Buy` | A | 7 | 8 |
+| **R7** | 2 : 5 | **T** | Elimination | `Full Buy` vs `Full Buy` | - | 8 | 18 |
+| **R9** | 4 : 5 | **CT** | Elimination | `Full Buy` vs `Full Buy` | - | 8 | 11 |
+| **R11** | 5 : 6 | **T** | Elimination | `Full Buy` vs `Full Buy` | B | 8 | 18 |
+| **R13** | 6 : 7 | **CT** | Elimination | `Pistol / Eco` vs `Pistol / Eco` | - | 6 | 4 |
+| **R15** | 8 : 7 | **CT** | Elimination | `Full Buy` vs `Full Buy` | - | 7 | 17 |
+| **R17** | 8 : 9 | **T** | Elimination | `Full Buy` vs `Full Buy` | B | 7 | 13 |
+| **R19** | 10 : 9 | **CT** | Bomb Defused | `Full Buy` vs `Half Buy` | B | 7 | 18 |

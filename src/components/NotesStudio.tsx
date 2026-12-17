@@ -817,7 +817,7 @@ export const NotesStudio: React.FC = () => {
                           )}
                           <span className="text-xs font-semibold truncate">{n.title}</span>
                         </div>
-                        {!['dust2', 'mirage', 'nuke', 'inferno'].includes(n.slug) && (
+                        {!['dust2', 'mirage', 'nuke', 'inferno', 'ancient', 'anubis', 'train', 'overpass', 'vertigo'].includes(n.slug) && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();

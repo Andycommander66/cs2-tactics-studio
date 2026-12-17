@@ -1,0 +1,110 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '../../../..');
+
+function parseArgs(argv) {
+  const opts = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) continue;
+    const eq = a.indexOf('=');
+    if (eq > 0) {
+      opts[a.slice(2, eq)] = a.slice(eq + 1);
+    } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+      opts[a.slice(2)] = argv[++i];
+    } else {
+      opts[a.slice(2)] = 'true';
+    }
+  }
+  return opts;
+}
+
+function validateSlug(slug) {
+  return typeof slug === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(slug) && !['index', 'tactics', 'editor'].includes(slug);
+}
+
+export async function publishLocal({ slug, markdown, title, stratJson, stratId }) {
+  if (!validateSlug(slug)) throw new Error(`Invalid slug: ${slug}`);
+  const cs2Dir = path.join(REPO_ROOT, 'mkdocs-material/data/docs/cs2');
+  await fs.mkdir(cs2Dir, { recursive: true });
+  await fs.writeFile(path.join(cs2Dir, `${slug}.md`), markdown, 'utf8');
+
+  if (stratJson && stratId) {
+    const stratsDir = path.join(REPO_ROOT, 'mkdocs-material/data/docs/assets/strats');
+    await fs.mkdir(stratsDir, { recursive: true });
+    await fs.writeFile(path.join(stratsDir, `${stratId}.strat.json`), stratJson, 'utf8');
+  }
+
+  const syncMod = await import(path.join(REPO_ROOT, 'server/notes-sync-server.mjs'));
+  const ymlPath = path.join(REPO_ROOT, 'mkdocs-material/data/mkdocs.yml');
+  const curYml = await fs.readFile(ymlPath, 'utf8');
+  const nextYml = syncMod.upsertNavEntry(curYml, slug, title || slug);
+  if (nextYml !== curYml) await fs.writeFile(ymlPath, nextYml, 'utf8');
+
+  execFileSync(process.execPath, [path.join(REPO_ROOT, 'tools/sync-mkdocs.mjs')], {
+    cwd: REPO_ROOT,
+    env: { ...process.env, SYNC_MANIFEST_ONLY: '1' },
+    stdio: 'inherit',
+  });
+  return { ok: true, mode: 'local', slug, path: path.join(cs2Dir, `${slug}.md`) };
+}
+
+export async function publishRemote({ site, token, slug, markdown, title, stratJson, stratId }) {
+  if (!validateSlug(slug)) throw new Error(`Invalid slug: ${slug}`);
+  const base = site.replace(/\/+$/, '');
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['X-Notes-Token'] = token;
+
+  if (stratJson && stratId) {
+    const sr = await fetch(`${base}/api/notes/strat/${encodeURIComponent(stratId)}`, {
+      method: 'PUT',
+      headers,
+      body: stratJson,
+    });
+    if (!sr.ok) throw new Error(`PUT /api/notes/strat/${stratId} failed: HTTP ${sr.status}`);
+  }
+
+  const res = await fetch(`${base}/api/notes/${encodeURIComponent(slug)}`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ title: title || slug, content: markdown }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`PUT /api/notes/${slug} failed (${res.status}): ${body.error || res.statusText}`);
+  return { ok: true, mode: 'remote', ...body };
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const slug = opts.slug;
+  const mdPath = opts.md;
+  if (!slug || !mdPath) {
+    console.error('Usage: node publish-to-studio.mjs --slug <slug> --md <note.md> [--title <title>] [--strat <file.strat.json>] [--local | --site <https://...> --token <secret>]');
+    process.exit(1);
+  }
+  const markdown = await fs.readFile(path.resolve(mdPath), 'utf8');
+  let stratJson = null;
+  let stratId = null;
+  if (opts.strat) {
+    stratJson = await fs.readFile(path.resolve(opts.strat), 'utf8');
+    stratId = JSON.parse(stratJson).id;
+  }
+
+  const result = opts.site
+    ? await publishRemote({ site: opts.site, token: opts.token || process.env.NOTES_SYNC_TOKEN || '', slug, markdown, title: opts.title, stratJson, stratId })
+    : await publishLocal({ slug, markdown, title: opts.title, stratJson, stratId });
+
+  console.log(JSON.stringify(result, null, 2));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
