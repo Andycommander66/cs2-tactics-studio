@@ -49,8 +49,8 @@ describe('cs2-tactics-analyst Agent Skill Scripts', () => {
         },
       ],
     };
-    const badErrs = await validateStratDocument(broken, mapsMeta);
-    expect(badErrs.some((e) => e.includes('out of 1024x1024'))).toBe(true);
+    const badErrs: string[] = await validateStratDocument(broken, mapsMeta);
+    expect(badErrs.some((e: string) => e.includes('out of 1024x1024'))).toBe(true);
   });
 
   it('publishes a note and custom strat over HTTP to createNotesSyncServer cleanly', async () => {
