@@ -405,6 +405,17 @@
     - 新增 `npm run sync:skills` 从单源同步至 `skills/`（`npx skills add` / AgentSkills.io）、`.claude/skills/` + `CLAUDE.md`、`.cursor/skills/` + `.cursor/rules/cs2-tactics-analyst.mdc`、`.windsurf/skills/` + `.windsurf/workflows/cs2-tactics-analyst.md`、`.github/skills/` + `.github/copilot-instructions.md`、`.roo/skills/`、`.clinerules/cs2-tactics-analyst.md` 与 `AGENTS.md`，并在 [skillTools.test.ts](src/__tests__/skillTools.test.ts) 加入防漂移单元测试。
   - **OpenResty 反代修复与文档同步**（[README.md](README.md)、[README.en.md](README.en.md)、[DEPLOYMENT.md](DEPLOYMENT.md)）：补充 `proxy_pass http://127.0.0.1:<PORT>` 防 IPv6 502 说明与全平台 Skill 路径表格。
 
+---
+
+### Round 25（内置 Markdown 战术笔记工作台新增非破坏性「隐藏 / 取消隐藏」能力）
+- **背景与目标**：
+  - 解决原先战术笔记只能直接删除、无法暂时从公开站点隐藏的问题。隐藏后保留原 `.md` 正文与所有内容，仅在战术笔记工作台可见并可随时恢复；同步从公开导航、标签页、搜索索引、悬浮战术菜单及 `/cs2/` 战术中心移除。
+- **核心改动**：
+  - **服务端与清单协议**（[notes-sync-server.mjs](server/notes-sync-server.mjs)、[notes-sync-server.d.mts](server/notes-sync-server.d.mts)、[sync-mkdocs.mjs](tools/sync-mkdocs.mjs)）：新增 `setFrontmatterHidden` 纯函数、`parseFrontmatterMeta.hidden` 解析、`PUT /api/notes/:slug` 可选 `hidden` 字段与独立鉴权接口 `PATCH /api/notes/:slug/visibility`，隐藏时保留 `.md` 文件写入 `hidden: true` 并移除 `mkdocs.yml` 导航项；取消隐藏时剥离 `hidden: true` 并恢复导航项，静态清单 `cs2-notes-manifest.json` 同步输出 `hidden`。
+  - **MkDocs 构建钩子与静态端过滤**（[i18n_site.py](mkdocs-material/data/docs/overrides/hooks/i18n_site.py)、[cs2-motion.js](mkdocs-material/data/docs/javascripts/cs2-motion.js)）：`on_config` 与 `on_files`（`@event_priority(100)`）在 `tags`/`search`/页面渲染前剔除带 `hidden: true` 的 `cs2/*.md` 笔记与导航项，并在 `/cs2/`、`/en/cs2/` 首页卡片中剔除隐藏项；前端 `cs2-motion.js` 同时兼容服务器清单 `hidden` 与纯静态 `localStorage`（`cs2_tactics_hidden_notes_v1`）覆盖，实时隐藏/恢复悬浮菜单、战术中心卡片及左侧栏链接。
+  - **工作台交互与双语界面**（[notes.ts](src/types/notes.ts)、[notesSync.ts](src/utils/notesSync.ts)、[studioI18n.ts](src/i18n/studioI18n.ts)、[NotesStudio.tsx](src/components/NotesStudio.tsx)）：新增 `全部 / 公开 / 已隐藏` 计数筛选栏、每条笔记的 `Eye / EyeOff` 快捷切换按钮与 `已隐藏` 徽章（含内置 9 图攻略）、顶部元数据栏状态开关与编辑区顶部「仅工作台可见 + 一键取消隐藏」提示条，并在 Tiptap WYSIWYG `onUpdate` 中始终保留 `hidden: noteHiddenRef.current`。
+  - **测试与文档**（[notesStudio.test.ts](src/__tests__/notesStudio.test.ts)、[e2e-verify.mjs](tools/e2e-verify.mjs)、[api/index.md](mkdocs-material/data/docs/api/index.md)、[en/api/index.md](mkdocs-material/data/docs/en/api/index.md)、[README.md](README.md)、[README.en.md](README.en.md)）：补充 frontmatter 往返保留、服务端 `PATCH /visibility` 鉴权/导航同步/保留文件单测，以及浏览器 E2E 隐藏->验证消失->截图->取消隐藏->恢复显示完整闭环。
+
 
 
 

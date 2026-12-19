@@ -12,6 +12,7 @@ import {
 export { detectMapFromText, buildStratEmbedMarkdown, buildReplayEmbedMarkdown };
 
 export const LOCAL_NOTES_KEY = 'cs2_tactics_custom_notes_v1';
+export const HIDDEN_NOTES_KEY = 'cs2_tactics_hidden_notes_v1';
 export const NOTES_CHANNEL_NAME = 'cs2-tactics-notes-sync';
 export const SYNC_TOKEN_STORAGE_KEY = 'cs2_notes_sync_token';
 export const RESERVED_NOTE_SLUGS = new Set(['index', 'tactics', 'editor']);
@@ -57,7 +58,39 @@ export interface ParsedFrontmatter {
   title: string;
   tags: string[];
   map: NoteMapFilter;
+  hidden: boolean;
   body: string;
+}
+
+export function setFrontmatterHidden(raw: string, hidden: boolean): string {
+  const clean = (raw || '').replace(/\r\n/g, '\n');
+  const fmMatch = clean.match(/^---\n([\s\S]*?)\n---(\n?[\s\S]*)$/);
+  if (fmMatch) {
+    const block = fmMatch[1];
+    const rest = fmMatch[2];
+    const strippedLines = block.split('\n').filter((line) => !/^hidden:\s*.*$/i.test(line));
+    const collapsed: string[] = [];
+    for (const line of strippedLines) {
+      if (line.trim() === '' && collapsed.length > 0 && collapsed[collapsed.length - 1].trim() === '') {
+        continue;
+      }
+      collapsed.push(line);
+    }
+    if (hidden) {
+      const titleIdx = collapsed.findIndex((line) => /^title:\s*/.test(line));
+      if (titleIdx >= 0) {
+        collapsed.splice(titleIdx + 1, 0, 'hidden: true');
+      } else {
+        collapsed.unshift('hidden: true');
+      }
+    }
+    const nextBlock = collapsed.join('\n').replace(/^\n+|\n+$/g, '');
+    return `---\n${nextBlock}\n---${rest}`;
+  }
+  if (hidden) {
+    return `---\nhidden: true\n---\n\n${clean}`;
+  }
+  return clean;
 }
 
 export function parseFrontmatter(raw: string, fallbackSlug = 'note'): ParsedFrontmatter {
@@ -65,6 +98,7 @@ export function parseFrontmatter(raw: string, fallbackSlug = 'note'): ParsedFron
   let title = fallbackSlug;
   let tags: string[] = ['cs2'];
   let map: NoteMapFilter = detectMapFromText(fallbackSlug);
+  let hidden = false;
   let body = clean;
 
   const fmMatch = clean.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
@@ -83,6 +117,7 @@ export function parseFrontmatter(raw: string, fallbackSlug = 'note'): ParsedFron
       const mRaw = mapMatch[1].trim().replace(/^['"]|['"]$/g, '');
       map = mRaw === 'general' ? 'general' : normalizeMapId(mRaw);
     }
+    hidden = /^hidden:\s*(true|yes|1)\s*(?:#.*)?$/im.test(fmBlock);
     const tagsSection = fmBlock.match(/^tags:\s*\n((?:\s+-\s+.+\n?)*)/m);
     if (tagsSection) {
       const parsedTags = tagsSection[1]
@@ -100,11 +135,11 @@ export function parseFrontmatter(raw: string, fallbackSlug = 'note'): ParsedFron
     map = detectMapFromText(`${fallbackSlug} ${title} ${tags.join(' ')}`);
   }
 
-  return { title, tags, map, body };
+  return { title, tags, map, hidden, body };
 }
 
 export function buildNoteMarkdown(
-  meta: { title: string; map: NoteMapFilter; tags?: string[] },
+  meta: { title: string; map: NoteMapFilter; tags?: string[]; hidden?: boolean },
   body: string
 ): string {
   const safeTitle = (meta.title || '未命名战术笔记').replace(/\r?\n/g, ' ').trim();
@@ -121,8 +156,9 @@ export function buildNoteMarkdown(
     .join('\n');
 
   const bodyClean = (body || '').replace(/^---\n[\s\S]*?\n---\n*/, '').trimStart();
+  const hiddenLine = meta.hidden ? 'hidden: true\n' : '';
   const mapLine = meta.map && meta.map !== 'general' ? `map: ${meta.map}\n` : '';
-  return `---\ntitle: ${safeTitle}\n${mapLine}tags:\n${tagLines}\ncomments: false\n---\n\n${bodyClean}`;
+  return `---\ntitle: ${safeTitle}\n${hiddenLine}${mapLine}tags:\n${tagLines}\ncomments: false\n---\n\n${bodyClean}`;
 }
 
 export function extractNoteSummary(raw: string): string {
@@ -265,6 +301,37 @@ export function writeLocalNotes(notes: TacticalNoteDoc[]): void {
   }
 }
 
+export function readLocalHiddenMap(): Record<string, boolean> {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const raw = window.localStorage.getItem(HIDDEN_NOTES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      out[k] = Boolean(v);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function writeLocalHiddenMap(map: Record<string, boolean>): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const keys = Object.keys(map);
+    if (keys.length === 0) {
+      window.localStorage.removeItem(HIDDEN_NOTES_KEY);
+    } else {
+      window.localStorage.setItem(HIDDEN_NOTES_KEY, JSON.stringify(map));
+    }
+  } catch {
+    // ignore quota error
+  }
+}
+
 export function broadcastNotesUpdate(notes: TacticalNoteMeta[], slug?: string): void {
   try {
     if (typeof BroadcastChannel !== 'undefined') {
@@ -352,6 +419,7 @@ export async function loadAllNotes(): Promise<{ notes: TacticalNoteDoc[]; server
               tags: Array.isArray(item.tags) ? item.tags : ['cs2'],
               updatedAt: item.updatedAt || new Date().toISOString(),
               source: 'server',
+              hidden: Boolean(item.hidden ?? parseFrontmatter(item.content || '', item.slug).hidden),
               url: item.url || `cs2/${item.slug}/`,
               content: item.content || '',
             });
@@ -385,6 +453,7 @@ export async function loadAllNotes(): Promise<{ notes: TacticalNoteDoc[]; server
               ...meta,
               map: (meta.map || detectMapFromText(meta.slug)) as NoteMapFilter,
               source: 'builtin',
+              hidden: Boolean(meta.hidden ?? parseFrontmatter(content, meta.slug).hidden),
               content,
             });
           })
@@ -396,13 +465,25 @@ export async function loadAllNotes(): Promise<{ notes: TacticalNoteDoc[]; server
   }
 
   // 3. Merge browser-local notes (in static mode local overrides builtin; in server mode only add unsynced drafts)
+  const localHiddenMap = readLocalHiddenMap();
   for (const loc of readLocalNotes()) {
     const existing = bySlug.get(loc.slug);
     if (!existing || existing.source === 'builtin') {
+      const parsedHidden = parseFrontmatter(loc.content || '', loc.slug).hidden;
       bySlug.set(loc.slug, {
         ...loc,
+        hidden: typeof loc.hidden === 'boolean' ? loc.hidden : parsedHidden,
         source: existing && serverOnline ? existing.source : 'local',
       });
+    }
+  }
+
+  // Apply browser-local visibility overrides in static mode, or to unsynced local-only drafts in server mode
+  for (const [slug, note] of bySlug.entries()) {
+    const hasOverride = Object.prototype.hasOwnProperty.call(localHiddenMap, slug);
+    if (!hasOverride) continue;
+    if (!serverOnline || note.source !== 'server') {
+      bySlug.set(slug, { ...note, hidden: Boolean(localHiddenMap[slug]) });
     }
   }
 
@@ -418,9 +499,12 @@ export async function saveAndSyncNote(
 ): Promise<{ ok: boolean; syncedTo: 'server' | 'local'; error?: string }> {
   const token = getStoredSyncToken();
   const normalizedSlug = slugifyNoteId(doc.slug);
+  const isHidden = Boolean(doc.hidden);
   const normalizedDoc: TacticalNoteDoc = {
     ...doc,
     slug: normalizedSlug,
+    hidden: isHidden,
+    content: setFrontmatterHidden(doc.content, isHidden),
     summary: extractNoteSummary(doc.content),
     updatedAt: new Date().toISOString(),
   };
@@ -451,6 +535,7 @@ export async function saveAndSyncNote(
           title: normalizedDoc.title,
           map: normalizedDoc.map,
           tags: normalizedDoc.tags,
+          hidden: isHidden,
           content: normalizedDoc.content,
         }),
       });
@@ -463,10 +548,21 @@ export async function saveAndSyncNote(
         };
       }
       syncedTo = 'server';
-      // Once persisted on server cleanly, keep local copy marked or leave only offline-created ones
+      const hiddenMap = readLocalHiddenMap();
+      if (Object.prototype.hasOwnProperty.call(hiddenMap, normalizedSlug)) {
+        delete hiddenMap[normalizedSlug];
+        writeLocalHiddenMap(hiddenMap);
+      }
     }
   } catch {
     syncedTo = 'local';
+  }
+
+  if (syncedTo === 'local') {
+    const hiddenMap = readLocalHiddenMap();
+    if (isHidden) hiddenMap[normalizedSlug] = true;
+    else delete hiddenMap[normalizedSlug];
+    writeLocalHiddenMap(hiddenMap);
   }
 
   const metaList: TacticalNoteMeta[] = readLocalNotes().map(({ content: _c, ...rest }) => rest);
@@ -474,9 +570,76 @@ export async function saveAndSyncNote(
   return { ok: true, syncedTo };
 }
 
+export async function toggleSyncedNoteVisibility(
+  slug: string,
+  hidden: boolean
+): Promise<{ ok: boolean; hidden: boolean; syncedTo: 'server' | 'local'; error?: string }> {
+  if (RESERVED_NOTE_SLUGS.has(slug)) {
+    return { ok: false, hidden: !hidden, syncedTo: 'local', error: '系统保留页不可隐藏' };
+  }
+
+  const applyLocalVisibility = () => {
+    const locals = readLocalNotes().map((n) =>
+      n.slug === slug
+        ? { ...n, hidden, content: setFrontmatterHidden(n.content, hidden), updatedAt: new Date().toISOString() }
+        : n
+    );
+    writeLocalNotes(locals);
+    return locals;
+  };
+
+  try {
+    const health = await probeSyncServer();
+    if (health.online) {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      const token = getStoredSyncToken();
+      if (token) headers['X-Notes-Token'] = token;
+      const res = await fetch(`/api/notes/${encodeURIComponent(slug)}/visibility`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ hidden }),
+      });
+      if (res.ok) {
+        const locals = applyLocalVisibility();
+        const hiddenMap = readLocalHiddenMap();
+        if (Object.prototype.hasOwnProperty.call(hiddenMap, slug)) {
+          delete hiddenMap[slug];
+          writeLocalHiddenMap(hiddenMap);
+        }
+        broadcastNotesUpdate(locals.map(({ content: _c, ...rest }) => rest), slug);
+        return { ok: true, hidden, syncedTo: 'server' };
+      }
+      if (res.status !== 404) {
+        const data = await res.json().catch(() => ({}));
+        return {
+          ok: false,
+          hidden: !hidden,
+          syncedTo: 'local',
+          error: data?.error || `服务端切换失败 (HTTP ${res.status})`,
+        };
+      }
+      // 404 means local-only unsynced draft; fall through to local toggle
+    }
+  } catch {
+    // Offline fallback
+  }
+
+  const hiddenMap = readLocalHiddenMap();
+  hiddenMap[slug] = hidden;
+  writeLocalHiddenMap(hiddenMap);
+  const locals = applyLocalVisibility();
+  broadcastNotesUpdate(locals.map(({ content: _c, ...rest }) => rest), slug);
+  return { ok: true, hidden, syncedTo: 'local' };
+}
+
 export async function deleteSyncedNote(slug: string): Promise<{ ok: boolean; error?: string }> {
   const locals = readLocalNotes().filter((n) => n.slug !== slug);
   writeLocalNotes(locals);
+  const hiddenMap = readLocalHiddenMap();
+  if (Object.prototype.hasOwnProperty.call(hiddenMap, slug)) {
+    delete hiddenMap[slug];
+    writeLocalHiddenMap(hiddenMap);
+  }
 
   try {
     const health = await probeSyncServer();

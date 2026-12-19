@@ -45,6 +45,7 @@ export async function generateNotesManifest() {
       map: meta.map,
       summary: meta.summary,
       tags: meta.tags,
+      hidden: Boolean(meta.hidden),
       url: `cs2/${slug}/`,
       updatedAt: stat.mtime.toISOString(),
     });

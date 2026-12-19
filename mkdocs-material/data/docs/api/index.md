@@ -172,7 +172,8 @@ node tools/convert-demo.mjs match.dem --out=public/demos/my-match.cstec.json --m
 | `GET /api/notes/health` | 返回 `{"ok": true, "writable": true, "authRequired": boolean}` |
 | `GET /api/notes` | 列出所有 Markdown 战术笔记元数据与正文 |
 | `GET /api/notes/:slug` | 获取指定笔记正文（`[a-z0-9-]+`） |
-| `PUT /api/notes/:slug` | 创建或更新笔记并原子触发 `mkdocs build`（需认证） |
+| `PUT /api/notes/:slug` | 创建或更新笔记并原子触发 `mkdocs build`（支持可选布尔字段 `hidden`，需认证） |
+| `PATCH /api/notes/:slug/visibility` | 切换笔记隐藏/公开状态（请求体 `{"hidden": true|false}`）：保留 `.md` 原文并写入/移除 `hidden: true`，同步更新 `mkdocs.yml`、清单与 `mkdocs build`（需认证） |
 | `DELETE /api/notes/:slug` | 删除自定义笔记，系统保留页 `index/tactics/editor/api-and-schema` 受保护（需认证） |
 | `PUT /api/notes/strat/:id` | 保存自定义 `.strat.json` 至 `docs/assets/strats/`（需认证） |
 | `GET / POST / DELETE /api/notes/images` | 内置图床列表、上传 Base64 DataURL（≤4MB）与清理（写删需认证） |

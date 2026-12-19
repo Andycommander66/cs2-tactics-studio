@@ -1,4 +1,98 @@
 import re
+from pathlib import Path
+from mkdocs.plugins import event_priority
+
+RESERVED_CS2_SLUGS = {'index', 'tactics', 'editor', 'api-and-schema'}
+_FRONTMATTER_RE = re.compile(r'^---\r?\n([\s\S]*?)\r?\n---')
+_HIDDEN_FLAG_RE = re.compile(r'^hidden:\s*(true|yes|1)\s*(?:#.*)?$', re.IGNORECASE | re.MULTILINE)
+_CS2_MD_URI_RE = re.compile(r'^(?:en/)?cs2/([a-z0-9-]+)\.md$')
+_HIDDEN_CS2_SLUGS: set[str] = set()
+
+
+def _extract_hidden_cs2_slugs(docs_dir: Path) -> set[str]:
+    hidden: set[str] = set()
+    cs2_dir = docs_dir / 'cs2'
+    if not cs2_dir.is_dir():
+        return hidden
+    for md_file in cs2_dir.glob('*.md'):
+        slug = md_file.stem
+        if slug in RESERVED_CS2_SLUGS:
+            continue
+        try:
+            text = md_file.read_text(encoding='utf-8')
+        except Exception:
+            continue
+        fm = _FRONTMATTER_RE.match(text)
+        if fm and _HIDDEN_FLAG_RE.search(fm.group(1)):
+            hidden.add(slug)
+    return hidden
+
+
+def _prune_hidden_nav(nav_items, hidden_slugs: set[str]):
+    if not isinstance(nav_items, list) or not hidden_slugs:
+        return nav_items
+    pruned = []
+    for item in nav_items:
+        if isinstance(item, str):
+            m = _CS2_MD_URI_RE.match(item.replace('\\', '/'))
+            if m and m.group(1) in hidden_slugs:
+                continue
+            pruned.append(item)
+        elif isinstance(item, dict):
+            new_dict = {}
+            for k, v in item.items():
+                if isinstance(v, str):
+                    m = _CS2_MD_URI_RE.match(v.replace('\\', '/'))
+                    if m and m.group(1) in hidden_slugs:
+                        continue
+                    new_dict[k] = v
+                elif isinstance(v, list):
+                    sub = _prune_hidden_nav(v, hidden_slugs)
+                    if sub:
+                        new_dict[k] = sub
+                else:
+                    new_dict[k] = v
+            if new_dict:
+                pruned.append(new_dict)
+        else:
+            pruned.append(item)
+    return pruned
+
+
+@event_priority(100)
+def on_config(config):
+    global _HIDDEN_CS2_SLUGS
+    docs_dir = Path(config['docs_dir'])
+    _HIDDEN_CS2_SLUGS = _extract_hidden_cs2_slugs(docs_dir)
+    if _HIDDEN_CS2_SLUGS and config.get('nav'):
+        config['nav'] = _prune_hidden_nav(config['nav'], _HIDDEN_CS2_SLUGS)
+    return config
+
+
+@event_priority(100)
+def on_files(files, config):
+    global _HIDDEN_CS2_SLUGS
+    docs_dir = Path(config['docs_dir'])
+    _HIDDEN_CS2_SLUGS = _extract_hidden_cs2_slugs(docs_dir)
+    if not _HIDDEN_CS2_SLUGS:
+        return files
+    for f in list(files):
+        norm_uri = (getattr(f, 'src_uri', '') or '').replace('\\', '/')
+        m = _CS2_MD_URI_RE.match(norm_uri)
+        if m and m.group(1) in _HIDDEN_CS2_SLUGS:
+            files.remove(f)
+    return files
+
+
+def _strip_hidden_hub_cards(html: str, hidden_slugs: set[str]) -> str:
+    out = html
+    for slug in hidden_slugs:
+        card_re = re.compile(
+            rf'<a\b[^>]*class="[^"]*\bcs2-map-card\b[^"]*"[^>]*href="{re.escape(slug)}/"[\s\S]*?</a>\s*',
+            re.IGNORECASE,
+        )
+        out = card_re.sub('', out)
+    return out
 
 TAG_SECTION_RE = re.compile(
     r'(<h2 id="tag:([^"]+)">[\s\S]*?</h2>\s*<ul>)([\s\S]*?)(</ul>)',
@@ -239,6 +333,9 @@ def on_post_page(output: str, **kwargs) -> str:
 
     if url == 'tag/' or url == 'en/tag/':
         output = _filter_tag_page(output, is_en=is_en)
+
+    if url in ('cs2/', 'en/cs2/') and _HIDDEN_CS2_SLUGS:
+        output = _strip_hidden_hub_cards(output, _HIDDEN_CS2_SLUGS)
 
     if is_en:
         current_path = _normalize_url_path(url)

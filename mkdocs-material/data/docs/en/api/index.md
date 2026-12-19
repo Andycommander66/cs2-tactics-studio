@@ -86,7 +86,8 @@ When deployed with `notes-sync-server.mjs` (Docker or standalone Node), `/assets
 | --- | --- |
 | `GET /api/notes/health` | Returns `{ ok, writable, authRequired }` |
 | `GET /api/notes` | Lists all Markdown tactical notes |
-| `GET / PUT / DELETE /api/notes/:slug` | Read, upsert (with atomic `mkdocs build`), or delete notes |
+| `GET / PUT / DELETE /api/notes/:slug` | Read, upsert (optional boolean `hidden`, with atomic `mkdocs build`), or delete notes |
+| `PATCH /api/notes/:slug/visibility` | Toggle note visibility (`{"hidden": true|false}`): keeps the `.md` file intact, toggles `hidden: true` frontmatter, updates `mkdocs.yml` / manifest, and rebuilds (auth required) |
 | `PUT /api/notes/strat/:id` | Persist custom `.strat.json` under `docs/assets/strats/` |
 | `GET / POST / DELETE /api/notes/images` | Built-in image bed gallery & upload (≤4 MB PNG/JPG/WebP/GIF) |
 

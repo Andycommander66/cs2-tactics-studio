@@ -915,8 +915,48 @@ async function run() {
     await mkPage.screenshot({ path: path.join(QA_DIR, '32_notes_synced_hub.png') });
     console.log('Saved 32_notes_synced_hub.png');
 
+    // Test Hide / Unhide tactical note flow (local sync mode)
+    await mkPage.goto(`${BASE_URL}/cs2/editor/`, { waitUntil: 'load' });
+    const visEdFrame = mkPage.frameLocator('#cs2-tactics-workbench-frame');
+    await visEdFrame.getByTestId('notes-studio').waitFor({ state: 'visible', timeout: 15000 });
+    await visEdFrame.getByTestId('sidebar-tab-library').click();
+    await visEdFrame.getByTestId('note-item-e2e-mirage-b-split').waitFor({ state: 'visible', timeout: 5000 });
+    await visEdFrame.getByTestId('note-toggle-hidden-e2e-mirage-b-split').click({ force: true });
+    await visEdFrame.getByTestId('note-hidden-badge-e2e-mirage-b-split').waitFor({ state: 'visible', timeout: 5000 });
+    const hiddenFilterText = (await visEdFrame.getByTestId('notes-filter-hidden').textContent()) || '';
+    assert(hiddenFilterText.includes('(1)'), `Expected hidden filter count (1), got: ${hiddenFilterText}`);
+    await visEdFrame.getByTestId('note-item-e2e-mirage-b-split').click();
+    await visEdFrame.getByTestId('note-hidden-banner').waitFor({ state: 'visible', timeout: 5000 });
+    await mkPage.waitForTimeout(250);
+    await mkPage.screenshot({ path: path.join(QA_DIR, '35_notes_hidden_state.png') });
+    console.log('Saved 35_notes_hidden_state.png');
+
+    // Hidden note must disappear from /cs2/ hub and #cs2-hover-menu
+    await mkPage.goto(`${BASE_URL}/cs2/`, { waitUntil: 'load' });
+    await mkPage.waitForTimeout(500);
+    const hiddenCardCount = await mkPage.locator('#cs2-synced-notes-root [data-synced-slug="e2e-mirage-b-split"]').count();
+    assert(hiddenCardCount === 0, `Expected hidden note absent from /cs2/ hub, got ${hiddenCardCount}`);
+    const hoverHiddenCount = await mkPage.locator('#cs2-hover-menu [data-hm-slug="e2e-mirage-b-split"]').count();
+    assert(hoverHiddenCount === 0, `Expected hidden note absent from #cs2-hover-menu, got ${hoverHiddenCount}`);
+
+    // Unhide via inline banner button and confirm note returns on /cs2/
+    await mkPage.goto(`${BASE_URL}/cs2/editor/`, { waitUntil: 'load' });
+    const unhideFrame = mkPage.frameLocator('#cs2-tactics-workbench-frame');
+    await unhideFrame.getByTestId('notes-studio').waitFor({ state: 'visible', timeout: 15000 });
+    await unhideFrame.getByTestId('sidebar-tab-library').click();
+    await unhideFrame.getByTestId('note-item-e2e-mirage-b-split').click();
+    await unhideFrame.getByTestId('note-banner-unhide-btn').waitFor({ state: 'visible', timeout: 5000 });
+    await unhideFrame.getByTestId('note-banner-unhide-btn').click();
+    await unhideFrame.getByTestId('note-hidden-banner').waitFor({ state: 'hidden', timeout: 5000 });
+
+    await mkPage.goto(`${BASE_URL}/cs2/`, { waitUntil: 'load' });
+    await mkPage.waitForTimeout(500);
+    await mkPage.locator('#cs2-synced-notes-root [data-synced-slug="e2e-mirage-b-split"]').waitFor({ state: 'visible', timeout: 5000 });
+    console.log('Hide / Unhide round-trip verified on Notes Studio, /cs2/ hub, and #cs2-hover-menu');
+
     await mkPage.evaluate(() => {
       window.localStorage.removeItem('cs2_tactics_custom_notes_v1');
+      window.localStorage.removeItem('cs2_tactics_hidden_notes_v1');
       window.localStorage.removeItem('cs2_tactics_image_bed_v1');
     });
 

@@ -49,6 +49,7 @@ export function parseFrontmatterMeta(raw, fallbackSlug = 'note') {
   let title = fallbackSlug;
   let map = 'general';
   let tags = ['cs2'];
+  let hidden = false;
 
   const fmMatch = clean.match(/^---\n([\s\S]*?)\n---/);
   if (fmMatch) {
@@ -57,6 +58,7 @@ export function parseFrontmatterMeta(raw, fallbackSlug = 'note') {
     if (tMatch) title = tMatch[1].replace(/#.*$/, '').trim().replace(/^['"]|['"]$/g, '');
     const mMatch = block.match(/^map:\s*(.+)$/m);
     if (mMatch) map = mMatch[1].trim().replace(/^['"]|['"]$/g, '');
+    hidden = /^hidden:\s*(true|yes|1)\s*(?:#.*)?$/im.test(block);
     const tagsSection = block.match(/^tags:\s*\n((?:\s+-\s+.+\n?)*)/m);
     if (tagsSection) {
       tags = tagsSection[1]
@@ -91,7 +93,41 @@ export function parseFrontmatterMeta(raw, fallbackSlug = 'note') {
     }
   }
 
-  return { title, map, tags, summary };
+  return { title, map, tags, summary, hidden };
+}
+
+export function setFrontmatterHidden(raw, hidden) {
+  const clean = (raw || '').replace(/\r\n/g, '\n');
+  const fmMatch = clean.match(/^---\n([\s\S]*?)\n---(\n?[\s\S]*)$/);
+  if (fmMatch) {
+    const block = fmMatch[1];
+    const rest = fmMatch[2];
+    const strippedLines = block
+      .split('\n')
+      .filter((line) => !/^hidden:\s*.*$/i.test(line));
+    // Collapse multiple consecutive blank lines inside frontmatter only
+    const collapsed = [];
+    for (const line of strippedLines) {
+      if (line.trim() === '' && collapsed.length > 0 && collapsed[collapsed.length - 1].trim() === '') {
+        continue;
+      }
+      collapsed.push(line);
+    }
+    if (hidden) {
+      const titleIdx = collapsed.findIndex((line) => /^title:\s*/.test(line));
+      if (titleIdx >= 0) {
+        collapsed.splice(titleIdx + 1, 0, 'hidden: true');
+      } else {
+        collapsed.unshift('hidden: true');
+      }
+    }
+    const nextBlock = collapsed.join('\n').replace(/^\n+|\n+$/g, '');
+    return `---\n${nextBlock}\n---${rest}`;
+  }
+  if (hidden) {
+    return `---\nhidden: true\n---\n\n${clean}`;
+  }
+  return clean;
 }
 
 export function upsertNavEntry(ymlText, slug, title) {
@@ -357,6 +393,48 @@ export function createNotesSyncServer(config = {}) {
         return sendJson(res, 200, { ok: true, id: stratId });
       }
 
+      const visibilityMatch = pathname.match(/^\/api\/notes\/([^/]+)\/visibility$/);
+      if (visibilityMatch) {
+        if (req.method !== 'PATCH' && req.method !== 'POST') {
+          return sendJson(res, 405, { error: 'Method Not Allowed' });
+        }
+        if (!isAuthorized(req)) return sendJson(res, 401, { error: '同步口令无效或缺失' });
+        const visSlug = decodeURIComponent(visibilityMatch[1]);
+        if (!validateSlug(visSlug)) {
+          return sendJson(res, 400, { error: '禁止修改核心系统页面或非法文件名' });
+        }
+        const body = await readJsonBody(req);
+        if (typeof body?.hidden !== 'boolean') {
+          return sendJson(res, 400, { error: '缺少布尔字段 hidden' });
+        }
+        const filePath = path.join(cs2DocsDir, `${visSlug}.md`);
+        const existing = await fs.readFile(filePath, 'utf8').catch(() => null);
+        if (existing === null) {
+          return sendJson(res, 404, { error: '笔记不存在' });
+        }
+        const nextContent = setFrontmatterHidden(existing, body.hidden);
+        await fs.writeFile(filePath, nextContent, 'utf8');
+        const meta = parseFrontmatterMeta(nextContent, visSlug);
+        try {
+          const curYml = await fs.readFile(mkdocsYmlPath, 'utf8');
+          const nextYml = body.hidden
+            ? removeNavEntry(curYml, visSlug)
+            : upsertNavEntry(curYml, visSlug, meta.title);
+          if (nextYml !== curYml) await fs.writeFile(mkdocsYmlPath, nextYml, 'utf8');
+        } catch (err) {
+          console.error('[notes-sync] mkdocs.yml visibility update warning:', err.message);
+        }
+        await syncManifestAndRaw(docsDir, cs2DocsDir);
+        const buildRes = await queueMkdocsBuild();
+        return sendJson(res, 200, {
+          ok: true,
+          slug: visSlug,
+          hidden: body.hidden,
+          url: body.hidden ? null : `/cs2/${visSlug}/`,
+          rebuilt: buildRes.rebuilt,
+        });
+      }
+
       const noteMatch = pathname.match(/^\/api\/notes\/([^/]+)$/);
       if (!noteMatch) {
         return sendJson(res, 404, { error: 'Not Found' });
@@ -378,14 +456,21 @@ export function createNotesSyncServer(config = {}) {
         const body = await readJsonBody(req);
         if (!body || typeof body.content !== 'string') return sendJson(res, 400, { error: '缺少 Markdown 正文' });
 
-        await fs.mkdir(cs2DocsDir, { recursive: true });
-        await fs.writeFile(path.join(cs2DocsDir, `${slug}.md`), body.content, 'utf8');
+        const finalContent =
+          typeof body.hidden === 'boolean'
+            ? setFrontmatterHidden(body.content, body.hidden)
+            : body.content;
 
-        const meta = parseFrontmatterMeta(body.content, slug);
+        await fs.mkdir(cs2DocsDir, { recursive: true });
+        await fs.writeFile(path.join(cs2DocsDir, `${slug}.md`), finalContent, 'utf8');
+
+        const meta = parseFrontmatterMeta(finalContent, slug);
         const finalTitle = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : meta.title;
         try {
           const curYml = await fs.readFile(mkdocsYmlPath, 'utf8');
-          const nextYml = upsertNavEntry(curYml, slug, finalTitle);
+          const nextYml = meta.hidden
+            ? removeNavEntry(curYml, slug)
+            : upsertNavEntry(curYml, slug, finalTitle);
           if (nextYml !== curYml) await fs.writeFile(mkdocsYmlPath, nextYml, 'utf8');
         } catch (err) {
           console.error('[notes-sync] mkdocs.yml nav update warning:', err.message);
@@ -396,7 +481,8 @@ export function createNotesSyncServer(config = {}) {
         return sendJson(res, 200, {
           ok: true,
           slug,
-          url: `/cs2/${slug}/`,
+          hidden: meta.hidden,
+          url: meta.hidden ? null : `/cs2/${slug}/`,
           rebuilt: buildRes.rebuilt,
         });
       }

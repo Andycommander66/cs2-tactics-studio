@@ -1,6 +1,7 @@
 (function () {
   var activeCleanup = null;
   var LOCAL_NOTES_KEY = 'cs2_tactics_custom_notes_v1';
+  var HIDDEN_NOTES_KEY = 'cs2_tactics_hidden_notes_v1';
   var NOTES_CHANNEL = 'cs2-tactics-notes-sync';
   var FEATURED_SLUGS = {
     dust2: true,
@@ -48,6 +49,17 @@
       return Array.isArray(arr) ? arr.filter(function (n) { return n && n.slug && n.title; }) : [];
     } catch (e) {
       return [];
+    }
+  }
+
+  function readLocalHiddenMap() {
+    try {
+      var raw = window.localStorage ? window.localStorage.getItem(HIDDEN_NOTES_KEY) : null;
+      if (!raw) return {};
+      var obj = JSON.parse(raw);
+      return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
+    } catch (e) {
+      return {};
     }
   }
 
@@ -782,9 +794,10 @@
         ];
     var manifestCache = DEFAULT_MANIFEST.slice();
 
-    function getMergedNotes() {
+    function getAllMergedNotes() {
       var mapBySlug = {};
       var ordered = [];
+      var hiddenOverrides = readLocalHiddenMap();
       manifestCache.forEach(function (item) {
         if (!item || !item.slug) return;
         var enMeta = isEnRoute
@@ -795,9 +808,13 @@
           title: (enMeta && enMeta.title) || item.title || item.slug,
           map: item.map || 'general',
           summary: (enMeta && enMeta.summary) || item.summary || (isEnRoute ? 'CS2 Tactical Note' : 'CS2 战术笔记'),
+          hidden: Boolean(item.hidden),
           isLocal: false,
           href: resolveCs2(item.slug + '/'),
         };
+        if (Object.prototype.hasOwnProperty.call(hiddenOverrides, entry.slug)) {
+          entry.hidden = Boolean(hiddenOverrides[entry.slug]);
+        }
         mapBySlug[entry.slug] = entry;
         ordered.push(entry);
       });
@@ -807,13 +824,24 @@
           mapBySlug[loc.slug].title = loc.title || mapBySlug[loc.slug].title;
           mapBySlug[loc.slug].map = loc.map || mapBySlug[loc.slug].map;
           mapBySlug[loc.slug].summary = loc.summary || mapBySlug[loc.slug].summary;
+          if (typeof loc.hidden === 'boolean') {
+            mapBySlug[loc.slug].hidden = loc.hidden;
+          }
+          if (Object.prototype.hasOwnProperty.call(hiddenOverrides, loc.slug)) {
+            mapBySlug[loc.slug].hidden = Boolean(hiddenOverrides[loc.slug]);
+          }
           return;
+        }
+        var localHidden = Boolean(loc.hidden);
+        if (Object.prototype.hasOwnProperty.call(hiddenOverrides, loc.slug)) {
+          localHidden = Boolean(hiddenOverrides[loc.slug]);
         }
         var localEntry = {
           slug: loc.slug,
           title: loc.title || loc.slug,
           map: loc.map || 'general',
           summary: loc.summary || (isEnRoute ? 'Local Synced Note' : '本地同步战术笔记'),
+          hidden: localHidden,
           isLocal: loc.source !== 'server',
           href: loc.source === 'server'
             ? resolveCs2(loc.slug + '/')
@@ -824,6 +852,56 @@
       });
 
       return ordered;
+    }
+
+    function getMergedNotes() {
+      return getAllMergedNotes().filter(function (n) {
+        return !n.hidden;
+      });
+    }
+
+    function applySidebarAndHubVisibility() {
+      var hiddenSet = {};
+      var hiddenOverrides = readLocalHiddenMap();
+      Object.keys(hiddenOverrides).forEach(function (k) {
+        if (hiddenOverrides[k]) hiddenSet[k] = true;
+      });
+      getAllMergedNotes().forEach(function (n) {
+        if (n.hidden) hiddenSet[n.slug] = true;
+        else if (!hiddenOverrides[n.slug]) delete hiddenSet[n.slug];
+      });
+
+      // Hide featured map cards on /cs2/ and /en/cs2/ hub (leave bottom horizontal workbench rail intact)
+      var syncedRootEl = document.getElementById('cs2-synced-notes-root');
+      if (syncedRootEl && syncedRootEl.parentElement) {
+        var featuredCards = Array.prototype.slice.call(
+          syncedRootEl.parentElement.querySelectorAll('.cs2-map-grid .cs2-map-card[href]')
+        );
+        featuredCards.forEach(function (card) {
+          if (syncedRootEl.contains(card)) return;
+          var href = (card.getAttribute('href') || '').trim();
+          var m = href.match(/^([a-z0-9-]+)\/$/);
+          if (m) {
+            card.style.display = hiddenSet[m[1]] ? 'none' : '';
+          }
+        });
+      }
+
+      // Hide matching note links in primary sidebar navigation
+      var sidebarLinks = Array.prototype.slice.call(
+        document.querySelectorAll('.md-nav--primary a.md-nav__link[href]')
+      );
+      sidebarLinks.forEach(function (a) {
+        var norm = resolveHrefPath(a.getAttribute('href') || '');
+        var m = norm.match(/^\/(?:en\/)?cs2\/([a-z0-9-]+)\/$/);
+        if (!m) return;
+        var slug = m[1];
+        if (slug === 'tactics' || slug === 'editor') return;
+        var li = a.closest ? a.closest('li.md-nav__item') : null;
+        if (li) {
+          li.style.display = hiddenSet[slug] ? 'none' : '';
+        }
+      });
     }
 
     // 4. Scalable Hover Tactical Preview Dropdown (handles 4..100+ notes cleanly)
@@ -1114,38 +1192,49 @@
     }
 
     // Fetch latest static manifest asynchronously & listen for real-time sync broadcasts
-    var refreshAll = function () {
-      renderHoverMenu();
-      renderSyncedHubSection();
+    var fetchManifestAndRefresh = function () {
+      try {
+        fetch(resolveSiteRoot('assets/cs2-notes-manifest.json'), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (arr) {
+            if (Array.isArray(arr) && arr.length) {
+              manifestCache = arr;
+              renderHoverMenu();
+              renderSyncedHubSection();
+              applySidebarAndHubVisibility();
+            }
+          })
+          .catch(function () {});
+      } catch (e) {}
     };
 
-    try {
-      fetch(resolveSiteRoot('assets/cs2-notes-manifest.json'), { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (arr) {
-          if (Array.isArray(arr) && arr.length) {
-            manifestCache = arr;
-            refreshAll();
-          }
-        })
-        .catch(function () {});
-    } catch (e) {}
+    var refreshAll = function (refetchManifest) {
+      renderHoverMenu();
+      renderSyncedHubSection();
+      applySidebarAndHubVisibility();
+      if (refetchManifest) {
+        fetchManifestAndRefresh();
+      }
+    };
+
+    applySidebarAndHubVisibility();
+    fetchManifestAndRefresh();
 
     var bc = null;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
         bc = new BroadcastChannel(NOTES_CHANNEL);
         bc.onmessage = function (ev) {
-          if (ev.data && ev.data.type === 'notes-updated') refreshAll();
+          if (ev.data && ev.data.type === 'notes-updated') refreshAll(true);
         };
       } catch (e) {}
     }
 
     var onStorage = function (ev) {
-      if (!ev.key || ev.key === LOCAL_NOTES_KEY) refreshAll();
+      if (!ev.key || ev.key === LOCAL_NOTES_KEY || ev.key === HIDDEN_NOTES_KEY) refreshAll(false);
     };
     var onWindowMsg = function (ev) {
-      if (ev.data && ev.data.type === 'cs2-tactics:notes-updated') refreshAll();
+      if (ev.data && ev.data.type === 'cs2-tactics:notes-updated') refreshAll(true);
     };
     window.addEventListener('storage', onStorage);
     window.addEventListener('message', onWindowMsg);

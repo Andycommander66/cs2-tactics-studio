@@ -11,6 +11,7 @@ export interface TacticalNoteMeta {
   tags: string[];
   updatedAt: string;
   source: NoteSource;
+  hidden?: boolean;
   url?: string;
 }
 

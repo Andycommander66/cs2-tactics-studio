@@ -8,6 +8,7 @@
       "cs2",
       "dust2"
     ],
+    "hidden": false,
     "url": "cs2/dust2/",
     "updatedAt": "2026-12-17T02:40:22.185Z"
   },
@@ -20,6 +21,7 @@
       "cs2",
       "mirage"
     ],
+    "hidden": false,
     "url": "cs2/mirage/",
     "updatedAt": "2026-12-17T02:40:22.186Z"
   },
@@ -32,6 +34,7 @@
       "cs2",
       "nuke"
     ],
+    "hidden": false,
     "url": "cs2/nuke/",
     "updatedAt": "2026-12-17T02:40:22.187Z"
   },
@@ -44,6 +47,7 @@
       "cs2",
       "inferno"
     ],
+    "hidden": false,
     "url": "cs2/inferno/",
     "updatedAt": "2026-12-17T02:40:22.188Z"
   },
@@ -56,6 +60,7 @@
       "cs2",
       "ancient"
     ],
+    "hidden": false,
     "url": "cs2/ancient/",
     "updatedAt": "2026-12-17T02:40:22.190Z"
   },
@@ -68,6 +73,7 @@
       "cs2",
       "anubis"
     ],
+    "hidden": false,
     "url": "cs2/anubis/",
     "updatedAt": "2026-12-17T02:40:22.191Z"
   },
@@ -80,6 +86,7 @@
       "cs2",
       "train"
     ],
+    "hidden": false,
     "url": "cs2/train/",
     "updatedAt": "2026-12-17T02:40:22.198Z"
   },
@@ -92,6 +99,7 @@
       "cs2",
       "overpass"
     ],
+    "hidden": false,
     "url": "cs2/overpass/",
     "updatedAt": "2026-12-17T02:40:22.199Z"
   },
@@ -104,6 +112,7 @@
       "cs2",
       "vertigo"
     ],
+    "hidden": false,
     "url": "cs2/vertigo/",
     "updatedAt": "2026-12-17T02:40:22.199Z"
   }

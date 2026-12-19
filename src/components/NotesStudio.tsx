@@ -15,6 +15,8 @@ import {
   Code2,
   Columns2,
   Download,
+  Eye,
+  EyeOff,
   FilePlus2,
   FolderSync,
   Highlighter,
@@ -59,8 +61,10 @@ import {
   probeSyncServer,
   RESERVED_NOTE_SLUGS,
   saveAndSyncNote,
+  setFrontmatterHidden,
   setStoredSyncToken,
   slugifyNoteId,
+  toggleSyncedNoteVisibility,
   writeNoteToLocalDirectory,
 } from '../utils/notesSync';
 import {
@@ -118,12 +122,15 @@ export const NotesStudio: React.FC = () => {
   const [title, setTitle] = useState<string>('Mirage 战术笔记');
   const [slugInput, setSlugInput] = useState<string>('mirage-note');
   const [mapFilter, setMapFilter] = useState<NoteMapFilter>('de_mirage');
+  const [noteHidden, setNoteHidden] = useState<boolean>(false);
   const [markdown, setMarkdown] = useState<string>('');
   const [dirty, setDirty] = useState(false);
 
   const [sidebarTab, setSidebarTab] = useState<'outline' | 'library'>('outline');
   const [listSearch, setListSearch] = useState('');
   const [listMapFilter, setListMapFilter] = useState<string>('all');
+  const [listVisibilityFilter, setListVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
+  const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'wysiwyg' | 'source' | 'split'>(
     initialNoteView || 'wysiwyg'
   );
@@ -152,10 +159,12 @@ export const NotesStudio: React.FC = () => {
   const suppressEditorPushRef = useRef(false);
   const titleRef = useRef(title);
   const mapFilterRef = useRef(mapFilter);
+  const noteHiddenRef = useRef(noteHidden);
   const markdownRef = useRef(markdown);
   const langRef = useRef(lang);
   titleRef.current = title;
   mapFilterRef.current = mapFilter;
+  noteHiddenRef.current = noteHidden;
   markdownRef.current = markdown;
   langRef.current = lang;
 
@@ -253,7 +262,12 @@ export const NotesStudio: React.FC = () => {
       const bodyMd = editorHtmlToMarkdown(ed.getHTML());
       const parsed = parseFrontmatter(markdownRef.current || '');
       const fullMd = buildNoteMarkdown(
-        { title: titleRef.current, map: mapFilterRef.current, tags: parsed.tags },
+        {
+          title: titleRef.current,
+          map: mapFilterRef.current,
+          tags: parsed.tags,
+          hidden: noteHiddenRef.current,
+        },
         bodyMd
       );
       suppressEditorPushRef.current = true;
@@ -293,6 +307,7 @@ export const NotesStudio: React.FC = () => {
     setSlugInput(doc.slug);
     setTitle(parsed.title || doc.title);
     setMapFilter(doc.map || parsed.map);
+    setNoteHidden(Boolean(doc.hidden ?? parsed.hidden));
     suppressEditorPushRef.current = false;
     setMarkdown(doc.content);
     setDirty(false);
@@ -458,6 +473,7 @@ export const NotesStudio: React.FC = () => {
       setActiveSlug(nextSlug);
       setSlugInput(nextSlug);
       setTitle(nextTitle);
+      setNoteHidden(false);
       suppressEditorPushRef.current = false;
       setMarkdown(fullContent);
       setDirty(true);
@@ -479,15 +495,18 @@ export const NotesStudio: React.FC = () => {
     if (viewMode !== 'source' && editor) {
       const parsed = parseFrontmatter(markdown);
       currentMd = buildNoteMarkdown(
-        { title: finalTitle, map: mapFilter, tags: parsed.tags },
+        { title: finalTitle, map: mapFilter, tags: parsed.tags, hidden: noteHidden },
         editorHtmlToMarkdown(editor.getHTML())
       );
     } else if (/^---\n/.test(currentMd)) {
-      currentMd = currentMd
-        .replace(/^title:\s*.+$/m, `title: ${finalTitle}`)
-        .replace(/^map:\s*.+$/m, mapFilter === 'general' ? '' : `map: ${mapFilter}`);
+      currentMd = setFrontmatterHidden(
+        currentMd
+          .replace(/^title:\s*.+$/m, `title: ${finalTitle}`)
+          .replace(/^map:\s*.+$/m, mapFilter === 'general' ? '' : `map: ${mapFilter}`),
+        noteHidden
+      );
     } else {
-      currentMd = buildNoteMarkdown({ title: finalTitle, map: mapFilter }, currentMd);
+      currentMd = buildNoteMarkdown({ title: finalTitle, map: mapFilter, hidden: noteHidden }, currentMd);
     }
 
     setSaving(true);
@@ -499,6 +518,7 @@ export const NotesStudio: React.FC = () => {
       tags: ['cs2', ...(mapFilter !== 'general' ? [mapFilter.replace(/^de_/, '')] : [])],
       updatedAt: new Date().toISOString(),
       source: serverOnline ? 'server' : 'local',
+      hidden: noteHidden,
       url: `cs2/${cleanSlug}/`,
       content: currentMd,
     };
@@ -520,8 +540,15 @@ export const NotesStudio: React.FC = () => {
     await refreshNotesList(cleanSlug);
     setStatusMsg({
       kind: 'ok',
-      text:
-        res.syncedTo === 'server'
+      text: noteHidden
+        ? res.syncedTo === 'server'
+          ? lang === 'en'
+            ? `Saved as hidden (/cs2/${cleanSlug}/ hidden from public site)`
+            : `已保存为隐藏状态（仅工作台可见，不对公开站点展示）`
+          : lang === 'en'
+            ? 'Saved as hidden draft in local sync'
+            : '已保存为隐藏状态（本地同步，不对公开战术库展示）'
+        : res.syncedTo === 'server'
           ? lang === 'en'
             ? `Saved & rebuilt (/cs2/${cleanSlug}/)`
             : `已实时写入站点目录并更新导航（/cs2/${cleanSlug}/）`
@@ -529,7 +556,7 @@ export const NotesStudio: React.FC = () => {
             ? 'Saved & synced to Navigation and Hub'
             : '已保存并实时同步至导航菜单与战术中心',
     });
-  }, [activeStrat, editor, lang, mapFilter, markdown, refreshNotesList, serverOnline, slugInput, title, viewMode]);
+  }, [activeStrat, editor, lang, mapFilter, markdown, noteHidden, refreshNotesList, serverOnline, slugInput, title, viewMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -558,6 +585,54 @@ export const NotesStudio: React.FC = () => {
     },
     [lang, refreshNotesList]
   );
+
+  const handleToggleNoteHidden = useCallback(
+    async (slug: string, nextHidden: boolean) => {
+      if (RESERVED_NOTE_SLUGS.has(slug) || togglingSlug) return;
+      setTogglingSlug(slug);
+      const res = await toggleSyncedNoteVisibility(slug, nextHidden);
+      setTogglingSlug(null);
+      if (!res.ok) {
+        setStatusMsg({ kind: 'err', text: res.error || 'Toggle visibility failed' });
+        return;
+      }
+      setNotes((prev) =>
+        prev.map((n) =>
+          n.slug === slug
+            ? { ...n, hidden: nextHidden, content: setFrontmatterHidden(n.content, nextHidden) }
+            : n
+        )
+      );
+      if (slug === activeSlug) {
+        setNoteHidden(nextHidden);
+        suppressEditorPushRef.current = true;
+        setMarkdown((prev) => setFrontmatterHidden(prev, nextHidden));
+      }
+      setStatusMsg({
+        kind: 'ok',
+        text: tStudio(lang, nextHidden ? 'noteHiddenSuccess' : 'noteUnhiddenSuccess'),
+      });
+      await refreshNotesList();
+    },
+    [activeSlug, lang, refreshNotesList, togglingSlug]
+  );
+
+  const handleToggleActiveHidden = useCallback(() => {
+    const nextHidden = !noteHidden;
+    const savedExists = notes.some((n) => n.slug === activeSlug && slugInput === activeSlug);
+    if (savedExists && !dirty) {
+      void handleToggleNoteHidden(activeSlug, nextHidden);
+      return;
+    }
+    setNoteHidden(nextHidden);
+    suppressEditorPushRef.current = true;
+    setMarkdown((prev) => setFrontmatterHidden(prev, nextHidden));
+    setDirty(true);
+    setStatusMsg({
+      kind: 'ok',
+      text: tStudio(lang, nextHidden ? 'noteDraftHiddenHint' : 'noteDraftVisibleHint'),
+    });
+  }, [activeSlug, dirty, handleToggleNoteHidden, lang, noteHidden, notes, slugInput]);
 
   const jumpToHeading = useCallback(
     (pos: number) => {
@@ -589,9 +664,20 @@ export const NotesStudio: React.FC = () => {
     [findQuery]
   );
 
+  const visibilityCounts = useMemo(() => {
+    const hidden = notes.filter((n) => Boolean(n.hidden)).length;
+    return {
+      all: notes.length,
+      visible: notes.length - hidden,
+      hidden,
+    };
+  }, [notes]);
+
   const filteredNotes = useMemo(() => {
     const q = listSearch.trim().toLowerCase();
     return notes.filter((n) => {
+      if (listVisibilityFilter === 'visible' && n.hidden) return false;
+      if (listVisibilityFilter === 'hidden' && !n.hidden) return false;
       if (listMapFilter !== 'all' && n.map !== listMapFilter) return false;
       if (!q) return true;
       return (
@@ -600,7 +686,7 @@ export const NotesStudio: React.FC = () => {
         n.summary.toLowerCase().includes(q)
       );
     });
-  }, [listMapFilter, listSearch, notes]);
+  }, [listMapFilter, listSearch, listVisibilityFilter, notes]);
 
   const stats = useMemo(() => {
     const { body } = parseFrontmatter(markdown);
@@ -790,12 +876,44 @@ export const NotesStudio: React.FC = () => {
                   ))}
                   <option value="general">{tStudio(lang, 'generalTactic')}</option>
                 </select>
+                <div
+                  className="flex items-center p-0.5 rounded border gap-0.5"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                >
+                  {(
+                    [
+                      ['all', `${tStudio(lang, 'filterAll')} (${visibilityCounts.all})`],
+                      ['visible', `${tStudio(lang, 'filterVisible')} (${visibilityCounts.visible})`],
+                      ['hidden', `${tStudio(lang, 'filterHidden')} (${visibilityCounts.hidden})`],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      data-testid={`notes-filter-${val}`}
+                      onClick={() => setListVisibilityFilter(val)}
+                      className={`flex-1 h-6 px-1 rounded-xs text-[10px] font-semibold whitespace-nowrap transition-colors ${
+                        listVisibilityFilter === val
+                          ? val === 'hidden'
+                            ? 'bg-[var(--t-dim)] text-[var(--warning)]'
+                            : 'bg-[var(--accent)] text-white'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="flex-1 min-h-0 overflow-y-auto p-1.5 flex flex-col gap-1 tactical-scroll">
                 {filteredNotes.map((n) => {
                   const isSelected = n.slug === activeSlug;
                   const mapInfo = n.map !== 'general' ? CS_MAPS[n.map] : null;
+                  const isHidden = Boolean(n.hidden);
                   return (
                     <div
                       key={n.slug}
@@ -807,38 +925,79 @@ export const NotesStudio: React.FC = () => {
                       className={`group p-2 rounded border cursor-pointer transition-colors ${
                         isSelected
                           ? 'border-[var(--accent)] bg-[var(--accent-dim)]'
-                          : 'border-transparent hover:bg-[var(--bg-hover)]'
-                      }`}
+                          : isHidden
+                            ? 'border-dashed border-[var(--t-border)] bg-[var(--t-dim)] hover:opacity-100'
+                            : 'border-transparent hover:bg-[var(--bg-hover)]'
+                      } ${isHidden ? 'opacity-80' : ''}`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5 min-w-0">
                           {mapInfo?.icon && (
-                            <img src={mapInfo.icon} alt="" className="w-4 h-4 rounded-xs shrink-0" />
+                            <img
+                              src={mapInfo.icon}
+                              alt=""
+                              className={`w-4 h-4 rounded-xs shrink-0 ${isHidden ? 'grayscale opacity-70' : ''}`}
+                            />
                           )}
                           <span className="text-xs font-semibold truncate">{n.title}</span>
                         </div>
-                        {!['dust2', 'mirage', 'nuke', 'inferno', 'ancient', 'anubis', 'train', 'overpass', 'vertigo'].includes(n.slug) && (
+                        <div className="flex items-center gap-0.5 shrink-0">
                           <button
+                            type="button"
+                            data-testid={`note-toggle-hidden-${n.slug}`}
+                            disabled={togglingSlug === n.slug}
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDeleteNote(n.slug);
+                              void handleToggleNoteHidden(n.slug, !isHidden);
                             }}
-                            className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:text-[var(--danger)]"
-                            title="Delete"
+                            className={`p-0.5 rounded transition-opacity ${
+                              isHidden
+                                ? 'opacity-100 text-[var(--warning)] hover:bg-[var(--t-dim)]'
+                                : isTabletOrSmaller
+                                  ? 'opacity-80 text-[var(--text-secondary)] hover:text-[var(--warning)]'
+                                  : 'opacity-0 group-hover:opacity-100 focus:opacity-100 text-[var(--text-secondary)] hover:text-[var(--warning)]'
+                            } disabled:opacity-40`}
+                            title={tStudio(lang, isHidden ? 'unhideNoteTip' : 'hideNoteTip')}
+                            aria-label={tStudio(lang, isHidden ? 'unhideNoteTip' : 'hideNoteTip')}
                           >
-                            <Trash2 className="w-3 h-3" />
+                            {isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                           </button>
-                        )}
+                          {!['dust2', 'mirage', 'nuke', 'inferno', 'ancient', 'anubis', 'train', 'overpass', 'vertigo'].includes(n.slug) && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteNote(n.slug);
+                              }}
+                              className={`${
+                                isTabletOrSmaller ? 'opacity-80' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                              } p-0.5 rounded text-[var(--text-secondary)] hover:text-[var(--danger)]`}
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="mt-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                      <div className="mt-1 flex items-center justify-between gap-1 text-[10px] text-[var(--text-muted)]">
                         <span className="truncate">{n.slug}.md</span>
-                        <span className="shrink-0 px-1 rounded bg-[var(--bg-elevated)]">
-                          {n.source === 'server'
-                            ? tStudio(lang, 'badgeServer')
-                            : n.source === 'local'
-                              ? tStudio(lang, 'badgeLocal')
-                              : tStudio(lang, 'badgeBuiltin')}
-                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isHidden && (
+                            <span
+                              data-testid={`note-hidden-badge-${n.slug}`}
+                              className="px-1 rounded border border-[var(--t-border)] bg-[var(--t-dim)] text-[var(--warning)] font-semibold"
+                            >
+                              {tStudio(lang, 'badgeHidden')}
+                            </span>
+                          )}
+                          <span className="px-1 rounded bg-[var(--bg-elevated)]">
+                            {n.source === 'server'
+                              ? tStudio(lang, 'badgeServer')
+                              : n.source === 'local'
+                                ? tStudio(lang, 'badgeLocal')
+                                : tStudio(lang, 'badgeBuiltin')}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
@@ -986,6 +1145,24 @@ export const NotesStudio: React.FC = () => {
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              data-testid="note-active-hidden-toggle"
+              onClick={handleToggleActiveHidden}
+              disabled={togglingSlug === activeSlug}
+              className={`h-7 px-2.5 rounded border text-xs font-medium flex items-center gap-1 transition-colors disabled:opacity-50 ${
+                noteHidden
+                  ? 'border-[var(--t-border)] bg-[var(--t-dim)] text-[var(--warning)] hover:opacity-90'
+                  : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+              }`}
+              title={tStudio(lang, noteHidden ? 'unhideNoteTip' : 'hideNoteTip')}
+            >
+              {noteHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              <span className="hidden md:inline">
+                {tStudio(lang, noteHidden ? 'noteHidden' : 'noteVisible')}
+              </span>
+            </button>
 
             <button
               data-testid="notes-save-btn"
@@ -1274,6 +1451,29 @@ export const NotesStudio: React.FC = () => {
             <button type="button" onClick={() => editor.chain().focus().deleteRow().run()} className="h-6 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)]">{tStudio(lang, 'delRow')}</button>
             <button type="button" onClick={() => editor.chain().focus().deleteColumn().run()} className="h-6 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)]">{tStudio(lang, 'delCol')}</button>
             <button type="button" onClick={() => editor.chain().focus().deleteTable().run()} className="h-6 px-2 rounded border border-[var(--danger)]/40 text-[var(--danger)] hover:bg-[var(--danger-dim)]">{tStudio(lang, 'delTable')}</button>
+          </div>
+        )}
+
+        {/* Hidden Note Notice Banner */}
+        {noteHidden && (
+          <div
+            data-testid="note-hidden-banner"
+            className="px-3 py-1.5 border-b border-[var(--t-border)] bg-[var(--t-dim)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--warning)]"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <EyeOff className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate font-medium">{tStudio(lang, 'hiddenBannerText')}</span>
+            </div>
+            <button
+              type="button"
+              data-testid="note-banner-unhide-btn"
+              onClick={handleToggleActiveHidden}
+              disabled={togglingSlug === activeSlug}
+              className="h-6 px-2.5 rounded border border-[var(--t-border)] bg-[var(--bg-panel)] hover:bg-[var(--bg-hover)] text-[11px] font-semibold flex items-center gap-1 shrink-0 disabled:opacity-50"
+            >
+              <Eye className="w-3 h-3" />
+              <span>{tStudio(lang, 'unhideNow')}</span>
+            </button>
           </div>
         )}
 

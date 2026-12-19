@@ -6,6 +6,7 @@ import {
   isValidNoteSlug,
   parseFrontmatter,
   renderMarkdownSafe,
+  setFrontmatterHidden,
   slugifyNoteId,
 } from '../utils/notesSync';
 import { MIRAGE_A_EXEC_STRAT } from '../data/strats/mirageAExec';
@@ -14,9 +15,18 @@ import {
   editorHtmlToMarkdown,
   markdownBodyToEditorHtml,
 } from '../utils/markdownCodec';
+// @ts-ignore - Node built-ins used in Vitest only
+import fs from 'node:fs/promises';
+// @ts-ignore - Node built-ins used in Vitest only
+import os from 'node:os';
+// @ts-ignore - Node built-ins used in Vitest only
+import path from 'node:path';
 import {
+  createNotesSyncServer,
+  parseFrontmatterMeta,
   parseImageDataUrl,
   removeNavEntry,
+  setFrontmatterHidden as serverSetFrontmatterHidden,
   upsertNavEntry,
   validateImageName,
   validateSlug,
@@ -195,5 +205,156 @@ describe('Built-in Image Bed & Studio i18n Helpers', () => {
     expect(tStudio('en', 'modeReplay')).toBe('2D Replay');
     expect(tStudio('zh', 'langChip')).toBe('EN');
     expect(tStudio('en', 'langChip')).toBe('中');
+    expect(tStudio('zh', 'filterHidden')).toBe('已隐藏');
+    expect(tStudio('en', 'filterHidden')).toBe('Hidden');
+  });
+});
+
+describe('Note Hide / Unhide Visibility Lifecycle', () => {
+  it('toggles hidden flag in YAML frontmatter without clobbering hide: or body', () => {
+    const raw = [
+      '---',
+      'title: Dust2 战术',
+      'tags:',
+      '  - cs2',
+      '  - dust2',
+      'hide:',
+      '  #- navigation',
+      'comments: false',
+      '---',
+      '',
+      '# Dust2 正文',
+      '',
+      '保留全部内容。',
+    ].join('\n');
+
+    const hiddenMd = setFrontmatterHidden(raw, true);
+    expect(hiddenMd).toContain('hidden: true');
+    expect(hiddenMd).toContain('#- navigation');
+    expect(hiddenMd).toContain('保留全部内容。');
+    expect(parseFrontmatter(hiddenMd, 'dust2').hidden).toBe(true);
+    expect(parseFrontmatterMeta(hiddenMd, 'dust2').hidden).toBe(true);
+
+    const restoredMd = setFrontmatterHidden(hiddenMd, false);
+    expect(restoredMd).not.toContain('hidden: true');
+    expect(restoredMd).toContain('#- navigation');
+    expect(restoredMd).toContain('保留全部内容。');
+    expect(parseFrontmatter(restoredMd, 'dust2').hidden).toBe(false);
+    expect(parseFrontmatterMeta(restoredMd, 'dust2').hidden).toBe(false);
+
+    // Server helper matches client helper behavior on frontmatter-less markdown
+    const plain = '# 简单笔记\n\n正文';
+    const plainHidden = serverSetFrontmatterHidden(plain, true);
+    expect(plainHidden).toContain('hidden: true');
+    expect(plainHidden).toContain('# 简单笔记');
+    expect(serverSetFrontmatterHidden(plainHidden, false)).toContain('# 简单笔记');
+    expect(serverSetFrontmatterHidden(plainHidden, false)).not.toContain('hidden: true');
+
+    // buildNoteMarkdown preserves hidden flag cleanly
+    const built = buildNoteMarkdown(
+      { title: 'Secret Exec', map: 'de_mirage', tags: ['exec'], hidden: true },
+      '# 内容'
+    );
+    expect(parseFrontmatter(built, 'secret-exec').hidden).toBe(true);
+  });
+
+  it('handles PATCH /api/notes/:slug/visibility end-to-end with auth and nav sync', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cs2-notes-vis-'));
+    const docsDir = path.join(tmpRoot, 'docs');
+    const cs2Dir = path.join(docsDir, 'cs2');
+    const mkdocsYml = path.join(tmpRoot, 'mkdocs.yml');
+    await fs.mkdir(cs2Dir, { recursive: true });
+    await fs.writeFile(
+      mkdocsYml,
+      ['nav:', '  - 主页: index.md', '  - CS2:', '    - cs2/index.md', ''].join('\n'),
+      'utf8'
+    );
+
+    const server = createNotesSyncServer({
+      mkdocsRoot: tmpRoot,
+      docsDir,
+      mkdocsYml,
+      token: 'secret-token',
+      skipBuild: true,
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    const base = `http://127.0.0.1:${port}`;
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      'X-Notes-Token': 'secret-token',
+    };
+
+    try {
+      // 1. Create public note via PUT
+      const putRes = await fetch(`${base}/api/notes/test-secret`, {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          title: 'Secret Exec',
+          map: 'de_mirage',
+          content: '---\ntitle: Secret Exec\nmap: de_mirage\n---\n\n# Secret Exec\n\nBody text.',
+        }),
+      });
+      expect(putRes.status).toBe(200);
+      expect(await fs.readFile(mkdocsYml, 'utf8')).toContain('cs2/test-secret.md');
+
+      // 2. Unauthorized PATCH is rejected with 401
+      const unauthRes = await fetch(`${base}/api/notes/test-secret/visibility`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hidden: true }),
+      });
+      expect(unauthRes.status).toBe(401);
+
+      // 3. Reserved slug returns 400
+      const reservedRes = await fetch(`${base}/api/notes/index/visibility`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ hidden: true }),
+      });
+      expect(reservedRes.status).toBe(400);
+
+      // 4. Hide note via PATCH -> removed from nav, still on disk, manifest & GET mark hidden: true
+      const hideRes = await fetch(`${base}/api/notes/test-secret/visibility`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ hidden: true }),
+      });
+      expect(hideRes.status).toBe(200);
+      const hideJson = await hideRes.json();
+      expect(hideJson.hidden).toBe(true);
+      expect(await fs.readFile(mkdocsYml, 'utf8')).not.toContain('cs2/test-secret.md');
+
+      const diskHidden = await fs.readFile(path.join(cs2Dir, 'test-secret.md'), 'utf8');
+      expect(diskHidden).toContain('hidden: true');
+      expect(diskHidden).toContain('Body text.');
+
+      const listHidden = await (await fetch(`${base}/api/notes`)).json();
+      const hiddenEntry = listHidden.notes.find((n: { slug: string }) => n.slug === 'test-secret');
+      expect(hiddenEntry?.hidden).toBe(true);
+
+      const manifestHidden = JSON.parse(
+        await fs.readFile(path.join(docsDir, 'assets', 'cs2-notes-manifest.json'), 'utf8')
+      );
+      expect(manifestHidden.find((n: { slug: string }) => n.slug === 'test-secret')?.hidden).toBe(true);
+
+      // 5. Unhide note via PATCH -> restored to nav, hidden: true stripped from disk
+      const showRes = await fetch(`${base}/api/notes/test-secret/visibility`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ hidden: false }),
+      });
+      expect(showRes.status).toBe(200);
+      const showJson = await showRes.json();
+      expect(showJson.hidden).toBe(false);
+      expect(await fs.readFile(mkdocsYml, 'utf8')).toContain('cs2/test-secret.md');
+      expect(await fs.readFile(path.join(cs2Dir, 'test-secret.md'), 'utf8')).not.toContain('hidden: true');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await fs.rm(tmpRoot, { recursive: true, force: true });
+    }
   });
 });

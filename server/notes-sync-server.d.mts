@@ -5,6 +5,19 @@ export function parseImageDataUrl(dataUrl: string): { ext: string; buffer: Uint8
 export function parseFrontmatterMeta(
   raw: string,
   fallbackSlug?: string
-): { title: string; map: string; tags: string[]; summary: string };
+): { title: string; map: string; tags: string[]; summary: string; hidden: boolean };
+export function setFrontmatterHidden(raw: string, hidden: boolean): string;
 export function upsertNavEntry(ymlText: string, slug: string, title: string): string;
 export function removeNavEntry(ymlText: string, slug: string): string;
+export function createNotesSyncServer(config?: {
+  mkdocsRoot?: string;
+  docsDir?: string;
+  mkdocsYml?: string;
+  mkdocsBin?: string;
+  token?: string;
+  skipBuild?: boolean;
+}): {
+  listen: (...args: unknown[]) => unknown;
+  close: (cb?: (err?: Error) => void) => unknown;
+  address: () => { port: number } | string | null;
+};
