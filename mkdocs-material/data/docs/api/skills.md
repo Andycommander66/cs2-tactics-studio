@@ -7,7 +7,20 @@ tags:
 comments: false
 ---
 
-# AI Skill 集成指南（`cs2-tactics-analyst`）
+# AI Skill 集成指南
+
+用 `cs2-matchboards` 制作五人复盘，核验实投证据、口令、标签和公网渲染。
+
+安装时复制完整目录。在仓库根目录运行以下命令。仅全四图检查时使用 --v3。脚本无法验证游戏碰撞和截图是否精确。
+
+```sh
+npm run sync:skills
+python3 .agents/skills/cs2-matchboards/scripts/audit.py boards --v3
+```
+
+运行 `node tools/export-matchboards.mjs > cs2-matchboards.json` 生成可审阅的源文件笔记。发布前需获得站点写入授权。
+
+## cs2-tactics-analyst
 
 **CS2 Tactical Studio** 内置的 `cs2-tactics-analyst` 遵循开放的 [Agent Skills (`SKILL.md`)](https://agentskills.io) 规范，由单一真源自动生成多平台目录，确保无论你在何种 AI 编程工具中打开本仓库（或通过 `npx skills` 全局安装），都可以直接驱动以下两套闭环工作流：
 

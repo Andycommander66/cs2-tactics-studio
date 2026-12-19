@@ -36,6 +36,7 @@
 - **零外部 CDN · 首屏按需分包 · 中英全文检索**：
   - 彻底移除 Google Fonts 与 MathJax 等外部 CDN 依赖；首页 3D 视觉资产采用 WebP（~16 KB）按亮暗主题加载；核心工作台入口拆离富文本与解析器（入口 JS gzip 仅 `~107 KB`），并按需拉取示例录像；内置 `jieba` 中文分词支持中英文即时检索（如 `荒漠迷城`、`列车停放站`、`mirage`）。
 - **独立顶层 `数据与API` 文档与全平台 AI Agent Skill 集成（`cs2-tactics-analyst`）**：
+  - 用 `cs2-matchboards` 制作五人复盘，核验实投证据、口令、标签和公网渲染。 [SKILL.md](./.agents/skills/cs2-matchboards/SKILL.md)
   - 站点新增独立顶层导航页签 **`数据与API`**（[`api/index.md`](./mkdocs-material/data/docs/api/index.md) · [`AI Skill 集成指南`](./mkdocs-material/data/docs/api/skills.md) | 英文版 [`en/api/`](./mkdocs-material/data/docs/en/api/index.md)），完整公开 `.cstec.json`、`.strat.json` 坐标协议、Notes Sync REST API 与 MIT 许可说明，并与 `CS2` 战术本清晰分离；
   - 仓库内置跨平台 **`cs2-tactics-analyst` Agent Skill**，由单源 `.agents/skills/cs2-tactics-analyst/` 经 `npm run sync:skills` 自动同步至全部主流 AI 编程工具，开箱支持 `.dem` 脱敏分析、`.strat.json` 越界校验与一键发布战术笔记本：
     - **Antigravity / OpenAI Codex / Gemini CLI / OpenCode**：[`.agents/skills/cs2-tactics-analyst/SKILL.md`](./.agents/skills/cs2-tactics-analyst/SKILL.md) & [`AGENTS.md`](./AGENTS.md)

@@ -7,7 +7,20 @@ tags:
 comments: false
 ---
 
-# AI Skills Integration (`cs2-tactics-analyst`)
+# AI Skills Integration
+
+Use `cs2-matchboards` for five-player demo reviews, lineup evidence, Markdown tags and post-publish checks.
+
+Copy the entire skill folder. Run the following from the repository root. Use --v3 only for a full four-map audit. The audit does not verify physical collisions or screenshot accuracy.
+
+```sh
+npm run sync:skills
+python3 .agents/skills/cs2-matchboards/scripts/audit.py boards --v3
+```
+
+Generate the reviewable source note with `node tools/export-matchboards.mjs > cs2-matchboards.json`. Publishing is a separate authorized step.
+
+## cs2-tactics-analyst
 
 The bundled `cs2-tactics-analyst` skill follows the open [Agent Skills (`SKILL.md`)](https://agentskills.io) standard and is automatically synchronized across every major AI coding agent ecosystem from a single canonical source:
 

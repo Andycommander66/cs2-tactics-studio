@@ -23,6 +23,8 @@ This skill equips an AI agent to use **CS2 Tactical Studio** as both a **match a
 
 ---
 
+For full five-player libraries, also load the sibling cs2-matchboards/SKILL.md. Verify one round, all utility evidence, tags and public rendering before scaling up.
+
 ## Mode A — Analyze a Personal CS2 Demo
 
 Use when the user provides a `.dem`, `.cstec.json`, or `.cstec.json.gz` match file (or selects a match in `public/demos/`):

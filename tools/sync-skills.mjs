@@ -51,6 +51,7 @@ async function copyTree(srcDir, destDir) {
   await fs.mkdir(destDir, { recursive: true });
   const entries = await fs.readdir(srcDir, { withFileTypes: true });
   for (const ent of entries) {
+    if (ent.name === "__pycache__" || ent.name.endsWith(".pyc")) continue;
     const s = path.join(srcDir, ent.name);
     const d = path.join(destDir, ent.name);
     if (ent.isDirectory()) {
@@ -94,6 +95,9 @@ export async function syncAllSkills() {
     const destDir = path.join(ROOT, target.relDir);
     await fs.rm(destDir, { recursive: true, force: true });
     await copyTree(CANONICAL_SKILL_DIR, destDir);
+    const companion = path.join(path.dirname(destDir), 'cs2-matchboards');
+    await fs.rm(companion, { recursive: true, force: true });
+    await copyTree(path.join(ROOT, '.agents/skills/cs2-matchboards'), companion);
     const adaptedMd = adaptSkillMarkdown(canonicalSkillMd, target.scriptPrefix, target.extraFrontmatter);
     await fs.writeFile(path.join(destDir, 'SKILL.md'), adaptedMd, 'utf8');
   }
@@ -141,6 +145,7 @@ ${adaptSkillMarkdown(bodyOnly, '.windsurf/skills/cs2-tactics-analyst', null, '..
 - **Frontend / Workbench**: React 19 + TypeScript + Vite (` + '`src/`' + `), synced to MkDocs via ` + '`npm run sync:mkdocs`' + `.
 - **Docs & Playbooks**: Material for MkDocs 9.6.8 (` + '`mkdocs-material/data/docs/`' + `), with bilingual ZH/EN mirrors and dedicated ` + '`/api/`' + ` schema docs.
 - **Tactical Analysis & Authoring Skill**: Use ` + '`.github/skills/cs2-tactics-analyst/SKILL.md`' + ` (or ` + '`.agents/skills/cs2-tactics-analyst/SKILL.md`' + `) when analyzing personal ` + '`.dem`/`.cstec.json.gz`' + ` demos or authoring/validating ` + '`.strat.json`' + ` playbooks.
+- For evidence-backed five-player boards, use .github/skills/cs2-matchboards/SKILL.md and run its Python audit before publishing.
 - **Verify Before Pushing**: Run ` + '`npx tsc --noEmit && npm test && npm run build && npm run sync:mkdocs`' + `, and keep ` + '`.agents/skills/cs2-tactics-analyst/`' + ` synchronized across all platforms via ` + '`npm run sync:skills`' + `.
 `;
   await fs.writeFile(copilotPath, copilotMd, 'utf8');
@@ -160,10 +165,13 @@ When asked to analyze CS2 match demos (` + '`.dem` / `.cstec.json.gz`' + `), res
 3. Mode B (Validate Strat): ` + '`node .agents/skills/cs2-tactics-analyst/scripts/validate-strat.mjs <file.strat.json>`' + `
 4. Publish Playbook: ` + '`node .agents/skills/cs2-tactics-analyst/scripts/publish-to-studio.mjs --slug <slug> --md <note.md> [--local | --site https://... --token ...]`' + `
 
+## Five-player playbooks
+Use .agents/skills/cs2-matchboards/SKILL.md for round evidence, utility checks, naming, tags and public verification. Run python3 .agents/skills/cs2-matchboards/scripts/audit.py <boards-directory> --v3 for the full four-map profile.
+
 ## Engineering Guardrails
 - Keep ` + '`public/demos/*.cstec.json.gz`' + ` anonymized (0 ` + '`7656119\\d{10}`' + ` Steam64 IDs).
 - Never commit site-specific personal domains, ICP numbers, or credentials to Git.
-- After editing skill files under ` + '`.agents/skills/cs2-tactics-analyst/`' + `, always run ` + '`npm run sync:skills`' + `.
+- After editing either skill, including files under ` + '`.agents/skills/cs2-tactics-analyst/`' + `, always run ` + '`npm run sync:skills`' + `.
 - Verify changes with ` + '`npx tsc --noEmit && npm test`' + `.
 `;
   await fs.writeFile(path.join(ROOT, 'AGENTS.md'), sharedGuide, 'utf8');
@@ -190,7 +198,7 @@ const isCli = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isCli) {
   syncAllSkills()
     .then((res) => {
-      console.log(`Synced cs2-tactics-analyst across ${res.mirrors.length} skill directories + ${res.extras.length} rule/guide files.`);
+      console.log(`Synced cs2-tactics-analyst and cs2-matchboards across ${res.mirrors.length} platforms + ${res.extras.length} rule/guide files.`);
     })
     .catch((err) => {
       console.error(err);
