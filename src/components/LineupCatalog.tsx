@@ -1,3 +1,4 @@
+import { RotateCcw, Search, ExternalLink } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { MapId } from '../types/map';
 import type { GrenadeType } from '../types/replay';
@@ -51,6 +52,7 @@ export function LineupCatalog({ mapId, close }: { mapId: MapId; close: () => voi
   const [map, setMap] = useState(mapId.slice(3));
   const [kind, setKind] = useState('');
   const [side, setSide] = useState('');
+  const [insertable, setInsertable] = useState(false);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(16);
   const [copied, setCopied] = useState('');
@@ -65,21 +67,28 @@ export function LineupCatalog({ mapId, close }: { mapId: MapId; close: () => voi
     const terms = query.trim().toLowerCase().split(/\s+/);
     return data.filter(r => {
       const [m, k] = r.id.split('/');
+      if (insertable && (!r.xy || 'de_' + m !== mapId)) return false;
       if ((map && m !== map) || (kind && k !== kind) || (side && r.side && side !== r.side)) return false;
       const text = [r.from, r.to, r.id, r.technique, r.movement, labels[r.technique],
         labels[r.movement], types[k][1]].join(' ').toLowerCase();
       return terms.every(t => text.includes(t));
     });
-  }, [data, query, map, kind, side]);
+  }, [data, query, map, kind, side, insertable, mapId]);
   if (failed) return <button className={ctl} onClick={() => setFailed(false)}>{en ? 'Retry' : '加载失败，重试'}</button>;
   if (!data.length) return <p>CS2Tricks …</p>;
   return (
     <section data-testid="tricks" className="text-xs flex flex-col gap-2" onChange={() => setLimit(16)}>
       <div className="flex justify-between font-semibold"><span>CS2Tricks × NadeKing</span><span>{results.length} / {data.length}</span></div>
-      <input type="search" className={ctl} value={query} onChange={e => setQuery(e.target.value)}
+      <div className="flex gap-2 items-center">
+        <Search size={15} aria-hidden="true" />
+        <input style={{flex: 1}} type="search" className={ctl} value={query} onChange={e => setQuery(e.target.value)}
         placeholder={en ? 'From, target, technique…' : '搜索站位、落点或投法…'} />
+        <button className={ctl} aria-label={en ? 'Reset filters' : '重置筛选'} onClick={() => {
+          setQuery(''); setSide(''); setMap(mapId.slice(3)); setKind(''); setInsertable(false); setLimit(16);
+        }}><RotateCcw size={14} /></button>
+      </div>
       <div className="grid grid-cols-[1.3fr_1.1fr_1fr] gap-1">
-        <select className={ctl} aria-label="Map" value={map} onChange={e => setMap(e.target.value)}>
+        <select className={ctl} aria-label="Map" value={map} onChange={e => { setMap(e.target.value); setInsertable(false); }}>
           <option value="">{en ? 'All maps' : '全部地图'}</option>
           {maps.map(m => <option key={m} value={m}>{m[0].toUpperCase() + m.slice(1)}</option>)}
         </select>
@@ -91,6 +100,13 @@ export function LineupCatalog({ mapId, close }: { mapId: MapId; close: () => voi
           <option value="">{en ? 'Side' : '阵营'}</option><option>CT</option><option>T</option>
         </select>
       </div>
+      <label className="flex items-center gap-1.5 cursor-pointer">
+        <input type="checkbox" checked={insertable} onChange={e => {
+          setInsertable(e.target.checked);
+          if (e.target.checked) setMap(mapId.slice(3));
+        }} />
+        {en ? 'Only routes for this board' : '仅看可插入当前战术板的路线'}
+      </label>
       <p className="text-[11px] text-[var(--text-secondary)]">{en
         ? 'Insert on the matching map. Routes are approximate. Check aim and timing at source.'
         : '当前地图可插入有坐标的路线。轨迹为二维示意，瞄点与时机请核对原教学。'}</p>
@@ -99,7 +115,7 @@ export function LineupCatalog({ mapId, close }: { mapId: MapId; close: () => voi
         const note = [m, row.side || 'CT/T', en ? types[k][0] : types[k][1], en ? row.movement : labels[row.movement],
           en ? row.technique : labels[row.technique]].filter(Boolean).join(' · ');
         return (
-          <article key={row.id} className="p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+          <article key={row.id} data-kind={k} className="p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
             <strong>{row.from} → {row.to}</strong>
             <p className="my-1 text-[11px] text-[var(--text-secondary)]">{note.replaceAll('_', ' ')}</p>
             <div className="flex items-center gap-1 flex-wrap text-[11px]">
@@ -111,7 +127,7 @@ export function LineupCatalog({ mapId, close }: { mapId: MapId; close: () => voi
                 catch { window.prompt('setpos', row.pos); }
               }}>{copied === row.id ? '✓' : 'setpos'}</button>}
               <a className="ml-auto text-[var(--text-primary)] underline" href={origin + row.id} target="_blank" rel="noreferrer">
-                {en ? 'Guide' : '教学'} ↗
+                {en ? 'Guide' : '教学'} <ExternalLink size={11} className="inline" />
               </a>
             </div>
           </article>

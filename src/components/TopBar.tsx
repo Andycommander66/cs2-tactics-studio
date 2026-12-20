@@ -4,6 +4,8 @@ import {
   BookOpen,
   Crosshair,
   Radar,
+  Clapperboard,
+  Waypoints,
   Eye,
   Flame,
   FolderOpen,
@@ -173,13 +175,14 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
 
         {/* Mode Tabs — ALWAYS visible across all viewports including 390px mobile */}
         <div
-          className="flex items-center p-0.5 rounded border shrink-0 whitespace-nowrap"
+          className="studio-modes flex items-center p-0.5 rounded border shrink-0 whitespace-nowrap"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-subtle)',
           }}
         >
           <button
+            aria-pressed={mode === 'replay'}
             onClick={() => setMode('replay')}
             className={`h-[calc(var(--ctl-h)-4px)] px-1.5 sm:px-2.5 rounded-xs text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
               mode === 'replay'
@@ -187,9 +190,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {tStudio(lang, 'modeReplay')}
+            <Clapperboard size={14} aria-hidden="true" className="hidden min-[1600px]:inline-block mr-1" />{tStudio(lang, 'modeReplay')}
           </button>
           <button
+            aria-pressed={mode === 'strat'}
             onClick={() => {
               setMode('strat');
               if (window.innerWidth >= 1024 && useStudioStore.getState().stratViewMode === 'edit') {
@@ -202,9 +206,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {tStudio(lang, 'modeStrat')}
+            <Waypoints size={14} aria-hidden="true" className="hidden min-[1600px]:inline-block mr-1" />{tStudio(lang, 'modeStrat')}
           </button>
           <button
+            aria-pressed={mode === 'notes'}
             data-testid="mode-notes-tab"
             onClick={() => {
               setMode('notes');
@@ -216,7 +221,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {tStudio(lang, 'modeNotes')}
+            <BookOpen size={14} aria-hidden="true" className="hidden min-[1600px]:inline-block mr-1" />{tStudio(lang, 'modeNotes')}
           </button>
         </div>
 

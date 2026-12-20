@@ -1,3 +1,4 @@
+import hashlib
 import re
 from pathlib import Path
 from mkdocs.plugins import event_priority
@@ -7,6 +8,7 @@ _FRONTMATTER_RE = re.compile(r'^---\r?\n([\s\S]*?)\r?\n---')
 _HIDDEN_FLAG_RE = re.compile(r'^hidden:\s*(true|yes|1)\s*(?:#.*)?$', re.IGNORECASE | re.MULTILINE)
 _CS2_MD_URI_RE = re.compile(r'^(?:en/)?cs2/([a-z0-9-]+)\.md$')
 _HIDDEN_CS2_SLUGS: set[str] = set()
+_ASSET_VERSIONS: dict[str, str] = {}
 
 
 def _extract_hidden_cs2_slugs(docs_dir: Path) -> set[str]:
@@ -63,6 +65,11 @@ def _prune_hidden_nav(nav_items, hidden_slugs: set[str]):
 def on_config(config):
     global _HIDDEN_CS2_SLUGS
     docs_dir = Path(config['docs_dir'])
+    _ASSET_VERSIONS.clear()
+    for name in ('javascripts/cs2-motion.js', 'javascripts/cs2-tactics-embed.js', 'stylesheets/cs2-site-theme.css'):
+        asset = docs_dir / name
+        if asset.is_file():
+            _ASSET_VERSIONS[name] = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
     _HIDDEN_CS2_SLUGS = _extract_hidden_cs2_slugs(docs_dir)
     if _HIDDEN_CS2_SLUGS and config.get('nav'):
         config['nav'] = _prune_hidden_nav(config['nav'], _HIDDEN_CS2_SLUGS)
@@ -327,6 +334,8 @@ def _rewrite_en_toc_and_chrome(html: str) -> str:
 
 
 def on_post_page(output: str, **kwargs) -> str:
+    for name, version in _ASSET_VERSIONS.items():
+        output = output.replace(name + '"', f'{name}?v={version}"')
     page = kwargs.get('page')
     url = getattr(page, 'url', '') or ''
     is_en = url == 'en/' or url.startswith('en/')

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -159,30 +160,54 @@ export function removeNavEntry(ymlText, slug) {
   return next.join('\n');
 }
 
-async function listNotesFromDisk(cs2DocsDir) {
+async function replaceDocument(file, content) {
+  const temporary = file + '.' + crypto.randomUUID() + '.tmp';
+  try {
+    await fs.writeFile(temporary, content, { flag: 'wx' });
+    await fs.rename(temporary, file);
+  } finally {
+    await fs.unlink(temporary).catch(() => {});
+  }
+}
+
+async function listNotesFromDisk(cs2DocsDir, cache) {
   await fs.mkdir(cs2DocsDir, { recursive: true });
   const entries = await fs.readdir(cs2DocsDir, { withFileTypes: true });
   const notes = [];
+  const current = new Set();
   for (const ent of entries) {
     if (!ent.isFile() || !ent.name.endsWith('.md')) continue;
     const slug = ent.name.slice(0, -3);
     if (RESERVED_SLUGS.has(slug)) continue;
     const fullPath = path.join(cs2DocsDir, ent.name);
-    const [content, stat] = await Promise.all([fs.readFile(fullPath, 'utf8'), fs.stat(fullPath)]);
+    current.add(slug);
+    const stat = await fs.stat(fullPath);
+    const version = [stat.ino, stat.ctimeMs, stat.mtimeMs, stat.size].join('/');
+    const cached = cache.get(slug);
+    if (cached?.version === version) {
+      notes.push(cached.note);
+      continue;
+    }
+    const content = await fs.readFile(fullPath, 'utf8');
     const meta = parseFrontmatterMeta(content, slug);
-    notes.push({
+    const note = {
       slug,
       ...meta,
       url: `cs2/${slug}/`,
       updatedAt: stat.mtime.toISOString(),
       content,
-    });
+    };
+    cache.set(slug, { version, note });
+    notes.push(note);
+  }
+  for (const slug of cache.keys()) {
+    if (!current.has(slug)) cache.delete(slug);
   }
   return notes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-async function syncManifestAndRaw(docsDir, cs2DocsDir) {
-  const notes = await listNotesFromDisk(cs2DocsDir);
+async function syncManifestAndRaw(docsDir, cs2DocsDir, cache) {
+  const notes = await listNotesFromDisk(cs2DocsDir, cache);
   const assetsDir = path.join(docsDir, 'assets');
   const rawDir = path.join(assetsDir, 'notes-raw');
   await fs.mkdir(rawDir, { recursive: true });
@@ -192,7 +217,10 @@ async function syncManifestAndRaw(docsDir, cs2DocsDir) {
   await fs.writeFile(path.join(assetsDir, 'cs2-notes-capabilities.json'), JSON.stringify({ syncApi: true }, null, 2), 'utf8');
 
   for (const note of notes) {
-    await fs.writeFile(path.join(rawDir, `${note.slug}.txt`), note.content, 'utf8');
+    const cached = cache.get(note.slug);
+    if (cached?.rawSynced && cached.note === note) continue;
+    await replaceDocument(path.join(rawDir, note.slug + '.txt'), note.content);
+    if (cached?.note === note) cached.rawSynced = true;
   }
 
   // Remove stale raw files
@@ -239,6 +267,17 @@ export function createNotesSyncServer(config = {}) {
   const token = config.token ?? process.env.NOTES_SYNC_TOKEN ?? '';
   const skipBuild = Boolean(config.skipBuild ?? process.env.SKIP_MKDOCS_BUILD === '1');
 
+  const cache = new Map();
+  let writes = Promise.resolve();
+  // Acquire only after reading the body. Slow clients never hold the writer lock.
+  async function acquireWriter() {
+    const previous = writes;
+    let release;
+    writes = new Promise(resolve => { release = resolve; });
+    await previous;
+    return release;
+  }
+
   let buildQueue = Promise.resolve({ rebuilt: false });
   function queueMkdocsBuild() {
     if (skipBuild) return Promise.resolve({ rebuilt: false });
@@ -266,7 +305,12 @@ export function createNotesSyncServer(config = {}) {
         // Atomic swap so live requests never see missing index.html / 404 mid-rebuild
         const hadSite = await fs.stat(siteDir).then((s) => s.isDirectory()).catch(() => false);
         if (hadSite) await fs.rename(siteDir, prevDir);
-        await fs.rename(stagingDir, siteDir);
+        try {
+          await fs.rename(stagingDir, siteDir);
+        } catch (error) {
+          if (hadSite) await fs.rename(prevDir, siteDir);
+          throw error;
+        }
         if (hadSite) await fs.rm(prevDir, { recursive: true, force: true }).catch(() => {});
         return { rebuilt: true };
       });
@@ -291,6 +335,7 @@ export function createNotesSyncServer(config = {}) {
   }
 
   return http.createServer(async (req, res) => {
+    let release;
     try {
       const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
       const pathname = urlObj.pathname;
@@ -377,7 +422,7 @@ export function createNotesSyncServer(config = {}) {
       }
 
       if (req.method === 'GET' && pathname === '/api/notes') {
-        const notes = await listNotesFromDisk(cs2DocsDir);
+        const notes = await listNotesFromDisk(cs2DocsDir, cache);
         return sendJson(res, 200, { ok: true, notes });
       }
 
@@ -389,7 +434,7 @@ export function createNotesSyncServer(config = {}) {
         if (!body || !Array.isArray(body.actors)) return sendJson(res, 400, { error: '战术 JSON 缺少 actors 字段' });
         const stratsDir = path.join(docsDir, 'assets', 'strats');
         await fs.mkdir(stratsDir, { recursive: true });
-        await fs.writeFile(path.join(stratsDir, `${stratId}.strat.json`), JSON.stringify(body, null, 2), 'utf8');
+        await replaceDocument(path.join(stratsDir, `${stratId}.strat.json`), JSON.stringify(body, null, 2));
         return sendJson(res, 200, { ok: true, id: stratId });
       }
 
@@ -404,6 +449,7 @@ export function createNotesSyncServer(config = {}) {
           return sendJson(res, 400, { error: '禁止修改核心系统页面或非法文件名' });
         }
         const body = await readJsonBody(req);
+        release = await acquireWriter();
         if (typeof body?.hidden !== 'boolean') {
           return sendJson(res, 400, { error: '缺少布尔字段 hidden' });
         }
@@ -413,7 +459,7 @@ export function createNotesSyncServer(config = {}) {
           return sendJson(res, 404, { error: '笔记不存在' });
         }
         const nextContent = setFrontmatterHidden(existing, body.hidden);
-        await fs.writeFile(filePath, nextContent, 'utf8');
+        await replaceDocument(filePath, nextContent);
         const meta = parseFrontmatterMeta(nextContent, visSlug);
         try {
           const curYml = await fs.readFile(mkdocsYmlPath, 'utf8');
@@ -424,8 +470,9 @@ export function createNotesSyncServer(config = {}) {
         } catch (err) {
           console.error('[notes-sync] mkdocs.yml visibility update warning:', err.message);
         }
-        await syncManifestAndRaw(docsDir, cs2DocsDir);
+        await syncManifestAndRaw(docsDir, cs2DocsDir, cache);
         const buildRes = await queueMkdocsBuild();
+        if (buildRes.error) return sendJson(res, 503, { error: '笔记变更已写入，站点构建失败，当前仍显示上一版。请重试同步。' });
         return sendJson(res, 200, {
           ok: true,
           slug: visSlug,
@@ -454,6 +501,7 @@ export function createNotesSyncServer(config = {}) {
         if (!isAuthorized(req)) return sendJson(res, 401, { error: '同步口令无效或缺失' });
         if (!validateSlug(slug)) return sendJson(res, 400, { error: '文件名仅允许小写字母、数字和连字符，且不能覆盖系统页面' });
         const body = await readJsonBody(req);
+        release = await acquireWriter();
         if (!body || typeof body.content !== 'string') return sendJson(res, 400, { error: '缺少 Markdown 正文' });
 
         const finalContent =
@@ -462,7 +510,7 @@ export function createNotesSyncServer(config = {}) {
             : body.content;
 
         await fs.mkdir(cs2DocsDir, { recursive: true });
-        await fs.writeFile(path.join(cs2DocsDir, `${slug}.md`), finalContent, 'utf8');
+        await replaceDocument(path.join(cs2DocsDir, `${slug}.md`), finalContent);
 
         const meta = parseFrontmatterMeta(finalContent, slug);
         const finalTitle = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : meta.title;
@@ -476,8 +524,9 @@ export function createNotesSyncServer(config = {}) {
           console.error('[notes-sync] mkdocs.yml nav update warning:', err.message);
         }
 
-        await syncManifestAndRaw(docsDir, cs2DocsDir);
+        await syncManifestAndRaw(docsDir, cs2DocsDir, cache);
         const buildRes = await queueMkdocsBuild();
+        if (buildRes.error) return sendJson(res, 503, { error: '笔记变更已写入，站点构建失败，当前仍显示上一版。请重试同步。' });
         return sendJson(res, 200, {
           ok: true,
           slug,
@@ -491,7 +540,10 @@ export function createNotesSyncServer(config = {}) {
         if (!isAuthorized(req)) return sendJson(res, 401, { error: '同步口令无效或缺失' });
         if (!validateSlug(slug)) return sendJson(res, 400, { error: '禁止删除核心系统页面或非法文件名' });
 
-        await fs.unlink(path.join(cs2DocsDir, `${slug}.md`)).catch(() => {});
+        release = await acquireWriter();
+        await fs.unlink(path.join(cs2DocsDir, `${slug}.md`)).catch(err => {
+          if (err.code !== 'ENOENT') throw err;
+        });
         try {
           const curYml = await fs.readFile(mkdocsYmlPath, 'utf8');
           const nextYml = removeNavEntry(curYml, slug);
@@ -500,8 +552,9 @@ export function createNotesSyncServer(config = {}) {
           // ignore
         }
 
-        await syncManifestAndRaw(docsDir, cs2DocsDir);
+        await syncManifestAndRaw(docsDir, cs2DocsDir, cache);
         const buildRes = await queueMkdocsBuild();
+        if (buildRes.error) return sendJson(res, 503, { error: '笔记变更已写入，站点构建失败，当前仍显示上一版。请重试同步。' });
         return sendJson(res, 200, { ok: true, slug, rebuilt: buildRes.rebuilt });
       }
 
@@ -509,6 +562,8 @@ export function createNotesSyncServer(config = {}) {
     } catch (err) {
       const status = err?.status || 500;
       return sendJson(res, status, { error: err?.message || 'Internal Server Error' });
+    } finally {
+      release?.();
     }
   });
 }

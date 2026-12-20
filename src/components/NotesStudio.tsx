@@ -7,6 +7,7 @@ import { Placeholder } from '@tiptap/extensions';
 import ImageExtension from '@tiptap/extension-image';
 import Highlight from '@tiptap/extension-highlight';
 import {
+  CircleAlert,
   Bold,
   BookOpen,
   Check,
@@ -61,6 +62,7 @@ import {
   probeSyncServer,
   RESERVED_NOTE_SLUGS,
   saveAndSyncNote,
+  updateNoteMarkdown,
   setFrontmatterHidden,
   setStoredSyncToken,
   slugifyNoteId,
@@ -157,6 +159,10 @@ export const NotesStudio: React.FC = () => {
   const paperScrollRef = useRef<HTMLDivElement>(null);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
   const suppressEditorPushRef = useRef(false);
+  const savingRef = useRef(false);
+  const loadSequence = useRef(0);
+  const draft = useRef({ markdown, dirty, activeSlug, title, slugInput, mapFilter, noteHidden });
+  draft.current = { markdown, dirty, activeSlug, title, slugInput, mapFilter, noteHidden };
   const titleRef = useRef(title);
   const mapFilterRef = useRef(mapFilter);
   const noteHiddenRef = useRef(noteHidden);
@@ -260,16 +266,9 @@ export const NotesStudio: React.FC = () => {
     onUpdate: ({ editor: ed }) => {
       rebuildOutline(ed);
       const bodyMd = editorHtmlToMarkdown(ed.getHTML());
-      const parsed = parseFrontmatter(markdownRef.current || '');
-      const fullMd = buildNoteMarkdown(
-        {
-          title: titleRef.current,
-          map: mapFilterRef.current,
-          tags: parsed.tags,
-          hidden: noteHiddenRef.current,
-        },
-        bodyMd
-      );
+      const fullMd = updateNoteMarkdown(markdownRef.current, {
+        title: titleRef.current, map: mapFilterRef.current, hidden: noteHiddenRef.current,
+      }, bodyMd);
       suppressEditorPushRef.current = true;
       setMarkdown(fullMd);
       setDirty(true);
@@ -315,13 +314,15 @@ export const NotesStudio: React.FC = () => {
 
   const refreshNotesList = useCallback(
     async (preferSlug?: string) => {
+      const sequence = ++loadSequence.current;
       const [health, loaded] = await Promise.all([probeSyncServer(), loadAllNotes()]);
+      if (sequence !== loadSequence.current) return;
       setServerOnline(health.online || loaded.serverOnline);
       setAuthRequired(health.authRequired);
       setNotes(loaded.notes);
 
       const targetSlug = preferSlug || initialNoteSlug;
-      if (targetSlug) {
+      if (targetSlug && !draft.current.dirty) {
         const hit = loaded.notes.find((n) => n.slug === targetSlug);
         if (hit) {
           selectNoteDoc(hit);
@@ -329,17 +330,17 @@ export const NotesStudio: React.FC = () => {
           return;
         }
       }
-      if (!dirty && loaded.notes.length > 0 && !markdown) {
+      if (!draft.current.dirty && loaded.notes.length > 0 && !draft.current.markdown) {
         selectNoteDoc(loaded.notes[0]);
       }
     },
-    [dirty, initialNoteSlug, markdown, selectNoteDoc, setInitialNoteSlug]
+    [initialNoteSlug, selectNoteDoc, setInitialNoteSlug]
   );
 
   useEffect(() => {
-    refreshNotesList();
-    void refreshImageGallery();
-  }, [refreshNotesList, refreshImageGallery]);
+    void refreshNotesList();
+    return () => { loadSequence.current++; };
+  }, [refreshNotesList]);
 
   useEffect(() => {
     const nextView = initialNoteView || 'wysiwyg';
@@ -487,28 +488,15 @@ export const NotesStudio: React.FC = () => {
   );
 
   const handleSave = useCallback(async () => {
+    if (savingRef.current) return;
     const cleanSlug = slugifyNoteId(slugInput || title);
-    setSlugInput(cleanSlug);
     const finalTitle = title.trim() || cleanSlug;
-
-    let currentMd = markdown;
-    if (viewMode !== 'source' && editor) {
-      const parsed = parseFrontmatter(markdown);
-      currentMd = buildNoteMarkdown(
-        { title: finalTitle, map: mapFilter, tags: parsed.tags, hidden: noteHidden },
-        editorHtmlToMarkdown(editor.getHTML())
-      );
-    } else if (/^---\n/.test(currentMd)) {
-      currentMd = setFrontmatterHidden(
-        currentMd
-          .replace(/^title:\s*.+$/m, `title: ${finalTitle}`)
-          .replace(/^map:\s*.+$/m, mapFilter === 'general' ? '' : `map: ${mapFilter}`),
-        noteHidden
-      );
-    } else {
-      currentMd = buildNoteMarkdown({ title: finalTitle, map: mapFilter, hidden: noteHidden }, currentMd);
-    }
-
+    const snapshot = draft.current;
+    const currentMd = updateNoteMarkdown(markdown,
+      { title: finalTitle, map: mapFilter, hidden: noteHidden },
+      parseFrontmatter(markdown).body
+    );
+    savingRef.current = true;
     setSaving(true);
     const doc: TacticalNoteDoc = {
       slug: cleanSlug,
@@ -525,7 +513,10 @@ export const NotesStudio: React.FC = () => {
 
     const customStrat =
       activeStrat && !BUILTIN_STRAT_IDS.has(activeStrat.id) ? activeStrat : null;
-    const res = await saveAndSyncNote(doc, { customStrat });
+    const res = await saveAndSyncNote(doc, { customStrat }).catch((error: Error) => ({
+      ok: false, syncedTo: 'local', error: error.message,
+    }));
+    savingRef.current = false;
     setSaving(false);
 
     if (!res.ok) {
@@ -533,11 +524,21 @@ export const NotesStudio: React.FC = () => {
       return;
     }
 
-    suppressEditorPushRef.current = true;
-    setMarkdown(currentMd);
-    setActiveSlug(cleanSlug);
-    setDirty(false);
-    await refreshNotesList(cleanSlug);
+    const latest = draft.current;
+    const unchanged = (Object.keys(snapshot) as (keyof typeof snapshot)[])
+      .every(key => latest[key] === snapshot[key]);
+    if (unchanged) {
+      suppressEditorPushRef.current = markdown !== currentMd;
+      setMarkdown(currentMd);
+      setActiveSlug(cleanSlug);
+      setSlugInput(cleanSlug);
+      setDirty(false);
+    }
+    await refreshNotesList();
+    if (!unchanged) {
+      setStatusMsg({ kind: 'ok', text: lang === 'en' ? 'Previous revision saved' : '已保存提交时的版本' });
+      return;
+    }
     setStatusMsg({
       kind: 'ok',
       text: noteHidden
@@ -1174,8 +1175,8 @@ export const NotesStudio: React.FC = () => {
             >
               {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
               <span>
-                {tStudio(lang, 'saveSync')}
-                {dirty ? '*' : ''}
+                {saving ? (lang === 'en' ? 'Saving…' : '正在保存…') : tStudio(lang, 'saveSync')}
+                {dirty && !saving && <span className="ml-1" title={lang === 'en' ? 'Unsaved changes' : '有未保存修改'}>●</span>}
               </span>
             </button>
 
@@ -1574,14 +1575,18 @@ export const NotesStudio: React.FC = () => {
             <span className="font-mono-num">{activeSlug}.md</span>
             <span>·</span>
             <span>{outline.length} {tStudio(lang, 'chaptersUnit')}</span>
-            {statusMsg && (
+            {dirty && !saving && statusMsg?.kind !== 'err' && (
+              <span className="text-[var(--accent)]">{lang === 'en' ? 'Unsaved changes' : '尚未保存'}</span>
+            )}
+            {statusMsg && (!dirty || statusMsg.kind === 'err') && (
               <span
+                role="status"
                 data-testid="notes-status-banner"
                 className={`flex items-center gap-1 font-medium ${
                   statusMsg.kind === 'err' ? 'text-[var(--danger)]' : 'text-[#30A46C]'
                 }`}
               >
-                <Check className="w-3 h-3" />
+                {statusMsg.kind === 'err' ? <CircleAlert size={13} /> : <Check size={13} />}
                 {statusMsg.text}
               </span>
             )}

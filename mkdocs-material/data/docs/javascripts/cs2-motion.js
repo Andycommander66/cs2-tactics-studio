@@ -1170,7 +1170,7 @@
             return (
               '<a class="cs2-map-card" href="' + escapeHtml(n.href) + '" data-synced-slug="' + escapeHtml(n.slug) + '">' +
                 '<div class="cs2-map-banner">' +
-                  '<img class="cs2-map-banner-bg" src="' + resolveSiteRoot('apps/cs2-tactics/maps/vector/' + assetMap + '_vector.png') + '" alt="' + escapeHtml(mapTitle) + '" />' +
+                  '<img class="cs2-map-banner-bg" loading="lazy" decoding="async" src="' + resolveSiteRoot('apps/cs2-tactics/maps/vector/' + assetMap + '_vector.png') + '" alt="' + escapeHtml(mapTitle) + '" />' +
                   '<span class="cs2-map-badge-chip">' + chip + '</span>' +
                 '</div>' +
                 '<div class="cs2-map-body">' +
@@ -1178,7 +1178,7 @@
                     '<img class="cs2-map-icon" src="' + resolveSiteRoot('apps/cs2-tactics/maps/icons/' + assetMap + '.png') + '" alt="" />' +
                     '<div>' +
                       '<div class="cs2-map-title">' + escapeHtml(n.title) + '</div>' +
-                      '<div class="cs2-map-sub">' + escapeHtml(mapTitle) + ' · ' + escapeHtml(n.slug) + '.md</div>' +
+                      '<div class="cs2-map-sub">' + escapeHtml(mapTitle) + '</div>' +
                     '</div>' +
                   '</div>' +
                   '<p class="cs2-map-desc">' + escapeHtml(n.summary) + '</p>' +
@@ -1200,6 +1200,75 @@
       renderSyncedHubSection();
     }
 
+    // Filter both the original hand-authored cards and synced playbooks.
+    var filterHub = function () {};
+    if (syncedRoot && syncedRoot.parentElement) {
+      var hub = syncedRoot.parentElement;
+      var firstGrid = hub.querySelector('.cs2-map-grid') || syncedRoot;
+      var bar = document.createElement('div');
+      bar.className = 'cs2-library-tools';
+      var placeholder = isEnRoute ? 'Search map, tactic or callout' : '搜索地图、战术或点位';
+      bar.innerHTML =
+        '<input type="search" aria-label="' + placeholder + '" placeholder="' + placeholder + '">' +
+        '<select aria-label="' + (isEnRoute ? 'Map' : '地图') + '"></select>' +
+        '<output aria-live="polite"></output>' +
+        '<button type="button">' + (isEnRoute ? 'Reset' : '重置') + '</button>';
+      var heading = firstGrid.previousElementSibling;
+      hub.insertBefore(bar, heading && heading.tagName === 'H2' ? heading : firstGrid);
+      var search = bar.querySelector('input');
+      var mapChoice = bar.querySelector('select');
+      var total = bar.querySelector('output');
+      var reset = bar.querySelector('button');
+      var lastOptions = '';
+      filterHub = function () {
+        var bySlug = new Map(getMergedNotes().map(function (n) { return [n.slug, n]; }));
+        var cards = Array.from(hub.querySelectorAll('.cs2-map-grid .cs2-map-card'));
+        var maps = new Set();
+        var matches = 0;
+        var query = search.value.trim().toLowerCase().split(/\s+/);
+        var visible = cards.filter(function (card) { return card.style.display !== 'none'; });
+        visible.forEach(function (card) {
+          var slug = card.dataset.syncedSlug || new URL(card.href).pathname.split('/').filter(Boolean).pop();
+          var note = bySlug.get(slug);
+          var key = note ? note.map : 'de_' + slug;
+          card.dataset.map = key;
+          maps.add(key);
+        });
+        var options = Array.from(maps).sort().join(',');
+        if (lastOptions !== options || !mapChoice.options.length) {
+          lastOptions = options;
+          var selected = mapChoice.value;
+          mapChoice.replaceChildren(new Option(isEnRoute ? 'All maps' : '全部地图', ''));
+          Array.from(maps).sort().forEach(function (key) {
+            mapChoice.add(new Option(MAP_LABELS[key] || key, key));
+          });
+          if (maps.has(selected)) mapChoice.value = selected;
+        }
+        visible.forEach(function (card) {
+          var text = (card.textContent + ' ' + card.dataset.map).toLowerCase();
+          card.hidden = Boolean(mapChoice.value && mapChoice.value !== card.dataset.map) ||
+            !query.every(function (word) { return text.includes(word); });
+          if (!card.hidden) matches++;
+        });
+        hub.querySelectorAll('.cs2-map-grid').forEach(function (grid) {
+          var empty = !visible.some(function (card) { return grid.contains(card) && !card.hidden; });
+          grid.hidden = empty;
+          var title = grid.previousElementSibling;
+          if (title && title.tagName === 'H2') title.hidden = empty;
+        });
+        total.textContent = matches ? matches + (isEnRoute ? ' results' : ' 篇战术') :
+          (isEnRoute ? 'No matches' : '未找到匹配战术');
+        reset.disabled = !search.value && !mapChoice.value;
+      };
+      search.oninput = mapChoice.onchange = filterHub;
+      reset.onclick = function () {
+        search.value = mapChoice.value = '';
+        filterHub();
+        search.focus();
+      };
+      cleanups.push(function () { bar.remove(); });
+    }
+
     // Fetch latest static manifest asynchronously & listen for real-time sync broadcasts
     var fetchManifestAndRefresh = function () {
       var request = ++manifestRequest;
@@ -1214,6 +1283,7 @@
               renderHoverMenu();
               renderSyncedHubSection();
               applySidebarAndHubVisibility();
+              filterHub();
             }
           })
           .catch(function () {});
@@ -1225,12 +1295,14 @@
       renderHoverMenu();
       renderSyncedHubSection();
       applySidebarAndHubVisibility();
+      filterHub();
       if (refetchManifest) {
         fetchManifestAndRefresh();
       }
     };
 
     applySidebarAndHubVisibility();
+    filterHub();
     fetchManifestAndRefresh();
 
     var bc = null;

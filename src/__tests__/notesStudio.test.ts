@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildNoteMarkdown,
+  updateNoteMarkdown,
   buildStratEmbedMarkdown,
   extractNoteSummary,
   isValidNoteSlug,
@@ -357,4 +358,18 @@ describe('Note Hide / Unhide Visibility Lifecycle', () => {
       await fs.rm(tmpRoot, { recursive: true, force: true });
     }
   });
+});
+
+it('keeps custom frontmatter, inline tags and legacy embed markup on save', () => {
+  const original = [
+    '---', 'title: Dust2', 'map: de_dust2', 'tags: [cs2, team]', 'comments: true',
+    'extra:', '  author: club', '---', '', '<div class="cs2-tactics-embed" data-t="22"></div>',
+  ].join('\r\n');
+  const saved = updateNoteMarkdown(original, { title: 'Dust2', map: 'de_dust2', hidden: true },
+    parseFrontmatter(original).body);
+  expect(saved).toContain('extra:\n  author: club');
+  expect(saved).toContain('tags: [cs2, team]');
+  expect(saved).toContain('comments: true');
+  expect(parseFrontmatter(saved).body).toBe(parseFrontmatter(original).body);
+  expect(parseFrontmatterMeta(saved).hidden).toBe(true);
 });

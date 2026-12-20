@@ -138,6 +138,27 @@ export function parseFrontmatter(raw: string, fallbackSlug = 'note'): ParsedFron
   return { title, tags, map, hidden, body };
 }
 
+// Keep custom frontmatter (including nested keys and inline tag arrays) intact.
+export function updateNoteMarkdown(
+  original: string,
+  meta: { title: string; map: NoteMapFilter; hidden: boolean },
+  body: string
+): string {
+  const match = original.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+  if (!match) return buildNoteMarkdown(meta, body);
+  let header = match[1];
+  const previous = parseFrontmatter(original);
+  if (previous.title !== meta.title || !/^title:/m.test(header)) {
+    const line = 'title: ' + JSON.stringify(meta.title.trim());
+    header = /^title:/m.test(header) ? header.replace(/^title:.*$/m, () => line) : line + '\n' + header;
+  }
+  if (previous.map !== meta.map) {
+    const line = 'map: ' + meta.map;
+    header = /^map:/m.test(header) ? header.replace(/^map:.*$/m, line) : header + '\n' + line;
+  }
+  return setFrontmatterHidden('---\n' + header + '\n---\n\n' + body, meta.hidden);
+}
+
 export function buildNoteMarkdown(
   meta: { title: string; map: NoteMapFilter; tags?: string[]; hidden?: boolean },
   body: string
@@ -521,11 +542,14 @@ export async function saveAndSyncNote(
       if (token) headers['X-Notes-Token'] = token;
 
       if (options?.customStrat) {
-        await fetch(`/api/notes/strat/${encodeURIComponent(options.customStrat.id)}`, {
+        const upload = await fetch(`/api/notes/strat/${encodeURIComponent(options.customStrat.id)}`, {
           method: 'PUT',
           headers,
           body: JSON.stringify(options.customStrat),
         });
+        if (!upload.ok) {
+          return { ok: false, syncedTo: 'local', error: '战术板同步失败 (HTTP ' + upload.status + ')' };
+        }
       }
 
       const res = await fetch(`/api/notes/${encodeURIComponent(normalizedSlug)}`, {

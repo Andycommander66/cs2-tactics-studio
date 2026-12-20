@@ -1687,3 +1687,60 @@ html.cs2-lang-switching .md-main {
     font-size: 0.72rem;
   }
 }
+
+/* Library controls share the card grid's available width. */
+.cs2-library-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem;
+  margin: 1rem 0;
+  border: 1px solid var(--cs2-border);
+  background: var(--md-default-bg-color--light);
+  border-radius: .7rem;
+  font-size: .72rem;
+}
+.cs2-library-tools :is(input,select,button) {
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--cs2-border);
+  color: var(--md-default-fg-color);
+  border-radius: .4rem;
+  min-height: 2rem;
+  padding: .3rem .65rem;
+  font: inherit;
+}
+.cs2-library-tools input { flex: 1 1 12rem; min-width: 0; }
+.cs2-library-tools output { color: var(--md-default-fg-color--light); margin-inline: .25rem; }
+.cs2-library-tools button:disabled { opacity: .5; }
+.cs2-library-tools button:enabled:hover { color: var(--cs2-accent); cursor: pointer; }
+.cs2-library-tools :focus-visible, .cs2-map-card:focus-visible {
+  outline: 2px solid var(--cs2-accent);
+  outline-offset: 2px;
+}
+.cs2-map-grid[hidden], .cs2-map-card[hidden] { display: none !important; }
+.cs2-map-grid .cs2-map-card { border-radius: .72rem; }
+.cs2-map-grid .cs2-map-banner {
+  height: clamp(106px, 10vw, 150px);
+  background: #171a20;
+}
+.cs2-map-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(160deg,transparent 45%,rgba(8,12,20,.52));
+}
+.cs2-map-grid .cs2-map-badge-chip { z-index: 1; border-radius: 1rem; }
+.cs2-map-grid .cs2-map-title { line-height: 1.4; text-wrap: balance; }
+.cs2-map-grid .cs2-map-body { flex: 1; display: flex; flex-direction: column; }
+.cs2-map-grid .cs2-map-footer { margin-top: auto; padding-top: .55rem; }
+.cs2-hero-wrap--compact {
+  border-inline-start: 3px solid var(--cs2-accent);
+  padding-inline-start: clamp(.75rem, 2vw, 1.35rem);
+}
+@media (max-width: 600px) {
+  .cs2-library-tools input { flex-basis: 100%; }
+  .cs2-library-tools select { flex: 1; }
+  .cs2-library-tools { gap: .35rem; }
+}
