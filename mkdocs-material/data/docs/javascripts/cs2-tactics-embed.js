@@ -58,7 +58,8 @@
     var frames = [];
     var timers = [];
 
-    containers.forEach(function (el) {
+    function mount(el) {
+      if (el.querySelector('iframe') || el.closest('details:not([open])')) return;
       var height = el.getAttribute('data-height') || '640px';
       var lang = detectPageLang(el);
       el.style.height = height;
@@ -85,6 +86,40 @@
       el.appendChild(loader);
       el.appendChild(iframe);
       frames.push({ container: el, iframe: iframe, loader: loader });
+    }
+
+    // Collapsed playbook rounds must not boot a full React app each.
+    var nearby = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) mount(entry.target);
+      });
+    }, { rootMargin: '240px 0px' });
+    function onToggle(event) {
+      var details = event.target;
+      if (details.tagName !== 'DETAILS') return;
+      details.querySelectorAll('.cs2-tactics-embed').forEach(function (el) {
+        if (details.open) {
+          if (!nearby) mount(el);
+          else {
+            nearby.unobserve(el);
+            nearby.observe(el);
+          }
+          return;
+        }
+        // Only dispose read-only presentations. Preserve editable workbench state.
+        if (el.dataset.present !== '1') return;
+        frames = frames.filter(function (item) {
+          if (item.container !== el) return true;
+          item.iframe.remove();
+          return false;
+        });
+      });
+    }
+    document.addEventListener('toggle', onToggle, true);
+    containers.forEach(function (el) {
+      el.style.height = el.getAttribute('data-height') || '640px';
+      if (nearby) nearby.observe(el);
+      else mount(el);
     });
 
     function broadcastTheme() {
@@ -114,7 +149,7 @@
 
       if (ev.data.type === 'cs2-tactics:ready') {
         hideLoader(matched.loader);
-        broadcastTheme();
+        matched.iframe.contentWindow.postMessage({ type: 'cs2-tactics:theme', theme: currentScheme() }, '*');
         try {
           matched.iframe.contentWindow.postMessage(
             { type: 'cs2-tactics:fullscreen-state', active: document.fullscreenElement === matched.container },
@@ -148,6 +183,9 @@
     activeCleanup = function () {
       timers.forEach(function (t) { window.clearTimeout(t); });
       observer.disconnect();
+      if (nearby) nearby.disconnect();
+      document.removeEventListener('toggle', onToggle, true);
+      frames.forEach(function (item) { item.iframe.remove(); });
       window.removeEventListener('message', onMessage);
       document.removeEventListener('fullscreenchange', onFsChange);
     };

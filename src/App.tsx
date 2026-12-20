@@ -12,7 +12,7 @@ import { TacticalCanvas, type TacticalCanvasHandle } from './components/Tactical
 import { TeamHud } from './components/TeamHud';
 import { TopBar } from './components/TopBar';
 import { CanvasRecorder, downloadBlob } from './engine/Recorder';
-import { interpolateRoundPlayers, type InterpolatedPlayer } from './engine/ReplayRenderer';
+import { interpolateRoundPlayers } from './engine/ReplayRenderer';
 import { useStudioStore } from './store/useStudioStore';
 import type { GrenadeType, ReplayDemo } from './types/replay';
 import type { StratDocument } from './types/strat';
@@ -40,6 +40,7 @@ export function App() {
 
   const mode = useStudioStore((s) => s.mode);
   const demos = useStudioStore((s) => s.demos);
+  const statsOpen = useStudioStore((s) => s.statsDrawerOpen);
   const activeDemoId = useStudioStore((s) => s.activeDemoId);
   const selectedRoundIdx = useStudioStore((s) => s.selectedRoundIdx);
   const replayCurrentTick = useStudioStore((s) => s.replayCurrentTick);
@@ -78,7 +79,7 @@ export function App() {
     if (next && isCompact) setLeftPanelOpen(false);
   }, [rightPanelOpen, isCompact, setLeftPanelOpen, setRightPanelOpen]);
 
-  const [hudPlayers, setHudPlayers] = useState<InterpolatedPlayer[]>([]);
+
   const [activeUtilityType, setActiveUtilityType] = useState<GrenadeType>('smoke');
   const [lightboxImg, setLightboxImg] = useState<{ url: string; title: string } | null>(null);
 
@@ -103,12 +104,11 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [theme]);
 
-  // Update HUD players whenever round or seek tick changes
-  useEffect(() => {
-    if (mode === 'replay' && activeDemo && activeRound) {
-      setHudPlayers(interpolateRoundPlayers(activeDemo, activeRound, replayCurrentTick));
-    }
-  }, [mode, activeDemo, activeRound, replayCurrentTick]);
+  const hudPlayers = useMemo(
+    () => mode === 'replay' && activeDemo && activeRound
+      ? interpolateRoundPlayers(activeDemo, activeRound, replayCurrentTick) : [],
+    [mode, activeDemo, activeRound, replayCurrentTick]
+  );
 
   // Compute K/A/D up to currentTick for OB TeamHud
   const { killsByPlayer, deathsByPlayer, assistsByPlayer } = useMemo(() => {
@@ -423,9 +423,8 @@ export function App() {
             activeRound={activeRound}
             activeStrat={activeStrat}
             activeUtilityType={activeUtilityType}
-            onPlayersSample={(players) => setHudPlayers(players)}
-            onReplayTickUi={(t) => setReplayCurrentTick(t)}
-            onStratTimeUi={(t) => setStratCurrentTime(t)}
+            onReplayTickUi={setReplayCurrentTick}
+            onStratTimeUi={setStratCurrentTime}
             onDropFiles={handleImportFiles}
             onOpenLineupLightbox={(url, title) => setLightboxImg({ url, title })}
           />
@@ -604,7 +603,7 @@ export function App() {
       <Suspense fallback={null}>
         <ShortcutsModal />
         <ExportModal />
-        <MatchStatsDrawer demo={activeDemo} />
+        {statsOpen && <MatchStatsDrawer demo={activeDemo} />}
       </Suspense>
     </div>
   );

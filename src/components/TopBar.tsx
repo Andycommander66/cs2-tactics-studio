@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   Crosshair,
+  Radar,
   Eye,
   Flame,
   FolderOpen,
@@ -42,6 +43,9 @@ interface TopBarProps {
   onImportFiles: (files: FileList | File[]) => void;
 }
 
+const Scout = React.lazy(() => import('./Scout'));
+const fromHub = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hub') === '1';
+
 export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -59,6 +63,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
     return () => window.removeEventListener('pointerdown', onDocDown);
   }, [moreOpen]);
 
+  const [scoutOpen, setScoutOpen] = useState(false);
   const mode = useStudioStore((s) => s.mode);
   const setMode = useStudioStore((s) => s.setMode);
   const theme = useStudioStore((s) => s.theme);
@@ -151,12 +156,20 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           )}
         </button>
 
-        <div className={`${isFullscreen ? 'flex' : 'hidden 2xl:flex'} items-center gap-1.5 pr-2 border-r border-[var(--border-subtle)] shrink-0 whitespace-nowrap`}>
-          <div className="w-2 h-2 rounded-xs bg-[#F0B232]" />
-          <span className="font-display text-xs font-bold tracking-wider uppercase text-[var(--text-primary)]">
-            CS2 TAC
-          </span>
-        </div>
+        {fromHub ? (
+          <a href={lang === 'en' ? '/en/cs2/' : '/cs2/'} target="_top"
+            className="shrink-0 px-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            data-testid="hub-link">
+            ← CS2<span className="hidden sm:inline">{lang === 'en' ? ' Hub' : ' 总览'}</span>
+          </a>
+        ) : (
+          <div className={`${isFullscreen ? 'flex' : 'hidden 2xl:flex'} items-center gap-1.5 pr-2 border-r border-[var(--border-subtle)] shrink-0 whitespace-nowrap`}>
+            <div className="w-2 h-2 rounded-xs bg-[#F0B232]" />
+            <span className="font-display text-xs font-bold tracking-wider uppercase text-[var(--text-primary)]">
+              CS2 TAC
+            </span>
+          </div>
+        )}
 
         {/* Mode Tabs — ALWAYS visible across all viewports including 390px mobile */}
         <div
@@ -547,6 +560,21 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           </TacticalTooltip>
         </div>
 
+            {mode === 'replay' && activeDemo && (
+              <>
+                <button title="CS-Scout" data-testid="scout-btn" onClick={() => {
+                  useStudioStore.getState().setIsPlaying(false);
+                  setScoutOpen(true);
+                }} className="hidden md:flex items-center gap-1 h-[var(--ctl-h)] px-1.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs">
+                  <Radar className="w-4 h-4 text-sky-400" /><span className={fsTextClass}>Scout</span>
+                </button>
+                {scoutOpen && (
+                  <React.Suspense fallback={null}>
+                    <Scout demo={activeDemo} en={lang === 'en'} close={() => setScoutOpen(false)} />
+                  </React.Suspense>
+                )}
+              </>
+            )}
             {mode === 'replay' && (
               <TacticalTooltip
                 placement="bottom"
@@ -873,6 +901,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                       >
                         <BookOpen className="w-3.5 h-3.5" /> {tStudio(lang, 'writeNote')}
                       </button>
+                      {mode === 'replay' && activeDemo && (
+                        <button className="h-8 rounded border border-[var(--border-default)]" onClick={() => {
+                          useStudioStore.getState().setIsPlaying(false);
+                          setMoreOpen(false);
+                          setScoutOpen(true);
+                        }}>CS-Scout</button>
+                      )}
                       {mode === 'replay' ? (
                         <button
                           type="button"

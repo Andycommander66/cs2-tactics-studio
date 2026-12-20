@@ -90,14 +90,26 @@ To embed an interactive tactical board or demo round inside any Markdown page:
 
 ---
 
+## Round comparison and community lineups
+
+Open **2D Replay → Scout** (More on mobile) to compare rounds from the active demo. Select a player to isolate their tracks, toggle rounds and filter utility. Playback starts at freeze end. Nuke uses a single upper radar for both levels.
+
+The browser integrates the [CS-Scout Canvas player](https://github.com/EytleBB/CS-Scout/tree/07fed50650a83154f0eb8c422974e2fbe62444ad) with Studio’s local demo parser under its [MIT license](public/licenses/CS-Scout.txt). Desktop client monitoring and automatic downloads for 5E and Perfect World remain upstream.
+
+Open the book icon in **Strat Board → CS2Tricks** for 1,555 searchable entries across 11 maps from the [CS2Tricks × NadeKing directory](https://www.cs2tricks.com/nades). The snapshot includes 614 practice commands and links to the original tutorials. Images and videos stay on the source site.
+
+On matching boards, 1,402 entries support approximate 2D routes. Coordinates use median scale and offsets from paired radar and practice positions per map. These previews use Studio’s default flight time and omit actual bounces and floor changes. Verify aim and timing in practice. Cache and Cobblestone lack Studio maps and Vertigo has insufficient calibration data.
+
 ## Verification
 
 ```bash
 npm run typecheck   # TypeScript strict check
-npm run test        # 48 Vitest tests across 11 suites (math, physics, SteamID-free fixture guard, multi-agent skill sync)
+npm run test        # Vitest suites (math, physics, SteamID-free fixture guard, multi-agent skill sync)
 npm run build       # Production Vite bundle
 npm run sync:mkdocs # Sync bundle & notes manifest into MkDocs docs/
 npm run sync:skills # Sync canonical skill across Claude Code / Cursor / Windsurf / Copilot / Roo / Cline / skills/
 ```
+
+With the local MkDocs site running, use `node tools/verify-studio.mjs` for focused checks and `node tools/e2e-verify.mjs` for full browser coverage. Set `BASE_URL` to override `http://127.0.0.1:8000`.
 
 Released under the [MIT License](./LICENSE).

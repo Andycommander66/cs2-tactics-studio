@@ -41,12 +41,20 @@
     return MAP_LABELS[mapId] && mapId !== 'general' ? mapId : 'de_mirage';
   }
 
+  // Search input and map pills re-render repeatedly. Parse drafts once per update,
+  // retaining only the small fields used by the public menu.
+  var draftIndex = null;
   function readLocalCustomNotes() {
+    if (draftIndex) return draftIndex;
     try {
       var raw = window.localStorage ? window.localStorage.getItem(LOCAL_NOTES_KEY) : null;
       if (!raw) return [];
       var arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr.filter(function (n) { return n && n.slug && n.title; }) : [];
+      if (!Array.isArray(arr)) return [];
+      draftIndex = arr.filter(function (n) { return n && n.slug && n.title; }).map(function (n) {
+        return { slug: n.slug, title: n.title, map: n.map, summary: n.summary, hidden: n.hidden, source: n.source };
+      });
+      return draftIndex;
     } catch (e) {
       return [];
     }
@@ -792,10 +800,14 @@
           { slug: 'overpass', title: 'Overpass · 死亡游乐园', map: 'de_overpass', summary: '工地长管爆弹 + 实战回放', isBuiltin: true },
           { slug: 'vertigo', title: 'Vertigo · 陨命大厦', map: 'de_vertigo', summary: '双层 A 坡推进 + 实机回放', isBuiltin: true },
         ];
-    var manifestCache = DEFAULT_MANIFEST.slice();
+    draftIndex = null;
+    var manifestCache = [];
+    var manifestReady = false;
+    var manifestRequest = 0;
+    var lastRefresh = 0;
 
     function getAllMergedNotes() {
-      var mapBySlug = {};
+      var mapBySlug = Object.create(null);
       var ordered = [];
       var hiddenOverrides = readLocalHiddenMap();
       manifestCache.forEach(function (item) {
@@ -813,23 +825,20 @@
           href: resolveCs2(item.slug + '/'),
         };
         if (Object.prototype.hasOwnProperty.call(hiddenOverrides, entry.slug)) {
-          entry.hidden = Boolean(hiddenOverrides[entry.slug]);
+          entry.hidden = entry.hidden || Boolean(hiddenOverrides[entry.slug]);
         }
         mapBySlug[entry.slug] = entry;
         ordered.push(entry);
       });
 
       readLocalCustomNotes().forEach(function (loc) {
+        if (!manifestReady || loc.source === 'server') return;
         if (mapBySlug[loc.slug]) {
           mapBySlug[loc.slug].title = loc.title || mapBySlug[loc.slug].title;
           mapBySlug[loc.slug].map = loc.map || mapBySlug[loc.slug].map;
           mapBySlug[loc.slug].summary = loc.summary || mapBySlug[loc.slug].summary;
-          if (typeof loc.hidden === 'boolean') {
-            mapBySlug[loc.slug].hidden = loc.hidden;
-          }
-          if (Object.prototype.hasOwnProperty.call(hiddenOverrides, loc.slug)) {
-            mapBySlug[loc.slug].hidden = Boolean(hiddenOverrides[loc.slug]);
-          }
+          // Cached drafts cannot unhide a published hidden note.
+          if (loc.hidden && hiddenOverrides[loc.slug] !== false) mapBySlug[loc.slug].hidden = true;
           return;
         }
         var localHidden = Boolean(loc.hidden);
@@ -954,12 +963,6 @@
 
       renderHoverMenu = function () {
         var notes = getMergedNotes();
-        if (countEl) {
-          countEl.textContent = isEnRoute
-            ? (notes.length + ' Notes · 9 Maps')
-            : (notes.length + ' 篇笔记 · 9 张地图');
-        }
-
         // Distinct maps present
         var mapKeys = [];
         var seenMaps = {};
@@ -970,6 +973,10 @@
             mapKeys.push(mk);
           }
         });
+        var mapCount = mapKeys.filter(function (key) { return key !== 'general'; }).length;
+        if (countEl) countEl.textContent = isEnRoute
+          ? notes.length + ' Notes · ' + mapCount + ' Maps'
+          : notes.length + ' 篇笔记 · ' + mapCount + ' 张地图';
         if (hoverState.mapFilter !== 'all' && !seenMaps[hoverState.mapFilter]) {
           hoverState.mapFilter = 'all';
         }
@@ -1055,6 +1062,8 @@
           window.clearTimeout(hideTimer);
           hideTimer = 0;
         }
+        draftIndex = null;
+        if (Date.now() - lastRefresh > 15000) fetchManifestAndRefresh();
         renderHoverMenu();
         positionMenu();
         menuEl.classList.add('is-open');
@@ -1193,11 +1202,14 @@
 
     // Fetch latest static manifest asynchronously & listen for real-time sync broadcasts
     var fetchManifestAndRefresh = function () {
+      var request = ++manifestRequest;
+      lastRefresh = Date.now();
       try {
         fetch(resolveSiteRoot('assets/cs2-notes-manifest.json'), { cache: 'no-store' })
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (arr) {
-            if (Array.isArray(arr) && arr.length) {
+            if (request === manifestRequest && Array.isArray(arr)) {
+              manifestReady = true;
               manifestCache = arr;
               renderHoverMenu();
               renderSyncedHubSection();
@@ -1209,6 +1221,7 @@
     };
 
     var refreshAll = function (refetchManifest) {
+      draftIndex = null;
       renderHoverMenu();
       renderSyncedHubSection();
       applySidebarAndHubVisibility();
@@ -1240,6 +1253,7 @@
     window.addEventListener('message', onWindowMsg);
 
     cleanups.push(function () {
+      manifestRequest++;
       if (bc) {
         try { bc.close(); } catch (e) {}
       }

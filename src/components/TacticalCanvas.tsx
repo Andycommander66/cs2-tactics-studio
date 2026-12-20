@@ -13,7 +13,6 @@ import {
   hitTestRadarStage,
   interpolateRoundPlayers,
   renderReplayFrame,
-  type InterpolatedPlayer,
   type RenderOptions,
 } from '../engine/ReplayRenderer';
 import {
@@ -42,7 +41,6 @@ interface TacticalCanvasProps {
   activeRound?: ReplayRound;
   activeStrat?: StratDocument;
   activeUtilityType: GrenadeType;
-  onPlayersSample: (players: InterpolatedPlayer[], tick: number) => void;
   onReplayTickUi: (tick: number) => void;
   onStratTimeUi: (t: number) => void;
   onDropFiles: (files: FileList) => void;
@@ -86,7 +84,6 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       activeRound,
       activeStrat,
       activeUtilityType,
-      onPlayersSample,
       onReplayTickUi,
       onStratTimeUi,
       onDropFiles,
@@ -165,7 +162,9 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       curNum: number;
       nextNum: number;
     } | null>(null);
-    const [, forceRedraw] = useState(0);
+    const wakeCanvas = useRef<(() => void) | null>(null);
+    const invalidate = React.useCallback(() => wakeCanvas.current?.(), []);
+    const mapStyle = useStudioStore((s) => s.mapStyle);
 
     // Track Space key for Space+Drag canvas pan
     useEffect(() => {
@@ -218,6 +217,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     // Sync external seeks into refs
     useEffect(() => {
       replayTickRef.current = replayCurrentTick;
+      invalidate();
     }, [replayCurrentTick]);
 
     useEffect(() => {
@@ -227,15 +227,16 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
 
     useEffect(() => {
       stratTimeRef.current = stratCurrentTime;
+      invalidate();
     }, [stratCurrentTime]);
 
     // Preload map images & subscribe SVG icon cache listener
     const mapMeta = CS_MAPS[mapId];
     useEffect(() => {
-      preloadMapAssets(mapMeta, () => forceRedraw((v) => v + 1));
-    }, [mapMeta]);
+      preloadMapAssets(mapMeta, invalidate, mapStyle);
+    }, [mapMeta, mapStyle, invalidate]);
     useEffect(() => {
-      return registerAssetListener(() => forceRedraw((v) => v + 1));
+      return registerAssetListener(invalidate);
     }, []);
 
     useEffect(() => {
@@ -248,6 +249,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       resetCamera: () => {
         const layout = getStageLayout(mapMeta, floorMode);
         cameraRef.current.reset(layout.stageWidth, layout.stageHeight, false);
+        invalidate();
         setCameraTick((v) => v + 1);
       },
       getCanvasElement: () => canvasRef.current,
@@ -325,6 +327,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         sizeRef.current = { w: Math.max(100, rect.width), h: Math.max(100, rect.height) };
         canvas.width = Math.round(sizeRef.current.w * dpr);
         canvas.height = Math.round(sizeRef.current.h * dpr);
+        invalidate();
         setCameraTick((v) => v + 1);
       };
       updateSize();
@@ -333,27 +336,41 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       return () => ro.disconnect();
     }, []);
 
-    // Main 60fps Canvas rAF loop
+    // Schedule one frame on invalidation. Only playback, recording and damping keep it awake.
     useEffect(() => {
       let raf = 0;
       let prevTs = performance.now();
+      let visible = true;
+      const canvas = canvasRef.current;
+      const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        prevTs = performance.now();
+        invalidate();
+      });
+      if (canvas) observer?.observe(canvas);
+      function schedule() {
+        if (!raf && visible && !document.hidden) raf = requestAnimationFrame(tickFrame);
+      }
+      wakeCanvas.current = schedule;
+      document.addEventListener('visibilitychange', schedule);
+      const unsubscribe = useStudioStore.subscribe((state, previous) => {
+        if (state.isPlaying !== previous.isPlaying) prevTs = performance.now();
+        schedule();
+      });
+      // Drawing previews live in refs, so React renders alone cannot signal changes.
+      const events = ['pointerdown', 'pointermove', 'pointerup', 'pointerleave', 'pointercancel', 'wheel', 'touchmove'];
+      events.forEach(name => canvas?.addEventListener(name, invalidate, true));
+      invalidate();
 
-      const tickFrame = (now: number) => {
+      function tickFrame(now: number) {
+        raf = 0;
         const dt = Math.min(0.05, Math.max(0.001, (now - prevTs) / 1000));
         prevTs = now;
-
-        const canvas = canvasRef.current;
-        if (!canvas) {
-          raf = requestAnimationFrame(tickFrame);
-          return;
-        }
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          raf = requestAnimationFrame(tickFrame);
-          return;
-        }
-
         const state = useStudioStore.getState();
+        if (!visible || document.hidden) return;
+        const ctx = canvas?.getContext('2d');
+        if (!ctx) return;
+
         const curMap = CS_MAPS[state.mapId];
         const layout = getStageLayout(curMap, state.floorMode);
 
@@ -420,7 +437,9 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           }
         }
 
-        cameraRef.current.step(dt);
+        const camera = cameraRef.current;
+        const { cx, cy, zoom } = camera;
+        if (camera.step(dt) && (cx !== camera.cx || cy !== camera.cy || zoom !== camera.zoom)) invalidate();
 
         // Render stage
         const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -454,7 +473,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         };
 
         if (state.mode === 'replay' && activeDemo && activeRound) {
-          const players = renderReplayFrame(
+          renderReplayFrame(
             ctx,
             activeDemo,
             activeRound,
@@ -463,7 +482,6 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           );
           if (now - lastUiSyncRef.current > 85) {
             lastUiSyncRef.current = now;
-            onPlayersSample(players, Math.round(replayTickRef.current));
             if (state.isPlaying) onReplayTickUi(Math.round(replayTickRef.current));
           }
         } else if (state.mode === 'strat' && activeStrat) {
@@ -487,7 +505,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           );
           if (state.isPlaying && now - lastUiSyncRef.current > 70) {
             lastUiSyncRef.current = now;
-            onStratTimeUi(Math.round(stratTimeRef.current * 10) / 10);
+            onStratTimeUi(stratTimeRef.current);
           }
         }
 
@@ -502,12 +520,18 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         }
 
         ctx.restore();
-        raf = requestAnimationFrame(tickFrame);
-      };
+        if (state.isPlaying || state.isRecordingVideo) schedule();
+      }
 
-      raf = requestAnimationFrame(tickFrame);
-      return () => cancelAnimationFrame(raf);
-    }, [activeDemo, activeRound, activeStrat, onPlayersSample, onReplayTickUi, onStratTimeUi, setIsPlaying]);
+      return () => {
+        wakeCanvas.current = null;
+        document.removeEventListener('visibilitychange', schedule);
+        cancelAnimationFrame(raf);
+        unsubscribe();
+        observer?.disconnect();
+        events.forEach(name => canvas?.removeEventListener(name, invalidate, true));
+      };
+    }, [activeDemo, activeRound, activeStrat, onReplayTickUi, onStratTimeUi, setIsPlaying]);
 
     // Convert mouse event to stage & world coordinates
     const eventToCoords = (clientX: number, clientY: number) => {
@@ -969,6 +993,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             layout.stageWidth,
             layout.stageHeight
           );
+          invalidate();
           setCameraTick((v) => v + 1);
         }
         pinchPrevRef.current = { dist, cx, cy };
@@ -1028,6 +1053,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         );
         inter.lastX = screenX;
         inter.lastY = screenY;
+        invalidate();
         setCameraTick((v) => v + 1);
       } else if (inter.mode === 'marquee' && marqueeRef.current) {
         marqueeRef.current = { ...marqueeRef.current, x2: sx, y2: sy };
@@ -1196,6 +1222,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         }
       } else if (inter.mode === 'measure') {
         interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+        invalidate();
         setCameraTick((v) => v + 1);
         return;
       } else if (inter.mode === 'marquee' && marqueeRef.current && activeStrat) {
@@ -1311,6 +1338,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       previewDrawRef.current = null;
       dragStartDocRef.current = null;
       interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+      invalidate();
       setCameraTick((v) => v + 1);
     };
 
@@ -1337,6 +1365,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           layout.stageWidth,
           layout.stageHeight
         );
+        invalidate();
         setCameraTick((v) => v + 1);
       };
 
@@ -1451,6 +1480,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             }
             const layout = getStageLayout(mapMeta, floorMode);
             cameraRef.current.reset(layout.stageWidth, layout.stageHeight, false);
+            invalidate();
             setCameraTick((v) => v + 1);
           }}
           onContextMenu={(e) => e.preventDefault()}
@@ -1646,6 +1676,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                 layout.stageWidth,
                 layout.stageHeight
               );
+              invalidate();
               setCameraTick((v) => v + 1);
             }}
             className="w-[var(--zoom-btn)] h-[var(--zoom-btn)] flex items-center justify-center rounded hover:bg-[#1E2736] text-slate-200"
@@ -1665,6 +1696,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                 layout.stageWidth,
                 layout.stageHeight
               );
+              invalidate();
               setCameraTick((v) => v + 1);
             }}
             className="w-[var(--zoom-btn)] h-[var(--zoom-btn)] flex items-center justify-center rounded hover:bg-[#1E2736] text-slate-200"
@@ -1676,6 +1708,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             onClick={() => {
               const layout = getStageLayout(mapMeta, floorMode);
               cameraRef.current.reset(layout.stageWidth, layout.stageHeight, false);
+              invalidate();
               setCameraTick((v) => v + 1);
             }}
             className="w-[var(--zoom-btn)] h-[var(--zoom-btn)] flex items-center justify-center rounded hover:bg-[#1E2736] text-slate-200"
@@ -1822,6 +1855,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               onClick={() => {
                 const layout = getStageLayout(mapMeta, floorMode);
                 cameraRef.current.reset(layout.stageWidth, layout.stageHeight, false);
+                invalidate();
                 setCameraTick((v) => v + 1);
                 setContextMenu(null);
               }}

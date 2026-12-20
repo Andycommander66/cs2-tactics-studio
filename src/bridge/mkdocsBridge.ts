@@ -72,7 +72,11 @@ export function initMkDocsBridge(): () => void {
 
   const mapParam = params.get('map');
   if (mapParam) {
-    store.setMapId(normalizeMapId(mapParam));
+    const map = normalizeMapId(mapParam);
+    const preset = modeParam === 'strat' && !params.has('src') && !params.has('strat')
+      ? store.strats.find(s => s.map === map) : null;
+    if (preset) store.selectStrat(preset.id);
+    else store.setMapId(map);
   }
 
   const styleParam = params.get('style');
@@ -113,7 +117,8 @@ export function initMkDocsBridge(): () => void {
         .then((r) => r.json())
         .then((strat) => {
           if (strat && strat.version === 1 && Array.isArray(strat.actors)) {
-            useStudioStore.getState().addOrActivateStrat(strat);
+            // Viewing a round must not serialize it into the user's saved playbook.
+            useStudioStore.getState().addOrActivateStrat(strat, !embed);
             const tParam = Number(params.get('t'));
             if (!Number.isNaN(tParam)) {
               useStudioStore.getState().setStratCurrentTime(tParam);
@@ -211,6 +216,7 @@ export function initMkDocsBridge(): () => void {
 export function requestHostFullscreen(): void {
   if (window.self !== window.top) {
     window.parent.postMessage({ type: 'cs2-tactics:fullscreen' }, '*');
+    return;
   }
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen?.().catch(() => {});

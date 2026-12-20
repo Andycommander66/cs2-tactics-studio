@@ -167,14 +167,23 @@ extra:
 
 ---
 
+## 多回合对照与社区道具
+
+- 在 **2D 复盘 → Scout** 中比较当前 Demo 的多个回合。手机版入口在「更多」。按冻结时间结束对齐，点击队员可单独观察，点击回合可切换叠加。支持 0.5× 到 4× 播放、烟火筛选和死亡点。Nuke 两层叠加在上层雷达上。
+- 浏览器使用 [CS-Scout](https://github.com/EytleBB/CS-Scout/tree/07fed50650a83154f0eb8c422974e2fbe62444ad) 的 Canvas 回放引擎，沿用工作台本地 Demo 解析。保留 [MIT 许可](public/licenses/CS-Scout.txt)。5E 与完美平台监听、自动下载需要上游桌面环境，网页不连接客户端。
+- 在 **战术板 → 左侧书本图标 → CS2Tricks** 中搜索站位、落点、投法，筛选地图、类型、阵营。数据来自 [CS2Tricks × NadeKing 公开目录](https://www.cs2tricks.com/nades)，收录 11 张地图共 1,555 条记录，614 条提供练习指令。原作者视频、图片和详细教学保留在来源页。
+- 其中 1,402 条可在匹配的地图上插入二维路线。坐标由公开雷达点和练习坐标配对估算，采用同地图点对的中位比例和偏移量，尽量使用原始站位。动画使用工作台默认飞行时间，未模拟实际反弹、跨层高度或逐条验证瞄点。Cache、Cobblestone 暂无工作台底图，Vertigo 校准样本不足，仅提供查询。
+
 ## 测试与质量保障
 
 ```bash
 npm run typecheck   # TypeScript 严格类型检查
-npm run test        # Vitest 48 项核心单测（11 项测试套件，含 0 SteamID 守护与全平台 Skill 同步校验）
+npm run test        # Vitest 核心单测（含 0 SteamID 守护与全平台 Skill 同步校验）
 npm run build       # Vite 生产打包
 npm run sync:mkdocs # 同步静态资源与笔记索引清单到 MkDocs
 npm run sync:skills # 将 .agents/skills/ 同步至 Claude Code / Cursor / Windsurf / Copilot / Roo / Cline / skills/
 ```
+
+启动本地 MkDocs 站点后，运行 `node tools/verify-studio.mjs` 验证新增功能，运行 `node tools/e2e-verify.mjs` 完成全站回归。两个脚本默认访问 `http://127.0.0.1:8000`，可以用 `BASE_URL` 调整。
 
 更多生产运维、HTTPS 反代、systemd 与 Windows 部署步骤请阅读 **[DEPLOYMENT.md](./DEPLOYMENT.md)**。

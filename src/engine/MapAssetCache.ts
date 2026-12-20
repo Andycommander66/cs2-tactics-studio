@@ -37,9 +37,10 @@ export function getCachedRadarImage(url?: string): HTMLImageElement | null {
   return null;
 }
 
-export function preloadMapAssets(map: CsMapMeta, onLoaded?: () => void): void {
-  const urls = [map.officialRadar, map.vectorRadar];
-  if (map.hasLower) {
+export function preloadMapAssets(map: CsMapMeta, onLoaded?: () => void, style?: MapRenderStyle): void {
+  const urls = style ? [getRadarUrl(map, style, 'upper')] : [map.officialRadar, map.vectorRadar];
+  if (style && map.hasLower) urls.push(getRadarUrl(map, style, 'lower'));
+  else if (map.hasLower) {
     if (map.officialLowerRadar) urls.push(map.officialLowerRadar);
     if (map.vectorLowerRadar) urls.push(map.vectorLowerRadar);
   }

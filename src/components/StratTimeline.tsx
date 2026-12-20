@@ -298,7 +298,16 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                     isSel ? 'bg-[var(--bg-active)]' : 'bg-[var(--bg-elevated)]'
                   }`}
                 >
-                  {actor.keyframes.map((kf, kIdx) => (
+                  {stratViewMode === 'present' && actor.keyframes.length > 96 ? (
+                    <div className="absolute inset-y-1 rounded-full opacity-60"
+                      title={actor.label + ' · ' + actor.keyframes.length + ' KF'}
+                      style={{
+                        left: (actor.keyframes[0].t / duration) * 100 + '%',
+                        width: ((actor.keyframes[actor.keyframes.length - 1].t - actor.keyframes[0].t) / duration) * 100 + '%',
+                        backgroundColor: actor.side === 'CT' ? 'var(--ct)' : 'var(--t)',
+                      }}
+                    />
+                  ) : actor.keyframes.map((kf, kIdx) => (
                     <div
                       key={kIdx}
                       onPointerDown={(e) => {

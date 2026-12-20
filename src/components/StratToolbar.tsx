@@ -18,6 +18,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { LineupCatalog } from './LineupCatalog';
 import { MAP_FORMATIONS } from '../data/formations';
 import { PRO_LINEUPS } from '../data/proLineups';
 import { useStudioStore } from '../store/useStudioStore';
@@ -66,6 +67,8 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
   const isRecordingVideo = useStudioStore((s) => s.isRecordingVideo);
 
   const [formationsOpen, setFormationsOpen] = useState(false);
+  const [catalog, setCatalog] = useState(false);
+  const en = useStudioStore(s => s.lang === 'en');
   const [lineupsLibOpen, setLineupsLibOpen] = useState(false);
   const [colorsOpen, setColorsOpen] = useState(false);
 
@@ -188,50 +191,61 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
         {lineupsLibOpen && (
           <div
             data-testid="pro-lineups-popover"
-            className="absolute left-12 top-0 w-72 max-w-[calc(100vw-68px)] max-h-80 overflow-y-auto tactical-scroll rounded border p-2 shadow-2xl z-50 flex flex-col gap-1.5"
+            className="absolute left-12 top-0 w-80 max-w-[calc(100vw-68px)] max-h-[min(54dvh,520px)] overflow-y-auto tactical-scroll rounded border p-2 shadow-2xl z-50 flex flex-col gap-1.5"
             style={{
               backgroundColor: 'var(--bg-panel)',
               borderColor: 'var(--border-strong)',
             }}
           >
-            <div className="px-1 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              地图实用道具点位库 ({proLineups.length})
+            <div className="flex gap-1 shrink-0 text-xs sticky -top-2 bg-[var(--bg-panel)] py-1">
+              <button className={`flex-1 rounded py-1 ${!catalog ? 'bg-[var(--bg-hover)] font-bold' : ''}`}
+                onClick={() => setCatalog(false)}>{en ? 'Presets' : '精选道具'}</button>
+              <button data-testid="catalog-btn" className={`flex-1 rounded py-1 ${catalog ? 'bg-[var(--bg-hover)] font-bold' : ''}`}
+                onClick={() => setCatalog(true)}>CS2Tricks</button>
+              <button className="px-1" aria-label="Close" onClick={() => setLineupsLibOpen(false)}><X size={14} /></button>
             </div>
-            {proLineups.map((item) => (
-              <div
-                key={item.id}
-                className="p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-col gap-1.5"
-              >
-                <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                  {item.title}
+            {catalog ? <LineupCatalog key={mapId} mapId={mapId} close={() => setLineupsLibOpen(false)} /> : (
+              <>
+                <div className="px-1 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  地图实用道具点位库 ({proLineups.length})
                 </div>
-                <div className="text-[10px] text-[var(--text-secondary)] line-clamp-2">
-                  {item.note}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    data-testid={`insert-lineup-${item.id}`}
-                    onClick={() => {
-                      insertProLineup(item, false);
-                      setLineupsLibOpen(false);
-                    }}
-                    className="flex-1 h-6 rounded bg-[#F0B232]/20 hover:bg-[#F0B232]/30 text-[#FCD34D] text-[10px] font-semibold"
+                {proLineups.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-col gap-1.5"
                   >
-                    + 插入瞄点卡
-                  </button>
-                  <button
-                    data-testid={`insert-util-${item.id}`}
-                    onClick={() => {
-                      insertProLineup(item, true);
-                      setLineupsLibOpen(false);
-                    }}
-                    className="flex-1 h-6 rounded bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 text-[#7DD3FC] text-[10px] font-semibold"
-                  >
-                    + 设为动画道具
-                  </button>
-                </div>
-              </div>
-            ))}
+                    <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                      {item.title}
+                    </div>
+                    <div className="text-[10px] text-[var(--text-secondary)] line-clamp-2">
+                      {item.note}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        data-testid={`insert-lineup-${item.id}`}
+                        onClick={() => {
+                          insertProLineup(item, false);
+                          setLineupsLibOpen(false);
+                        }}
+                        className="flex-1 h-6 rounded bg-[#F0B232]/20 hover:bg-[#F0B232]/30 text-[#FCD34D] text-[10px] font-semibold"
+                      >
+                        + 插入瞄点卡
+                      </button>
+                      <button
+                        data-testid={`insert-util-${item.id}`}
+                        onClick={() => {
+                          insertProLineup(item, true);
+                          setLineupsLibOpen(false);
+                        }}
+                        className="flex-1 h-6 rounded bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 text-[#7DD3FC] text-[10px] font-semibold"
+                      >
+                        + 设为动画道具
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
           </div>
         )}
       </div>

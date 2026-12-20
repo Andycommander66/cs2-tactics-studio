@@ -184,7 +184,7 @@ interface StudioState {
 
   // Strat actions
   selectStrat: (stratId: string) => void;
-  addOrActivateStrat: (strat: StratDocument) => void;
+  addOrActivateStrat: (strat: StratDocument, persist?: boolean) => void;
   createNewStrat: (mapId?: MapId) => StratDocument;
   deleteCustomStrat: (stratId: string) => void;
   insertProLineup: (lineup: StratLineup, asAnimatedUtility?: boolean) => void;
@@ -490,13 +490,13 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     });
   },
 
-  addOrActivateStrat: (strat) =>
+  addOrActivateStrat: (strat, persist = true) =>
     set((s) => {
       const exists = s.strats.some((st) => st.id === strat.id);
       const strats = exists
         ? s.strats.map((st) => (st.id === strat.id ? strat : st))
         : [...s.strats, strat];
-      persistCustomStrats(strats);
+      if (persist) persistCustomStrats(strats);
       const firstActor = strat.actors[0]?.id || null;
       return {
         strats,

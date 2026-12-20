@@ -141,7 +141,7 @@ async function run() {
         const locUrl = msg.location()?.url || '';
         if (locUrl.startsWith('https://api.github.com/')) return;
         if (text.includes('127.0.0.1:8000') || !text.includes('ERR_BLOCKED_BY_ORB')) {
-          consoleErrors.push(`[${label}] console.error: ${text}`);
+          consoleErrors.push(`[${label}] console.error: ${text} ${locUrl}`);
         }
       }
     });
@@ -596,7 +596,7 @@ async function run() {
     const workbenchCardLink = mkPage.locator('a', { hasText: /全视口 2D 工作台|全视口战术工作台|全视口工作台/ }).first();
     await workbenchCardLink.click();
     await mkPage.waitForURL(/\/cs2\/tactics\/?/, { timeout: 10000 });
-    await mkPage.locator('#cs2-workbench-nav').waitFor({ state: 'visible', timeout: 10000 });
+    assert(await mkPage.locator('#cs2-workbench-nav').count() === 0, 'No duplicate navigation');
     const frame = mkPage.frameLocator('#cs2-tactics-workbench-frame');
     await frame.locator('canvas').first().waitFor({ state: 'visible', timeout: 15000 });
     await mkPage.waitForTimeout(600);
@@ -605,16 +605,11 @@ async function run() {
 
     // 21: Immersive fullscreen at 1920x1080 triggers host->iframe fullscreen-state scaling
     await mkPage.setViewportSize({ width: 1920, height: 1080 });
-    const immToggle = mkPage.locator('#cs2-immersive-toggle');
+    await frame.getByTestId('hub-link').waitFor();
+    const immToggle = frame.getByTestId('fullscreen-btn');
     await immToggle.click();
-    await mkPage.mouse.move(10, 10);
+    await mkPage.waitForFunction(() => Boolean(document.fullscreenElement));
     await mkPage.waitForTimeout(450);
-    const isImmersive = await mkPage.evaluate(() =>
-      document.documentElement.classList.contains('cs2-immersive') ||
-      document.body.classList.contains('cs2-immersive')
-    );
-    console.log('Immersive mode toggled ON:', isImmersive);
-    assert(isImmersive, 'Expected immersive mode class on toggle ON');
     const iframeFsStats = await frame.locator('header').evaluate((hdr) => ({
       fsAttr: document.documentElement.getAttribute('data-fullscreen'),
       hdrH: Math.round(hdr.getBoundingClientRect().height),
@@ -654,8 +649,9 @@ async function run() {
       await mkPage.waitForTimeout(300);
     }
 
-    // Click Inferno inside #cs2-workbench-nav -> /cs2/inferno/
-    await mkPage.locator('#cs2-workbench-nav a', { hasText: 'Inferno' }).click();
+    await frame.getByTestId('hub-link').click();
+    await mkPage.waitForURL(/\/cs2\/$/);
+    await mkPage.goto(BASE_URL + '/cs2/inferno/');
     await mkPage.waitForURL(/\/cs2\/inferno\/?/, { timeout: 10000 });
     await mkPage.waitForTimeout(900);
     const embedIframe = mkPage.locator('iframe[src*="cs2-tactics"]').first();
@@ -1491,15 +1487,7 @@ async function run() {
         `Mobile horizontal overflow on ${r.url}: scrollW=${ov.scrollW} > innerW=${ov.innerW}`
       );
       if (r.isWorkbench) {
-        const wbNavCheck = await mPage.evaluate(() => {
-          const links = document.querySelector('.cs2-wb-links')?.getBoundingClientRect();
-          const btn = document.getElementById('cs2-immersive-toggle')?.getBoundingClientRect();
-          return { links, btn };
-        });
-        assert(
-          wbNavCheck.links && wbNavCheck.btn && wbNavCheck.links.right <= wbNavCheck.btn.left + 1,
-          `Workbench nav overlap on mobile: ${JSON.stringify(wbNavCheck)}`
-        );
+        await mPage.frameLocator('#cs2-tactics-workbench-frame').getByTestId('hub-link').waitFor();
       }
       if (r.shot) {
         await mPage.screenshot({ path: path.join(QA_DIR, r.shot) });

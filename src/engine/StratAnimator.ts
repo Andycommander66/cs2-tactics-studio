@@ -170,74 +170,88 @@ export function evaluateActorAtTime(
     };
   }
 
-  for (let i = 0; i < kfs.length - 1; i++) {
-    const a = kfs[i];
-    const b = kfs[i + 1];
-    if (t >= a.t && t <= b.t) {
-      const span = Math.max(0.001, b.t - a.t);
-      const raw = Math.max(0, Math.min(1, (t - a.t) / span));
-      const isHoldSegment = Math.hypot(b.x - a.x, b.y - a.y) < 12;
-
-      if (isHoldSegment) {
-        const y0 = a.yaw ?? 0;
-        const y1 = b.yaw ?? y0;
-        const diff = ((y1 - y0 + 540) % 360) - 180;
-        return {
-          id: actor.id,
-          slot: actor.slot,
-          side: actor.side,
-          label: actor.label,
-          x: a.x,
-          y: a.y,
-          z: a.z + (b.z - a.z) * raw,
-          yaw: y0 + diff * (raw * raw * (3 - 2 * raw)),
-        };
-      }
-
-      const prevIsStill =
-        i === 0 || Math.hypot(a.x - kfs[i - 1].x, a.y - kfs[i - 1].y) < 12;
-      const nextIsStill =
-        i === kfs.length - 2 ||
-        Math.hypot(kfs[i + 2].x - b.x, kfs[i + 2].y - b.y) < 12;
-
-      // Uniform arc-length speed through waypoints (soft accel/decel only at starts/stops)
-      let u = raw;
-      if (prevIsStill && nextIsStill) {
-        u = raw < 0.14 ? (raw * raw) / (2 * 0.14 * 0.86) : raw > 0.86 ? 1 - ((1 - raw) * (1 - raw)) / (2 * 0.14 * 0.86) : (raw - 0.07) / 0.86;
-      } else if (prevIsStill) {
-        u = raw < 0.16 ? (raw * raw) / (2 * 0.16 * 0.92) : (raw - 0.08) / 0.92;
-      } else if (nextIsStill) {
-        u = raw > 0.84 ? 1 - ((1 - raw) * (1 - raw)) / (2 * 0.16 * 0.92) : raw / 0.92;
-      }
-      u = Math.max(0, Math.min(1, u));
-
-      const poly = buildActorSegmentPath(a, b, opts);
-      const metrics = computePolylineMetrics(poly);
-      const sampled = metrics.sampleAtDist(u * metrics.totalLen, a.yaw ?? 0);
-
-      let yaw = sampled.tangentYaw;
-      if (a.yaw !== undefined && b.yaw !== undefined) {
-        const diff = ((b.yaw - a.yaw + 540) % 360) - 180;
-        yaw = a.yaw + diff * raw;
-      } else if (b.yaw !== undefined && raw > 0.72) {
-        const diff = ((b.yaw - sampled.tangentYaw + 540) % 360) - 180;
-        yaw = sampled.tangentYaw + diff * ((raw - 0.72) / 0.28);
-      }
-
-      return {
-        id: actor.id,
-        slot: actor.slot,
-        side: actor.side,
-        label: actor.label,
-        x: sampled.x,
-        y: sampled.y,
-        z: sampled.z,
-        yaw,
-      };
-    }
+  // First segment ending at or after t, including exact keyframe boundaries.
+  let lo = 1;
+  let hi = kfs.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (kfs[mid].t < t) lo = mid + 1;
+    else hi = mid;
   }
-  return null;
+  const i = lo - 1;
+  const a = kfs[i];
+  const b = kfs[i + 1];
+  if (!(t >= a.t && t <= b.t)) return null;
+  const span = Math.max(0.001, b.t - a.t);
+  const raw = Math.max(0, Math.min(1, (t - a.t) / span));
+  const isHoldSegment = Math.hypot(b.x - a.x, b.y - a.y) < 12;
+
+  if (isHoldSegment) {
+    const y0 = a.yaw ?? 0;
+    const y1 = b.yaw ?? y0;
+    const diff = ((y1 - y0 + 540) % 360) - 180;
+    return {
+      id: actor.id,
+      slot: actor.slot,
+      side: actor.side,
+      label: actor.label,
+      x: a.x,
+      y: a.y,
+      z: a.z + (b.z - a.z) * raw,
+      yaw: y0 + diff * (raw * raw * (3 - 2 * raw)),
+    };
+  }
+
+  const prevIsStill =
+    i === 0 || Math.hypot(a.x - kfs[i - 1].x, a.y - kfs[i - 1].y) < 12;
+  const nextIsStill =
+    i === kfs.length - 2 ||
+    Math.hypot(kfs[i + 2].x - b.x, kfs[i + 2].y - b.y) < 12;
+
+  // Uniform arc-length speed through waypoints (soft accel/decel only at starts/stops)
+  let u = raw;
+  if (prevIsStill && nextIsStill) {
+    u = raw < 0.14 ? (raw * raw) / (2 * 0.14 * 0.86) : raw > 0.86 ? 1 - ((1 - raw) * (1 - raw)) / (2 * 0.14 * 0.86) : (raw - 0.07) / 0.86;
+  } else if (prevIsStill) {
+    u = raw < 0.16 ? (raw * raw) / (2 * 0.16 * 0.92) : (raw - 0.08) / 0.92;
+  } else if (nextIsStill) {
+    u = raw > 0.84 ? 1 - ((1 - raw) * (1 - raw)) / (2 * 0.16 * 0.92) : raw / 0.92;
+  }
+  u = Math.max(0, Math.min(1, u));
+
+  const poly = buildActorSegmentPath(a, b, opts);
+  const metrics = computePolylineMetrics(poly);
+  const sampled = metrics.sampleAtDist(u * metrics.totalLen, a.yaw ?? 0);
+
+  let yaw = sampled.tangentYaw;
+  if (a.yaw !== undefined && b.yaw !== undefined) {
+    const diff = ((b.yaw - a.yaw + 540) % 360) - 180;
+    yaw = a.yaw + diff * raw;
+  } else if (b.yaw !== undefined && raw > 0.72) {
+    const diff = ((b.yaw - sampled.tangentYaw + 540) % 360) - 180;
+    yaw = sampled.tangentYaw + diff * ((raw - 0.72) / 0.28);
+  }
+
+  return {
+    id: actor.id,
+    slot: actor.slot,
+    side: actor.side,
+    label: actor.label,
+    x: sampled.x,
+    y: sampled.y,
+    z: sampled.z,
+    yaw,
+  };
 }
+
+type StageSegment = {
+  pts: { sx: number; sy: number; floor: 'upper' | 'lower' }[];
+  aT: number;
+  bT: number;
+};
+
+// Store updates replace keyframe arrays. Undo history can release this geometry with them.
+const routeCache = new WeakMap<StratKeyframe[], { key: string; segments: StageSegment[] }>();
 
 export function renderStratFrame(
   ctx: CanvasRenderingContext2D,
@@ -355,20 +369,21 @@ export function renderStratFrame(
     const floorOfZ = (wz: number): 'upper' | 'lower' =>
       map.hasLower && map.lowerMaxZ !== undefined && wz < map.lowerMaxZ ? 'lower' : 'upper';
 
-    const stageSegments: {
-      pts: { sx: number; sy: number; floor: 'upper' | 'lower' }[];
-      aT: number;
-      bT: number;
-    }[] = [];
-    for (let idx = 0; idx < kfs.length - 1; idx++) {
-      const a = kfs[idx];
-      const b = kfs[idx + 1];
-      const worldPts = buildActorSegmentPath(a, b, evalOpts);
-      const stPts = worldPts.map(([wx, wy, wz]) => ({
-        ...worldToStage(wx, wy, wz, map, floorMode),
-        floor: floorOfZ(wz),
-      }));
-      stageSegments.push({ pts: stPts, aT: a.t, bT: b.t });
+    const key = [map.id, floorMode, evalOpts.autoNav, evalOpts.smoothPaths].join('/');
+    const cached = routeCache.get(kfs);
+    const stageSegments: StageSegment[] = cached?.key === key ? cached.segments : [];
+    if (cached?.key !== key) {
+      for (let idx = 0; idx < kfs.length - 1; idx++) {
+        const a = kfs[idx];
+        const b = kfs[idx + 1];
+        const worldPts = buildActorSegmentPath(a, b, evalOpts);
+        const stPts = worldPts.map(([wx, wy, wz]) => ({
+          ...worldToStage(wx, wy, wz, map, floorMode),
+          floor: floorOfZ(wz),
+        }));
+        stageSegments.push({ pts: stPts, aT: a.t, bT: b.t });
+      }
+      routeCache.set(kfs, { key, segments: stageSegments });
     }
 
     // Draw planned corridor dashes without crossing Split-mode dual-panel gap
