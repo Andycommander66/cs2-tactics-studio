@@ -130,18 +130,19 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
       ? { bilingual: 'Bilingual', en: 'EN Calls', zh: 'ZH Calls', off: 'No Calls' }
       : { bilingual: '双语报点', en: 'EN 报点', zh: '中文报点', off: '隐藏报点' };
 
-  const fsTextClass = isFullscreen ? 'inline' : 'hidden 2xl:inline';
+  // Fullscreen can still be a narrow tablet or a split-screen window.
+  const fsTextClass = 'hidden 2xl:inline';
 
   return (
     <header
-      className="h-[var(--tb-h)] shrink-0 flex items-center justify-between gap-1 xl:gap-1.5 px-1 sm:px-1.5 xl:px-2.5 border-b z-30 overflow-visible studio-sheen relative"
+      className="studio-topbar shrink-0 flex items-center justify-between gap-1 xl:gap-1.5 px-1 sm:px-1.5 xl:px-2.5 border-b z-30 overflow-visible studio-sheen relative"
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',
       }}
     >
       {/* Left: Brand + Mode + Source Selector */}
-      <div className="flex items-center gap-1 xl:gap-1.5 min-w-0">
+      <div className="studio-source flex items-center gap-1 xl:gap-1.5">
         <button
           onClick={() => {
             const next = !leftPanelOpen;
@@ -329,7 +330,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
         >
           <FolderOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] text-[#F0B232]" />
           <span className={fsTextClass}>{tStudio(lang, 'openFile')}</span>
-          {!isFullscreen && <span className="hidden lg:inline 2xl:hidden">{tStudio(lang, 'importShort')}</span>}
+          {!isFullscreen && <span className="studio-import-label hidden lg:inline 2xl:hidden">{tStudio(lang, 'importShort')}</span>}
         </button>
         <input
           ref={fileInputRef}
@@ -347,7 +348,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
 
         {/* Center: Compact OB Match Scoreboard (Replay) or Map Picker (Replay/Strat) */}
       {mode !== 'notes' && (
-      <div className="hidden lg:flex items-center gap-2 shrink-0 whitespace-nowrap">
+      <div className="studio-match hidden lg:flex items-center gap-2 shrink-0 whitespace-nowrap">
         {mode === 'replay' && activeDemo && activeRound ? (
           <div
             className="flex items-center gap-1.5 px-2.5 py-1 rounded border font-mono-num text-xs shrink-0 whitespace-nowrap"
@@ -356,7 +357,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
               borderColor: 'var(--border-default)',
             }}
           >
-            <span className="font-bold text-[var(--ct)]">{activeDemo.meta.teams.ct}</span>
+            <span title={activeDemo.meta.teams.ct} className="studio-team font-bold text-[var(--ct)]">{activeDemo.meta.teams.ct}</span>
             <span className="px-1.5 py-0.5 rounded-xs bg-[var(--ct-dim)] text-[var(--ct)] font-bold">
               {activeRound.score[0]}
             </span>
@@ -364,7 +365,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
             <span className="px-1.5 py-0.5 rounded-xs bg-[var(--t-dim)] text-[var(--t)] font-bold">
               {activeRound.score[1]}
             </span>
-            <span className="font-bold text-[var(--t)]">{activeDemo.meta.teams.t}</span>
+            <span title={activeDemo.meta.teams.t} className="studio-team font-bold text-[var(--t)]">{activeDemo.meta.teams.t}</span>
           </div>
         ) : null}
 
@@ -405,7 +406,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
       )}
 
       {/* Right: Map Style, Multi-Level, Layers, Export, Theme, Fullscreen */}
-      <div className="flex items-center gap-1 xl:gap-1.5 shrink-0 whitespace-nowrap">
+      <div className="studio-actions flex items-center gap-1 xl:gap-1.5 shrink-0 whitespace-nowrap">
         {mode !== 'notes' && (
           <>
             <TacticalTooltip
@@ -610,7 +611,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
               >
                 <Share2 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] shrink-0" />
                 <span className={fsTextClass}>{tStudio(lang, 'exportEmbed')}</span>
-                {!isFullscreen && <span className="hidden lg:inline 2xl:hidden">{tStudio(lang, 'exportShort')}</span>}
+                {!isFullscreen && <span className="studio-export-label hidden lg:inline 2xl:hidden">{tStudio(lang, 'exportShort')}</span>}
               </button>
             </TacticalTooltip>
           </>
@@ -662,7 +663,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
             {isFullscreen ? (
               <>
                 <Minimize2 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-                <span className="hidden md:inline">{tStudio(lang, 'exitFullscreen')}</span>
+                <span className={fsTextClass}>{tStudio(lang, 'exitFullscreen')}</span>
               </>
             ) : (
               <Maximize2 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />

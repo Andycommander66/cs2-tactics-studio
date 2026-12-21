@@ -1518,6 +1518,22 @@ async function run() {
     // The narrow header uses the primary sidebar even on full-width studio pages.
     await tPage.setViewportSize({ width: 1145, height: 896 });
     await tPage.goto(BASE_URL + '/cs2/tactics/');
+    const toolbar = tPage.frameLocator('#cs2-tactics-workbench-frame').locator('.studio-topbar');
+    await toolbar.locator('.studio-team').first().waitFor();
+    const layout = await toolbar.evaluate(header => {
+      const source = header.querySelector('.studio-source');
+      const score = header.querySelector('.studio-match').getBoundingClientRect();
+      const actions = header.querySelector('.studio-actions').getBoundingClientRect();
+      return {
+        sourceEnd: source.getBoundingClientRect().left + source.scrollWidth,
+        selectorWidth: source.querySelector('select').offsetWidth,
+        scoreStart: score.left, scoreEnd: score.right, actionsStart: actions.left,
+        background: getComputedStyle(header).backgroundImage,
+      };
+    });
+    assert(layout.background === 'none' && layout.selectorWidth >= 88 &&
+      layout.sourceEnd <= layout.scoreStart && layout.scoreEnd <= layout.actionsStart,
+      `Replay toolbar collision: ${JSON.stringify(layout)}`);
     await tPage.locator('.md-header label[for="__drawer"]').click();
     await tPage.waitForFunction(() =>
       document.querySelector('.md-sidebar--primary')?.contains(document.elementFromPoint(50, 160))

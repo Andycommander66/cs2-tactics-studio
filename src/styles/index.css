@@ -336,8 +336,42 @@
 }
 button:enabled, select:enabled { cursor: pointer; }
 .studio-sheen {
-  background-image: linear-gradient(110deg, var(--accent-dim), transparent 24%);
   box-shadow: 0 2px 12px rgb(0 0 0 / 7%);
+}
+/* Keep the source, score and action groups intact when space is tight. */
+.studio-topbar {
+  min-height: var(--tb-h);
+  flex-wrap: wrap;
+  padding-block: 5px;
+}
+.studio-source > select {
+  min-width: 88px;
+  width: clamp(88px, 9vw, 210px);
+  flex: 1 1 auto;
+}
+.studio-team {
+  max-width: clamp(56px, 6vw, 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 768px) and (max-width: 1399px) {
+  .studio-actions, .studio-actions > div { column-gap: 2px; }
+  .studio-actions button:not([data-testid="mobile-more-popover"] *) { padding-inline: 5px; }
+  .studio-source .studio-import-label, .studio-actions .studio-export-label { display: none; }
+}
+@media (min-width: 1024px) and (max-width: 1220px) {
+  .studio-source > select { width: 88px; }
+  .studio-match > div { gap: 3px; }
+  .studio-match > div:first-child { padding-inline: 6px; }
+  .studio-match img { display: none; }
+  .studio-match select { max-width: 112px; padding-inline: 4px; }
+}
+@media (max-width: 767px) {
+  .studio-source > select { min-width: 48px; width: clamp(48px, 100vw - 340px, 116px); }
+}
+@media (max-width: 389px) {
+  .studio-source { flex-wrap: wrap; }
+  .studio-source > select { width: 88px; }
 }
 .studio-sheen :is(button,select), .studio-modes { border-radius: 7px; }
 .studio-modes button[aria-pressed=true] { box-shadow: 0 1px 4px rgb(0 0 0 / 18%); }
