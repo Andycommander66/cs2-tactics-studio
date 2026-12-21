@@ -110,6 +110,7 @@ export function initMkDocsBridge(): () => void {
   }
 
   // Load external demo/strat URL if ?src=... is passed
+  let externalReady = false;
   const srcParam = params.get('src');
   if (srcParam) {
     if (modeParam === 'strat' || srcParam.includes('strat')) {
@@ -119,6 +120,7 @@ export function initMkDocsBridge(): () => void {
           if (strat && strat.version === 1 && Array.isArray(strat.actors)) {
             // Viewing a round must not serialize it into the user's saved playbook.
             useStudioStore.getState().addOrActivateStrat(strat, !embed);
+            externalReady = true;
             const tParam = Number(params.get('t'));
             if (!Number.isNaN(tParam)) {
               useStudioStore.getState().setStratCurrentTime(tParam);
@@ -182,7 +184,9 @@ export function initMkDocsBridge(): () => void {
   let parentObserver: MutationObserver | null = null;
   try {
     const parentBody = window.parent?.document?.body;
-    if (parentBody && window.self !== window.top) {
+    // Managed embeds already receive theme broadcasts. A parent-owned observer
+    // would keep detached iframe documents and their React trees alive.
+    if (parentBody && window.self !== window.top && !window.frameElement?.classList.contains('cs2-tactics-iframe')) {
       parentObserver = new MutationObserver(() => {
         const scheme = parentBody.getAttribute('data-md-color-scheme');
         if (scheme) applyTheme(scheme);
@@ -201,6 +205,21 @@ export function initMkDocsBridge(): () => void {
   };
   document.addEventListener('fullscreenchange', onFsChange);
 
+  // Keep editors and changed documents alive even after switching back to presentation.
+  const frame = params.get('present') === '1' ? window.frameElement : null;
+  const snapshot = () => {
+    if (frame && externalReady) {
+      frame.setAttribute('data-playhead', String(useStudioStore.getState().stratCurrentTime));
+    }
+  };
+  frame?.addEventListener('cs2-snapshot', snapshot);
+  const unsubscribe = frame && useStudioStore.subscribe((state, prev) => {
+    if (state.mode !== 'strat' || state.stratViewMode !== 'present' || state.isRecordingVideo ||
+        (externalReady && (state.strats !== prev.strats || state.activeStratId !== prev.activeStratId))) {
+      frame.setAttribute('data-keep-alive', '1');
+    }
+  });
+
   // Notify host that studio is ready
   if (window.self !== window.top) {
     window.parent.postMessage({ type: 'cs2-tactics:ready' }, '*');
@@ -210,6 +229,8 @@ export function initMkDocsBridge(): () => void {
     window.removeEventListener('message', onMessage);
     document.removeEventListener('fullscreenchange', onFsChange);
     parentObserver?.disconnect();
+    frame?.removeEventListener('cs2-snapshot', snapshot);
+    unsubscribe?.();
   };
 }
 

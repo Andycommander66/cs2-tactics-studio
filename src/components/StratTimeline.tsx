@@ -47,7 +47,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
   );
   const activePhase = currentPhaseIdx >= 0 ? strat.phases[currentPhaseIdx] : strat.phases[0];
 
-  const startHorizontalDrag = (
+  const startHorizontalDrag = React.useCallback((
     e: React.PointerEvent,
     onMoveTime: (newSec: number) => void,
     onDone?: () => void
@@ -76,7 +76,138 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
     window.addEventListener('pointercancel', handleUp);
-  };
+  }, [duration]);
+
+  // Advancing the playhead should not rebuild thousands of draggable keyframes.
+  const actorTracks = React.useMemo(() => (
+    <div className="flex flex-col gap-0.5">
+      {strat.actors.slice(0, 5).map((actor) => {
+        const isSel = actor.id === selectedActorId;
+        const actorUtils = strat.utilities.filter((u) => u.actorId === actor.id);
+        return (
+          <div
+            key={actor.id}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              setSelectedActorId(actor.id);
+            }}
+            className={`h-3 relative rounded-xs ${
+              isSel ? 'bg-[var(--bg-active)]' : 'bg-[var(--bg-elevated)]'
+            }`}
+          >
+            {stratViewMode === 'present' && actor.keyframes.length > 96 ? (
+              <div className="absolute inset-y-1 rounded-full opacity-60"
+                title={actor.label + ' · ' + actor.keyframes.length + ' KF'}
+                style={{
+                  left: (actor.keyframes[0].t / duration) * 100 + '%',
+                  width: ((actor.keyframes[actor.keyframes.length - 1].t - actor.keyframes[0].t) / duration) * 100 + '%',
+                  backgroundColor: actor.side === 'CT' ? 'var(--ct)' : 'var(--t)',
+                }}
+              />
+            ) : actor.keyframes.map((kf, kIdx) => (
+              <div
+                key={kIdx}
+                onPointerDown={(e) => {
+                  if (stratViewMode !== 'edit') return;
+                  const beforeDoc = useStudioStore
+                    .getState()
+                    .strats.find((st) => st.id === strat.id);
+                  startHorizontalDrag(
+                    e,
+                    (newSec) => {
+                      const clamped = Math.min(duration, Math.max(0, newSec));
+                      updateActiveStrat(
+                        (prev) => ({
+                          ...prev,
+                          actors: prev.actors.map((a) => {
+                            if (a.id !== actor.id) return a;
+                            const nextKfs = actor.keyframes.map((item, idx) =>
+                              idx === kIdx ? { ...item, t: clamped } : item
+                            );
+                            nextKfs.sort((a1, a2) => a1.t - a2.t);
+                            return { ...a, keyframes: nextKfs };
+                          }),
+                        }),
+                        'preview'
+                      );
+                      onSeekTime(clamped);
+                    },
+                    () => {
+                      if (beforeDoc) commitStratSnapshot(beforeDoc);
+                    }
+                  );
+                }}
+                className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-2 rotate-45 z-10 ${
+                  stratViewMode === 'edit' ? 'cursor-ew-resize hover:scale-125' : ''
+                }`}
+                style={{
+                  left: `${(kf.t / duration) * 100}%`,
+                  backgroundColor: actor.side === 'CT' ? 'var(--ct)' : 'var(--t)',
+                }}
+                title={`${actor.label} 关键帧 (${kf.t.toFixed(1)}s${stratViewMode === 'edit' ? '，可左右拖拽调整时机' : ''})`}
+              />
+            ))}
+            {actorUtils.map((u) => (
+              <div
+                key={u.id}
+                data-testid={`timeline-util-${u.id}`}
+                onPointerDown={(e) => {
+                  if (stratViewMode !== 'edit') return;
+                  const beforeDoc = useStudioStore
+                    .getState()
+                    .strats.find((st) => st.id === strat.id);
+                  startHorizontalDrag(
+                    e,
+                    (newSec) => {
+                      const clamped = Math.min(duration - 0.5, Math.max(0, newSec));
+                      updateActiveStrat(
+                        (prev) => ({
+                          ...prev,
+                          utilities: prev.utilities.map((item) =>
+                            item.id === u.id
+                              ? {
+                                  ...item,
+                                  tThrow: clamped,
+                                  label: /@\s*\d+(\.\d+)?s$/.test(item.label)
+                                    ? item.label.replace(/@\s*\d+(\.\d+)?s$/, `@ ${clamped.toFixed(1)}s`)
+                                    : item.label,
+                                }
+                              : item
+                          ),
+                        }),
+                        'preview'
+                      );
+                      onSeekTime(clamped);
+                    },
+                    () => {
+                      if (beforeDoc) commitStratSnapshot(beforeDoc);
+                    }
+                  );
+                }}
+                className={`absolute top-1/2 -translate-y-1/2 h-2 rounded-full opacity-90 z-10 ${
+                  stratViewMode === 'edit' ? 'cursor-ew-resize hover:ring-1 hover:ring-white' : ''
+                }`}
+                style={{
+                  left: `${(u.tThrow / duration) * 100}%`,
+                  width: `${Math.max(2, (u.flightSec / duration) * 100)}%`,
+                  backgroundColor:
+                    u.type === 'smoke'
+                      ? '#CBD5E1'
+                      : u.type === 'flash'
+                        ? '#FACC15'
+                        : u.type === 'he'
+                          ? '#F87171'
+                          : '#FB923C',
+                }}
+                title={`${u.label} (${u.tThrow.toFixed(1)}s${stratViewMode === 'edit' ? '，左右拖拽修改投掷时刻' : ''})`}
+              />
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  ), [strat, selectedActorId, stratViewMode, duration, startHorizontalDrag,
+    setSelectedActorId, updateActiveStrat, commitStratSnapshot, onSeekTime]);
 
   return (
     <footer
@@ -216,8 +347,8 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
           </div>
         )}
 
-        <div className="font-mono-num text-[11px] sm:text-xs font-semibold ml-auto sm:ml-0 w-14 sm:w-24 shrink-0 text-right sm:text-left">
-          {currentTime.toFixed(1)}s <span className="text-[var(--text-muted)] hidden sm:inline">/ {duration}s</span>
+        <div className="font-mono-num text-[11px] sm:text-xs font-semibold ml-auto sm:ml-0 w-14 sm:w-24 shrink-0 whitespace-nowrap tabular-nums text-right sm:text-left">
+          {currentTime.toFixed(1)}s <span className="text-[var(--text-muted)] hidden sm:inline">/ {Number(duration.toFixed(1))}s</span>
         </div>
 
         {/* Speed (shown on row 1 right side on phones; rightmost on sm+) */}
@@ -269,12 +400,12 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                   style={{ left: `${left}%`, width: `${Math.max(2, width)}%` }}
                   className={`absolute inset-y-0 px-1.5 text-[9px] font-medium truncate border-r border-[var(--bg-panel)] flex items-center justify-between ${
                     isLoopingThis
-                      ? 'bg-[#F0B232]/35 text-[#FDE68A] ring-1 ring-[#F0B232]'
+                      ? 'bg-[#F0B232]/35 text-[var(--text-primary)] ring-1 ring-[#F0B232]'
                       : idx % 2 === 0
-                        ? 'bg-[#3B82F6]/20 text-[#93C5FD]'
-                        : 'bg-[#F0B232]/20 text-[#FCD34D]'
+                        ? 'bg-[#3B82F6]/20 text-[var(--text-primary)]'
+                        : 'bg-[#F0B232]/20 text-[var(--text-primary)]'
                   }`}
-                  title="单击跳转到阶段起点；双击循环此阶段"
+                  title={ph.title + " · " + ph.start.toFixed(1) + "s · 单击跳转，双击循环"}
                 >
                   <span className="truncate">{ph.title}</span>
                 </div>
@@ -282,133 +413,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
             })}
           </div>
 
-          {/* Actor Keyframe Diamonds + Draggable Utility Pills */}
-          <div className="flex flex-col gap-0.5">
-            {strat.actors.slice(0, 5).map((actor) => {
-              const isSel = actor.id === selectedActorId;
-              const actorUtils = strat.utilities.filter((u) => u.actorId === actor.id);
-              return (
-                <div
-                  key={actor.id}
-                  onClick={(ev) => {
-                    ev.stopPropagation();
-                    setSelectedActorId(actor.id);
-                  }}
-                  className={`h-3 relative rounded-xs ${
-                    isSel ? 'bg-[var(--bg-active)]' : 'bg-[var(--bg-elevated)]'
-                  }`}
-                >
-                  {stratViewMode === 'present' && actor.keyframes.length > 96 ? (
-                    <div className="absolute inset-y-1 rounded-full opacity-60"
-                      title={actor.label + ' · ' + actor.keyframes.length + ' KF'}
-                      style={{
-                        left: (actor.keyframes[0].t / duration) * 100 + '%',
-                        width: ((actor.keyframes[actor.keyframes.length - 1].t - actor.keyframes[0].t) / duration) * 100 + '%',
-                        backgroundColor: actor.side === 'CT' ? 'var(--ct)' : 'var(--t)',
-                      }}
-                    />
-                  ) : actor.keyframes.map((kf, kIdx) => (
-                    <div
-                      key={kIdx}
-                      onPointerDown={(e) => {
-                        if (stratViewMode !== 'edit') return;
-                        const beforeDoc = useStudioStore
-                          .getState()
-                          .strats.find((st) => st.id === strat.id);
-                        startHorizontalDrag(
-                          e,
-                          (newSec) => {
-                            const clamped = Math.min(duration, Math.max(0, newSec));
-                            updateActiveStrat(
-                              (prev) => ({
-                                ...prev,
-                                actors: prev.actors.map((a) => {
-                                  if (a.id !== actor.id) return a;
-                                  const nextKfs = a.keyframes.map((item, idx) =>
-                                    idx === kIdx ? { ...item, t: clamped } : item
-                                  );
-                                  nextKfs.sort((a1, a2) => a1.t - a2.t);
-                                  return { ...a, keyframes: nextKfs };
-                                }),
-                              }),
-                              false
-                            );
-                            onSeekTime(clamped);
-                          },
-                          () => {
-                            if (beforeDoc) commitStratSnapshot(beforeDoc);
-                          }
-                        );
-                      }}
-                      className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-2 rotate-45 z-10 ${
-                        stratViewMode === 'edit' ? 'cursor-ew-resize hover:scale-125' : ''
-                      }`}
-                      style={{
-                        left: `${(kf.t / duration) * 100}%`,
-                        backgroundColor: actor.side === 'CT' ? 'var(--ct)' : 'var(--t)',
-                      }}
-                      title={`${actor.label} 关键帧 (${kf.t.toFixed(1)}s${stratViewMode === 'edit' ? '，可左右拖拽调整时机' : ''})`}
-                    />
-                  ))}
-                  {actorUtils.map((u) => (
-                    <div
-                      key={u.id}
-                      data-testid={`timeline-util-${u.id}`}
-                      onPointerDown={(e) => {
-                        if (stratViewMode !== 'edit') return;
-                        const beforeDoc = useStudioStore
-                          .getState()
-                          .strats.find((st) => st.id === strat.id);
-                        startHorizontalDrag(
-                          e,
-                          (newSec) => {
-                            const clamped = Math.min(duration - 0.5, Math.max(0, newSec));
-                            updateActiveStrat(
-                              (prev) => ({
-                                ...prev,
-                                utilities: prev.utilities.map((item) =>
-                                  item.id === u.id
-                                    ? {
-                                        ...item,
-                                        tThrow: clamped,
-                                        label: /@\s*\d+(\.\d+)?s$/.test(item.label)
-                                          ? item.label.replace(/@\s*\d+(\.\d+)?s$/, `@ ${clamped.toFixed(1)}s`)
-                                          : item.label,
-                                      }
-                                    : item
-                                ),
-                              }),
-                              false
-                            );
-                            onSeekTime(clamped);
-                          },
-                          () => {
-                            if (beforeDoc) commitStratSnapshot(beforeDoc);
-                          }
-                        );
-                      }}
-                      className={`absolute top-1/2 -translate-y-1/2 h-2 rounded-full opacity-90 z-10 ${
-                        stratViewMode === 'edit' ? 'cursor-ew-resize hover:ring-1 hover:ring-white' : ''
-                      }`}
-                      style={{
-                        left: `${(u.tThrow / duration) * 100}%`,
-                        width: `${Math.max(2, (u.flightSec / duration) * 100)}%`,
-                        backgroundColor:
-                          u.type === 'smoke'
-                            ? '#CBD5E1'
-                            : u.type === 'flash'
-                              ? '#FACC15'
-                              : u.type === 'he'
-                                ? '#F87171'
-                                : '#FB923C',
-                      }}
-                      title={`${u.label} (${u.tThrow.toFixed(1)}s${stratViewMode === 'edit' ? '，左右拖拽修改投掷时刻' : ''})`}
-                    />
-                  ))}
-                </div>
-              );
-            })}
-          </div>
+          {actorTracks}
 
           {/* Vertical Playhead */}
           <div

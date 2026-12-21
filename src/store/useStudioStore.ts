@@ -64,10 +64,15 @@ function loadInitialStrats(): StratDocument[] {
   }
 }
 
-function persistCustomStrats(strats: StratDocument[]): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+// Multiple embedded editors share one library. Preserve other boards' newer edits.
+function persistBoard(id: string, doc?: StratDocument): void {
+  if (typeof window === 'undefined' || BUILTIN_STRAT_IDS.has(id)) return;
   try {
-    const custom = strats.filter((s) => !BUILTIN_STRAT_IDS.has(s.id));
+    const custom: StratDocument[] = JSON.parse(window.localStorage.getItem(CUSTOM_STRATS_STORAGE_KEY) || '[]');
+    const index = custom.findIndex((s) => s.id === id);
+    if (index >= 0) custom.splice(index, 1, ...(doc ? [doc] : []));
+    else if (doc) custom.push(doc);
+    else return;
     window.localStorage.setItem(CUSTOM_STRATS_STORAGE_KEY, JSON.stringify(custom));
   } catch {
     // Storage quota or private browsing restricted
@@ -192,7 +197,7 @@ interface StudioState {
   removeStratActor: (actorId: string) => void;
   recalibrateStratTimings: () => void;
   setStratViewMode: (mode: StratViewMode) => void;
-  updateActiveStrat: (updater: (prev: StratDocument) => StratDocument, pushHistory?: boolean) => void;
+  updateActiveStrat: (updater: (prev: StratDocument) => StratDocument, pushHistory?: boolean | "preview") => void;
   commitStratSnapshot: (beforeDoc: StratDocument) => void;
   applyFormation: (presetId: string) => void;
   batchDeleteSelected: () => void;
@@ -496,7 +501,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const strats = exists
         ? s.strats.map((st) => (st.id === strat.id ? strat : st))
         : [...s.strats, strat];
-      if (persist) persistCustomStrats(strats);
+      if (persist) persistBoard(strat.id, strat);
       const firstActor = strat.actors[0]?.id || null;
       return {
         strats,
@@ -543,7 +548,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       drawings: [],
     };
     const nextStrats = [...s.strats, doc];
-    persistCustomStrats(nextStrats);
+    persistBoard(doc.id, doc);
     const firstId = doc.actors[0]?.id || null;
     set({
       strats: nextStrats,
@@ -569,7 +574,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     if (BUILTIN_STRAT_IDS.has(stratId)) return;
     set((s) => {
       const nextStrats = s.strats.filter((st) => st.id !== stratId);
-      persistCustomStrats(nextStrats);
+      persistBoard(stratId);
       const fallback = nextStrats[0];
       return {
         strats: nextStrats,
@@ -716,6 +721,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setStratViewMode: (stratViewMode) =>
     set((s) => ({
       stratViewMode,
+      ...(stratViewMode === 'edit' && {
+        isPlaying: false,
+        leftPanelOpen: true,
+        rightPanelOpen: typeof window === 'undefined' || window.innerWidth >= 1024,
+      }),
       stratTool: stratViewMode === 'present' ? 'select' : s.stratTool,
       selectedIds: stratViewMode === 'present' ? [] : s.selectedIds,
       selectedActorId: stratViewMode === 'present' ? null : s.selectedActorId,
@@ -727,18 +737,19 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       if (!cur) return s;
       const next = updater(cur);
       const strats = s.strats.map((st) => (st.id === s.activeStratId ? next : st));
-      persistCustomStrats(strats);
+      if (pushHistory !== 'preview') persistBoard(next.id, next);
       return {
         strats,
-        stratUndoStack: pushHistory ? [...s.stratUndoStack.slice(-49), cur] : s.stratUndoStack,
-        stratRedoStack: pushHistory ? [] : s.stratRedoStack,
+        stratUndoStack: pushHistory === true ? [...s.stratUndoStack.slice(-49), cur] : s.stratUndoStack,
+        stratRedoStack: pushHistory === true ? [] : s.stratRedoStack,
       };
     }),
 
   commitStratSnapshot: (beforeDoc) =>
     set((s) => {
       const cur = s.strats.find((st) => st.id === s.activeStratId);
-      if (!cur || JSON.stringify(beforeDoc) === JSON.stringify(cur)) return s;
+      if (!cur || beforeDoc === cur || beforeDoc.id !== cur.id || JSON.stringify(beforeDoc) === JSON.stringify(cur)) return s;
+      persistBoard(cur.id, cur);
       return {
         stratUndoStack: [...s.stratUndoStack.slice(-49), beforeDoc],
         stratRedoStack: [],
@@ -882,6 +893,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       if (!s.stratUndoStack.length) return s;
       const cur = s.strats.find((st) => st.id === s.activeStratId);
       const prev = s.stratUndoStack[s.stratUndoStack.length - 1];
+      persistBoard(prev.id, prev);
       return {
         strats: s.strats.map((st) => (st.id === s.activeStratId ? prev : st)),
         stratUndoStack: s.stratUndoStack.slice(0, -1),
@@ -894,6 +906,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       if (!s.stratRedoStack.length) return s;
       const cur = s.strats.find((st) => st.id === s.activeStratId);
       const next = s.stratRedoStack[s.stratRedoStack.length - 1];
+      persistBoard(next.id, next);
       return {
         strats: s.strats.map((st) => (st.id === s.activeStratId ? next : st)),
         stratRedoStack: s.stratRedoStack.slice(0, -1),

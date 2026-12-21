@@ -1082,7 +1082,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                 return { ...a, keyframes: kfs };
               }),
             }),
-            false
+            'preview'
           );
         }
       } else if (inter.mode === 'drag-waypoint' && inter.actorId && inter.waypointIdx !== undefined) {
@@ -1098,7 +1098,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               return { ...a, keyframes: kfs };
             }),
           }),
-          false
+          'preview'
         );
       } else if (inter.mode === 'drag-util-handle' && inter.utilId && inter.handleEnd) {
         const uId = inter.utilId;
@@ -1109,7 +1109,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             ...prev,
             utilities: prev.utilities.map((u) => (u.id === uId ? { ...u, [endKey]: pt } : u)),
           }),
-          false
+          'preview'
         );
       } else if (inter.mode === 'drag-lineup-handle' && inter.lineupId && inter.handleEnd) {
         const lId = inter.lineupId;
@@ -1120,7 +1120,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             ...prev,
             lineups: prev.lineups.map((l) => (l.id === lId ? { ...l, [endKey]: pt } : l)),
           }),
-          false
+          'preview'
         );
       } else if (inter.mode === 'drag-actor' && inter.actorId) {
         const curT = Math.round(stratTimeRef.current * 10) / 10;
@@ -1159,7 +1159,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             ].sort((k1, k2) => k1.t - k2.t);
             return { ...a, keyframes: kfs };
           }),
-        }), false);
+        }), 'preview');
       } else if (inter.mode === 'draw-pen') {
         inter.points.push([world.x, world.y]);
         previewDrawRef.current = { kind: 'pen', points: [...inter.points], color: drawColor };
@@ -1647,10 +1647,10 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             <span className="font-bold text-[#F0B232]">
               {TOOL_STATUS_META[stratTool]?.name || stratTool}
             </span>
-            <kbd className="px-1 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono-num text-[9px] text-slate-300 leading-none">
+            <kbd className="px-1 py-0.5 rounded bg-white/10 border border-white/20 font-mono-num text-[10px] text-slate-100 leading-none">
               {TOOL_STATUS_META[stratTool]?.key}
             </kbd>
-            <span className="hidden md:inline text-slate-300">
+            <span className="hidden sm:inline text-slate-200">
               {TOOL_STATUS_META[stratTool]?.hint}
             </span>
           </div>
@@ -1722,7 +1722,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         {activePhase && (
           <div
             data-testid="phase-presentation-card"
-            className="absolute bottom-3 right-3 max-w-[250px] rounded border px-2.5 py-1.5 pointer-events-none z-10"
+            className={`absolute bottom-3 right-3 w-fit max-w-[min(265px,55%)] rounded-lg border px-3 py-2 shadow-lg pointer-events-none z-10 ${stratViewMode === "edit" ? "hidden lg:block" : ""}`}
             style={{
               backgroundColor: 'rgba(11, 14, 19, 0.84)',
               borderColor: 'rgba(240, 178, 50, 0.42)',
@@ -1731,7 +1731,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-[#F0B232]">{activePhase.title}</span>
               <span className="font-mono-num text-[10px] text-slate-400">
-                {activePhase.start}s–{activePhase.end}s
+                {activePhase.start.toFixed(1)}s–{activePhase.end.toFixed(1)}s
               </span>
             </div>
             <p className="mt-0.5 text-[11px] text-slate-300 leading-relaxed">

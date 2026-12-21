@@ -470,17 +470,29 @@
           if (st && typeof st.ts === 'number' && Date.now() - st.ts < 5000) {
             if (typeof st.scrollY === 'number' && st.scrollY > 0) {
               var targetScrollY = st.scrollY;
-              var applyScroll = function () {
-                window.scrollTo({ top: targetScrollY, behavior: 'instant' });
-              };
+              // Late fonts and embeds can move the browser's scroll anchor after navigation.
+              // Give control back immediately on the first user interaction.
+              var rootStyle = document.documentElement.style;
+              var previousAnchor = rootStyle.overflowAnchor;
+              var stopped = false;
+              var inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+              function applyScroll() {
+                if (!stopped) window.scrollTo({ top: targetScrollY, behavior: 'instant' });
+              }
+              function finishRestore() {
+                if (stopped) return;
+                stopped = true;
+                rootStyle.overflowAnchor = previousAnchor;
+                inputs.forEach(function (name) { window.removeEventListener(name, finishRestore, true); });
+                timers.forEach(function (id) { window.clearTimeout(id); });
+              }
+              rootStyle.overflowAnchor = 'none';
+              inputs.forEach(function (name) { window.addEventListener(name, finishRestore, true); });
+              var timers = [60, 180, 350].map(function (ms) { return window.setTimeout(applyScroll, ms); });
+              timers.push(window.setTimeout(finishRestore, 650));
               applyScroll();
               window.requestAnimationFrame(applyScroll);
-              var tScroll1 = window.setTimeout(applyScroll, 60);
-              var tScroll2 = window.setTimeout(applyScroll, 180);
-              cleanups.push(function () {
-                window.clearTimeout(tScroll1);
-                window.clearTimeout(tScroll2);
-              });
+              cleanups.push(finishRestore);
             }
             var toastMsg = isEnRoute
               ? (st.fallback ? 'Switched to English · Redirected to CS2 Hub' : 'Switched to English · Position preserved')

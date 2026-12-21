@@ -59,13 +59,14 @@ export function App() {
 
   const leftPanelOpen = useStudioStore((s) => s.leftPanelOpen);
   const rightPanelOpen = useStudioStore((s) => s.rightPanelOpen);
+  const seekStrat = useCallback((t: number) => canvasHandleRef.current?.seekStratTime(t), []);
   const setLeftPanelOpen = useStudioStore((s) => s.setLeftPanelOpen);
   const setRightPanelOpen = useStudioStore((s) => s.setRightPanelOpen);
   const stratViewMode = useStudioStore((s) => s.stratViewMode);
   const followPlayerId = useStudioStore((s) => s.followPlayerId);
   const setFollowPlayerId = useStudioStore((s) => s.setFollowPlayerId);
   const setIsRecordingVideo = useStudioStore((s) => s.setIsRecordingVideo);
-  const { isCompact, isTabletOrSmaller } = useViewport();
+  const { isPhone, isCompact, isTabletOrSmaller } = useViewport();
 
   const toggleCtHudDrawer = useCallback(() => {
     const next = !leftPanelOpen;
@@ -380,7 +381,7 @@ export function App() {
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
         {/* Drawer Backdrop on Compact / Tablet */}
         {isTabletOrSmaller &&
-          ((leftPanelOpen && (mode === 'replay' || (mode === 'strat' && stratViewMode === 'edit'))) ||
+          ((leftPanelOpen && mode === 'replay') ||
             (rightPanelOpen && (mode === 'replay' || (mode === 'strat' && stratViewMode === 'edit')))) && (
             <div
               className="absolute inset-0 z-30 bg-black/45"
@@ -410,7 +411,7 @@ export function App() {
             setActiveUtilityType={setActiveUtilityType}
             onSnapshotPng={handleSnapshotPng}
             onToggleRecordWebm={handleToggleRecordWebm}
-            isOverlay={isTabletOrSmaller}
+            isOverlay={isPhone}
             onClose={() => setLeftPanelOpen(false)}
           />
         )}
@@ -524,7 +525,7 @@ export function App() {
         <StratTimeline
           strat={activeStrat}
           currentTime={stratCurrentTime}
-          onSeekTime={(t) => canvasHandleRef.current?.seekStratTime(t)}
+          onSeekTime={seekStrat}
         />
       )}
 

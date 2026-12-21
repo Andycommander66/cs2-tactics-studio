@@ -253,7 +253,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
       <div className="w-6 h-px bg-[var(--border-subtle)] my-0.5" />
 
       {/* Direct Utility Throw Group (1-4 shortcuts) */}
-      <div className="flex flex-col items-center gap-1">
+      <div className="rail-utilities flex flex-col items-center gap-1">
         {UTIL_ITEMS.map((u) => {
           const active = stratTool === 'utility' && activeUtilityType === u.id;
           return (
@@ -293,14 +293,16 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
       <div className="w-6 h-px bg-[var(--border-subtle)] my-0.5" />
 
       {/* Drawing & Manipulation Tools */}
-      <div className="flex-1 overflow-y-auto tactical-scroll flex flex-col items-center gap-1 py-0.5">
+      <div className="rail-tools flex-1 overflow-y-auto tactical-scroll flex flex-col items-center gap-1 py-0.5">
         {mainTools.map((t) => {
           const active = stratTool === t.id;
           return (
             <TacticalTooltip key={t.id} title={t.label} shortcut={t.keyHint} desc={t.desc}>
               <button
                 data-testid={`tool-${t.id}`}
-                onClick={() => setStratTool(t.id)}
+                aria-label={t.label}
+                aria-pressed={active}
+                onClick={() => setStratTool(active ? 'select' : t.id)}
                 className={`w-[var(--rail-btn)] h-[var(--rail-btn)] rounded relative flex items-center justify-center shrink-0 transition-colors ${
                   active
                     ? 'bg-[#F0B232] text-[#0B0E13]'
@@ -366,7 +368,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
           )}
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="rail-actions flex flex-col gap-1">
           <TacticalTooltip title="撤销" shortcut="Ctrl+Z">
             <button
               data-testid="undo-btn"

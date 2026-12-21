@@ -56,7 +56,27 @@
     if (!containers.length) return;
 
     var frames = [];
-    var timers = [];
+    var pending = new Map();
+    var positions = new WeakMap();
+
+    function dispose(item) {
+      clearTimeout(item.timeout);
+      clearTimeout(item.release);
+      item.loader.remove();
+      item.iframe.remove();
+    }
+
+    function release(el) {
+      var item = frames.find(function (f) { return f.container === el; });
+      if (!item || document.fullscreenElement === el || item.iframe.dataset.keepAlive) return;
+      if (el.dataset.present !== '1' || el.dataset.mode !== 'strat' || !el.dataset.src) return;
+      if (!item.iframe.contentDocument) return;
+      // Snapshot synchronously so the next mount resumes at the same playhead.
+      item.iframe.dispatchEvent(new Event('cs2-snapshot'));
+      if (item.iframe.dataset.playhead) positions.set(el, item.iframe.dataset.playhead);
+      dispose(item);
+      frames.splice(frames.indexOf(item), 1);
+    }
 
     function mount(el) {
       if (el.querySelector('iframe') || el.closest('details:not([open])')) return;
@@ -73,25 +93,42 @@
 
       var iframe = document.createElement('iframe');
       iframe.className = 'cs2-tactics-iframe';
-      iframe.src = buildIframeSrc(el);
+      var url = new URL(buildIframeSrc(el), document.baseURI);
+      if (positions.has(el)) url.searchParams.set('t', positions.get(el));
+      iframe.src = url.href;
       iframe.setAttribute('allow', 'fullscreen');
       iframe.setAttribute('loading', 'lazy');
       iframe.setAttribute('title', el.getAttribute('data-title') || 'CS2 Tactical Studio');
 
       iframe.addEventListener('load', function () {
-        timers.push(window.setTimeout(function () { hideLoader(loader); }, 250));
+        clearTimeout(item.timeout);
+        item.timeout = setTimeout(function () { hideLoader(loader); }, 250);
       });
-      timers.push(window.setTimeout(function () { hideLoader(loader); }, 3500));
+      var item = { container: el, iframe: iframe, loader: loader };
+      item.timeout = setTimeout(function () { hideLoader(loader); }, 3500);
 
       el.appendChild(loader);
       el.appendChild(iframe);
-      frames.push({ container: el, iframe: iframe, loader: loader });
+      frames.push(item);
     }
 
     // Collapsed playbook rounds must not boot a full React app each.
     var nearby = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        if (entry.isIntersecting) mount(entry.target);
+        var el = entry.target;
+        var item = frames.find(function (f) { return f.container === el; });
+        if (item) clearTimeout(item.release);
+        clearTimeout(pending.get(el));
+        pending.delete(el);
+        if (entry.isIntersecting && !item) {
+          // Skip transient boards while flinging through long open playbooks.
+          if (containers.length > 6 && el.dataset.present === '1') {
+            pending.set(el, setTimeout(function () {
+              pending.delete(el);
+              mount(el);
+            }, 160));
+          } else mount(el);
+        } else if (!entry.isIntersecting && item) item.release = setTimeout(function () { release(el); }, 450);
       });
     }, { rootMargin: '240px 0px' });
     function onToggle(event) {
@@ -106,13 +143,8 @@
           }
           return;
         }
-        // Only dispose read-only presentations. Preserve editable workbench state.
-        if (el.dataset.present !== '1') return;
-        frames = frames.filter(function (item) {
-          if (item.container !== el) return true;
-          item.iframe.remove();
-          return false;
-        });
+        // Only dispose untouched presentations.
+        release(el);
       });
     }
     document.addEventListener('toggle', onToggle, true);
@@ -181,11 +213,11 @@
     document.addEventListener('fullscreenchange', onFsChange);
 
     activeCleanup = function () {
-      timers.forEach(function (t) { window.clearTimeout(t); });
       observer.disconnect();
       if (nearby) nearby.disconnect();
       document.removeEventListener('toggle', onToggle, true);
-      frames.forEach(function (item) { item.iframe.remove(); });
+      pending.forEach(function (timer) { clearTimeout(timer); });
+      frames.forEach(dispose);
       window.removeEventListener('message', onMessage);
       document.removeEventListener('fullscreenchange', onFsChange);
     };
