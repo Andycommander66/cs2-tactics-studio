@@ -173,3 +173,33 @@ html.cs2-studio-theme-anim [data-testid='notes-studio'] {
 @media (max-height: 540px) {
   [data-testid="strat-toolbar"] { --rail-btn: 26px; gap: 2px; }
 }
+
+.match-stats {
+  --stats-ct: #78bcff;
+  --stats-t: #fcd34d;
+  --stats-positive: #6ee7b7;
+  --stats-negative: #fca5a5;
+  --stats-neutral: #e2e8f0;
+}
+[data-theme='light'] .match-stats {
+  --stats-ct: #154b86;
+  --stats-t: #743c04;
+  --stats-positive: #075337;
+  --stats-negative: #8a1b26;
+  --stats-neutral: #303c50;
+}
+.buy-badge {
+  display: inline-block;
+  vertical-align: middle;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font: 600 11px/1.45 var(--font-sans, sans-serif);
+  border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.buy-full { color: var(--stats-positive); }
+.buy-half { color: var(--stats-ct); }
+.buy-force { color: var(--stats-t); }
+.buy-eco { color: var(--stats-negative); }
+.buy-pistol { color: var(--stats-neutral); }

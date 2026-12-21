@@ -24,7 +24,11 @@
       display: flex;
       min-height: 0;
     }
-    .md-sidebar,
+    /* Material uses the primary sidebar as its drawer below the desktop breakpoint. */
+    @media screen and (min-width: 76.25em) {
+      .md-sidebar--primary { display: none !important; }
+    }
+    .md-sidebar--secondary,
     .md-footer {
       display: none !important;
     }

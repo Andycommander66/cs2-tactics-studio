@@ -1515,6 +1515,24 @@ async function run() {
       tabletGeom.scrollW <= tabletGeom.innerW + 1 && tabletGeom.notesVisible && tabletGeom.moreVisible,
       `Tablet layout assertion failed: ${JSON.stringify(tabletGeom)}`
     );
+    // The narrow header uses the primary sidebar even on full-width studio pages.
+    await tPage.setViewportSize({ width: 1145, height: 896 });
+    await tPage.goto(BASE_URL + '/cs2/tactics/');
+    await tPage.locator('.md-header label[for="__drawer"]').click();
+    await tPage.waitForFunction(() =>
+      document.querySelector('.md-sidebar--primary')?.contains(document.elementFromPoint(50, 160))
+    );
+    await tPage.mouse.click(1100, 400);
+    await tPage.waitForFunction(() => !document.querySelector('#__drawer').checked);
+    await tPage.goto(APP_URL + '?mode=replay&theme=light');
+    await tPage.getByTestId('stats-drawer-btn').click();
+    const badge = tPage.getByTestId('match-stats-drawer').getByText('全买', { exact: true }).first();
+    const readable = await badge.evaluate(el => {
+      const style = getComputedStyle(el);
+      const [r, g, b] = style.color.match(/\d+/g).map(Number);
+      return parseFloat(style.fontSize) >= 11 && Math.max(r, g, b) < 130;
+    });
+    assert(readable, 'Light economy badge needs larger, dark text');
     await tabletCtx.close();
   } finally {
     await browser.close();

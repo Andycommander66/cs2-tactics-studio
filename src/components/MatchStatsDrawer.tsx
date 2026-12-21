@@ -9,11 +9,11 @@ interface MatchStatsDrawerProps {
 }
 
 const BUY_COLORS: Record<string, string> = {
-  全买: 'bg-[#30A46C]/20 text-[#6EE7B7] border-[#30A46C]/40',
-  半起: 'bg-[#3B82F6]/20 text-[#93C5FD] border-[#3B82F6]/40',
-  强起: 'bg-[#F0B232]/20 text-[#FCD34D] border-[#F0B232]/40',
-  ECO: 'bg-[#E5484D]/20 text-[#FCA5A5] border-[#E5484D]/40',
-  手枪局: 'bg-slate-600/30 text-slate-200 border-slate-500/40',
+  全买: 'buy-full',
+  半起: 'buy-half',
+  强起: 'buy-force',
+  ECO: 'buy-eco',
+  手枪局: 'buy-pistol',
 };
 
 export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
@@ -36,14 +36,14 @@ export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
         style={{ color: sideColor }}
       >
         <span>{title}</span>
-        <span className="text-[10px] font-normal text-[var(--text-muted)]">
+        <span className="text-[10px] font-normal text-[var(--text-secondary)]">
           统计覆盖 {analytics.totalRounds} 回合
         </span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse font-mono-num text-[11px]">
           <thead>
-            <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+            <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
               <th className="py-1.5 px-2.5 font-sans font-semibold">选手</th>
               <th className="py-1.5 px-2 text-right">K</th>
               <th className="py-1.5 px-2 text-right">D</th>
@@ -71,15 +71,15 @@ export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
                 <td
                   className={`py-1.5 px-2 text-right font-semibold ${
                     p.kdDiff > 0
-                      ? 'text-[#30A46C]'
+                      ? 'text-[var(--stats-positive)]'
                       : p.kdDiff < 0
-                        ? 'text-[#E5484D]'
-                        : 'text-[var(--text-muted)]'
+                        ? 'text-[var(--stats-negative)]'
+                        : 'text-[var(--text-secondary)]'
                   }`}
                 >
                   {p.kdDiff > 0 ? `+${p.kdDiff}` : p.kdDiff}
                 </td>
-                <td className="py-1.5 px-2 text-right font-bold text-[#F0B232]">{p.adr}</td>
+                <td className="py-1.5 px-2 text-right font-bold text-[var(--stats-t)]">{p.adr}</td>
                 <td className="py-1.5 px-2 text-right">{p.hsPct}%</td>
                 <td className="py-1.5 px-2 text-right">{p.openingKills}</td>
                 <td className="py-1.5 px-2 text-right">{p.flashAssists}</td>
@@ -95,7 +95,7 @@ export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
   return (
     <div
       data-testid="match-stats-drawer"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
+      className="match-stats fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
       onClick={() => setOpen(false)}
     >
       <div
@@ -109,7 +109,7 @@ export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
         {/* Header */}
         <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-[#F0B232]" />
+            <BarChart3 className="w-4 h-4 text-[var(--stats-t)]" />
             <h2 className="text-sm font-bold">{demo.title} · 对局数据分析面板</h2>
           </div>
           <button
@@ -123,22 +123,22 @@ export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto tactical-scroll p-4 flex flex-col gap-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {renderPlayerTable(`初始 CT 方 (${demo.meta.teams.ct})`, '#4DA6FF', ctPlayers)}
-            {renderPlayerTable(`初始 T 方 (${demo.meta.teams.t})`, '#F0B232', tPlayers)}
+            {renderPlayerTable(`初始 CT 方 (${demo.meta.teams.ct})`, 'var(--stats-ct)', ctPlayers)}
+            {renderPlayerTable(`初始 T 方 (${demo.meta.teams.t})`, 'var(--stats-t)', tPlayers)}
           </div>
 
           {/* Round Economy & Outcome Breakdown (click any row to jump) */}
           <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] overflow-hidden">
             <div className="px-3 py-1.5 border-b border-[var(--border-subtle)] flex items-center justify-between text-xs font-bold">
               <span className="flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-[#F0B232]" />
+                <Award className="w-3.5 h-3.5 text-[var(--stats-t)]" />
                 回合经济分级与胜负明细（点击任意回合直接跳转）
               </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse font-mono-num text-[11px]">
                 <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
                     <th className="py-1.5 px-2.5">回合</th>
                     <th className="py-1.5 px-2">比分</th>
                     <th className="py-1.5 px-2">胜方 / 方式</th>
@@ -169,7 +169,7 @@ export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
                         <td className="py-1.5 px-2">
                           <span
                             className="font-bold mr-1.5"
-                            style={{ color: r.winner === 'CT' ? '#4DA6FF' : '#F0B232' }}
+                            style={{ color: r.winner === 'CT' ? 'var(--stats-ct)' : 'var(--stats-t)' }}
                           >
                             {r.winner}
                           </span>
@@ -178,24 +178,24 @@ export const MatchStatsDrawer: React.FC<MatchStatsDrawerProps> = ({ demo }) => {
                           </span>
                         </td>
                         <td className="py-1.5 px-2">
-                          <span className="text-[#4DA6FF] mr-1.5">${r.ctEquip.toLocaleString()}</span>
-                          <span className={`px-1 py-0.2 rounded-xs border text-[9px] font-sans ${BUY_COLORS[r.ctBuy]}`}>
+                          <span className="text-[var(--stats-ct)] mr-1.5">${r.ctEquip.toLocaleString()}</span>
+                          <span className={`buy-badge ${BUY_COLORS[r.ctBuy]}`}>
                             {r.ctBuy}
                           </span>
                         </td>
                         <td className="py-1.5 px-2">
-                          <span className="text-[#F0B232] mr-1.5">${r.tEquip.toLocaleString()}</span>
-                          <span className={`px-1 py-0.2 rounded-xs border text-[9px] font-sans ${BUY_COLORS[r.tBuy]}`}>
+                          <span className="text-[var(--stats-t)] mr-1.5">${r.tEquip.toLocaleString()}</span>
+                          <span className={`buy-badge ${BUY_COLORS[r.tBuy]}`}>
                             {r.tBuy}
                           </span>
                         </td>
                         <td className="py-1.5 px-2 text-center font-bold">
                           {r.plantSite ? (
-                            <span className="px-1.5 py-0.5 rounded-xs bg-[#EF4444]/20 text-[#FCA5A5]">
+                            <span className="px-1.5 py-0.5 rounded-xs bg-[#EF4444]/20 text-[var(--stats-negative)]">
                               {r.plantSite}
                             </span>
                           ) : (
-                            <span className="text-[var(--text-muted)]">-</span>
+                            <span className="text-[var(--text-secondary)]">-</span>
                           )}
                         </td>
                         <td className="py-1.5 px-2.5 text-right">{r.killCount}</td>
