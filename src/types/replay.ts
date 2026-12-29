@@ -135,6 +135,8 @@ export interface ReplayRound {
   reason: 'elimination' | 'bomb_exploded' | 'bomb_defused' | 'time';
   startTick: number;
   freezeEndTick: number;
+  /** End event before the optional replay post-roll. */
+  roundEndTick?: number;
   endTick: number;
   economy: {
     ctEquip: number;

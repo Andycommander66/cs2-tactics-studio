@@ -100,7 +100,7 @@
       // Forward URL search parameters (map, mode, strat, demo, round, style, note, view, lang) into workbench iframe
       try {
         var pageParams = new URLSearchParams(window.location.search);
-        var forwardKeys = ['map', 'mode', 'strat', 'demo', 'round', 'style', 'note', 'view', 'present', 'src', 't', 'lang'];
+        var forwardKeys = ['map', 'mode', 'builder', 'strat', 'demo', 'round', 'style', 'note', 'view', 'present', 'src', 't', 'lang'];
         var targetUrl = new URL(frame.getAttribute('src'), window.location.origin);
         var changed = false;
         for (var fi = 0; fi < forwardKeys.length; fi++) {

@@ -1,0 +1,97 @@
+.board-builder {
+  width: min(716px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  box-shadow: 0 24px 88px #0006;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+.board-builder::backdrop { background: #05070bc2 }
+.board-builder form { padding: 18px 22px 0 }
+.board-builder header, .builder-caption, .board-builder footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.board-builder h2 { font-weight: 700; font-size: 19px }
+.board-builder button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 34px; padding: 6px 10px; font-weight: 600;
+  border-radius: 6px; color: var(--text-secondary);
+  transition: background-color 110ms, border-color 110ms;
+}
+.board-builder button:hover { color: var(--text-primary); background: var(--bg-hover) }
+.board-builder button:disabled { opacity: .55; cursor: wait }
+.board-builder :focus-visible { outline: 2px solid var(--ct); outline-offset: 1px }
+.builder-tabs { display: flex; gap: 18px; margin: 10px 0 18px; border-bottom: 1px solid var(--border-default) }
+.builder-tabs button { border-radius: 0; border-bottom: 2px solid transparent; padding: 9px 3px 11px }
+.builder-tabs button[aria-pressed=true] { border-color: var(--accent); color: var(--text-primary) }
+.builder-grid { display: grid; grid-template-columns: 1.03fr 1fr; align-items: start; gap: 24px }
+.builder-options { display: flex; flex-direction: column; gap: 14px; min-width: 0 }
+.builder-options label, .builder-options legend { display: block; width: 100%; font-weight: 600; font-size: 12px }
+.builder-options legend { margin-bottom: 6px }
+.builder-options select, .builder-options input[type=text] {
+  display: block; min-width: 0; width: 100%; padding: 7px 10px; border-radius: 6px; font-weight: 500;
+  background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-default);
+  text-overflow: ellipsis; height: 36px;
+}
+.builder-options label select, .builder-options input[type=text] { margin-top: 6px }
+.builder-options .builder-private { display: flex; align-items: center; gap: 8px }
+.builder-private input { accent-color: var(--accent); width: 15px; height: 15px }
+.builder-source, .builder-sides, .builder-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+.builder-options button { border: 1px solid var(--border-default); font-size: 12px }
+.builder-choices button { justify-content: start; text-align: left; gap: 10px; padding: 8px 12px }
+.builder-choices button[aria-pressed=true] {
+  color: var(--text-primary); background: color-mix(in srgb, var(--accent) 11%, transparent);
+  border-color: var(--accent);
+}
+.builder-choices small { display: block; font-size: 11px; color: var(--text-secondary); font-weight: 500 }
+.board-builder [data-team=CT] { --team: var(--ct) }
+.board-builder [data-team=T] { --team: var(--t) }
+.builder-sides i { width: 7px; height: 7px; border-radius: 50%; background: var(--team) }
+.builder-sides button[aria-pressed=true] {
+  color: var(--text-primary); background: color-mix(in srgb, var(--team) 12%, transparent); border-color: var(--team)
+}
+.builder-source { grid-template-columns: 1fr auto; margin-top: -6px }
+.builder-map { position: relative; border-radius: 9px; background: #0b1016; padding: 4px; border: 1px solid var(--border-default) }
+.builder-map img { display: block; width: 100%; aspect-ratio: 1; opacity: .87 }
+.builder-map svg { position: absolute; inset: 4px; width: calc(100% - 8px) }
+.builder-caption { margin: 10px 0 4px }
+.builder-caption strong { font-size: 15px }
+.builder-counts { display: flex; gap: 6px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums }
+.builder-counts span {
+  color: color-mix(in srgb, var(--text-primary) 42%, var(--team));
+  background: color-mix(in srgb, var(--team) 13%, transparent); border-radius: 4px; padding: 2px 7px;
+}
+.board-builder p { font-size: 12px; line-height: 1.65; color: var(--text-secondary); overflow-wrap: anywhere }
+.board-builder p[role=alert] { color: color-mix(in srgb, var(--accent) 65%, var(--text-primary)) }
+.board-builder footer {
+  border-top: 1px solid var(--border-default); justify-content: flex-end; padding: 14px 0; margin-top: 18px;
+  position: sticky; bottom: 0; background: var(--bg-panel);
+}
+.board-builder footer button { padding: 8px 17px }
+.board-builder footer .builder-example { margin-right: auto; padding-inline: 0; font-size: 12px; white-space: normal; color: var(--ct) }
+.board-builder footer button { white-space: nowrap }
+@media(max-width:480px) { .board-builder footer button { padding-inline: 8px } }
+.board-builder button[type=submit] { background: #ba4222; color: white }
+.board-builder button[type=submit]:hover { background: #a3391c }
+@media(max-width: 620px) {
+  .board-builder form { padding: 12px 15px 0 }
+  .builder-grid { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 12px }
+  .builder-preview { display: grid; grid-template-columns: 86px 1fr; column-gap: 12px; align-items: center }
+  .builder-map { grid-row: span 2 }
+  .builder-caption { margin: 0 }
+  .builder-preview p { font-size: 11px }
+  .builder-tabs { margin: 5px 0 10px }
+  .builder-options { gap: 10px }
+  .builder-choices button { padding: 6px 9px }
+  .board-builder footer { padding: 10px 0; margin-top: 12px }
+}
+@media(max-height: 480px) {
+  .builder-map { max-width: 200px; margin-inline: auto }
+}

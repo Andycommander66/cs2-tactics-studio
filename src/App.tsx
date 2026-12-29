@@ -10,17 +10,20 @@ import { StratTimeline } from './components/StratTimeline';
 import { StratToolbar } from './components/StratToolbar';
 import { TacticalCanvas, type TacticalCanvasHandle } from './components/TacticalCanvas';
 import { TeamHud } from './components/TeamHud';
+import { BoardActions, ReviewDesk } from './components/ReviewDesk';
+import { isLegacyRound } from './engine/reviewTracks';
 import { TopBar } from './components/TopBar';
 import { CanvasRecorder, downloadBlob } from './engine/Recorder';
 import { interpolateRoundPlayers } from './engine/ReplayRenderer';
 import { useStudioStore } from './store/useStudioStore';
 import type { GrenadeType, ReplayDemo } from './types/replay';
-import type { StratDocument } from './types/strat';
+
 import {
   parseDemWithWorker,
-  readGzipJson,
+  readGzipJson, validateReplay, validateStratDocument,
 } from './utils/demoLoader';
 
+const BoardBuilder = lazy(() => import('./components/BoardBuilder'));
 const NotesStudio = lazy(() =>
   import('./components/NotesStudio').then((m) => ({ default: m.NotesStudio }))
 );
@@ -81,6 +84,16 @@ export function App() {
   }, [rightPanelOpen, isCompact, setLeftPanelOpen, setRightPanelOpen]);
 
 
+  const [unsaved, setUnsaved] = useState(false);
+  useEffect(() => {
+    const warn = () => setUnsaved(true);
+    window.addEventListener('studio-board-unsaved', warn);
+    return () => window.removeEventListener('studio-board-unsaved', warn);
+  }, []);
+  const [builder, setBuilder] = useState<'demo' | 'manual' | null>(() => {
+    const start = new URLSearchParams(window.location.search).get('builder');
+    return start === 'demo' || start === 'manual' ? start : null;
+  });
   const [activeUtilityType, setActiveUtilityType] = useState<GrenadeType>('smoke');
   const [lightboxImg, setLightboxImg] = useState<{ url: string; title: string } | null>(null);
 
@@ -152,15 +165,15 @@ export function App() {
           if (!parsed || !Array.isArray(parsed.rounds)) {
             throw new Error('压缩 JSON 结构无效，缺少 rounds 字段');
           }
-          addOrActivateDemo(parsed);
+          addOrActivateDemo(validateReplay(parsed));
           setParseProgress({ active: false, percent: 100, stage: '' });
         } else if (lower.endsWith('.json')) {
           const text = await file.text();
           const parsed = JSON.parse(text);
           if (parsed && Array.isArray(parsed.rounds)) {
-            addOrActivateDemo(parsed as ReplayDemo);
+            addOrActivateDemo(validateReplay(parsed));
           } else if (parsed && Array.isArray(parsed.actors)) {
-            addOrActivateStrat(parsed as StratDocument);
+            addOrActivateStrat(validateStratDocument(parsed));
           } else {
             throw new Error('无法识别的 JSON 格式（需 .cstec.json 或 .strat.json）');
           }
@@ -190,7 +203,8 @@ export function App() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableTarget(e.target)) return;
+      if (isEditableTarget(e.target) || document.querySelector('dialog[open]')) return;
+      if ((e.target as HTMLElement)?.closest('button') && e.code === 'Space') return;
 
       const s = useStudioStore.getState();
       const key = e.key.toLowerCase();
@@ -364,8 +378,16 @@ export function App() {
 
   return (
     <div className="h-dvh w-screen overflow-hidden flex flex-col">
-      <TopBar onImportFiles={handleImportFiles} />
+      <TopBar onImportFiles={handleImportFiles} onNewBoard={() => setBuilder('manual')} />
+      {builder && <Suspense fallback={null}>
+        <BoardBuilder initial={builder} onClose={() => setBuilder(null)} />
+      </Suspense>}
 
+      {unsaved && <div role="alert" className="flex items-center justify-center text-xs gap-3 text-black bg-amber-300 px-3 py-2">
+        {useStudioStore.getState().lang === 'en' ? 'Board storage full or unavailable. Export JSON before leaving.' :
+          '浏览器空间不足或禁止保存。请在离开前导出战术板 JSON。'}
+        <button type="button" aria-label="Close" onClick={() => setUnsaved(false)}><X size={15}/></button>
+      </div>}
       {/* Main Workspace */}
       {mode === 'notes' ? (
         <Suspense
@@ -378,7 +400,7 @@ export function App() {
           <NotesStudio />
         </Suspense>
       ) : (
-      <div className="flex-1 min-h-0 flex overflow-hidden relative">
+      <div className={'flex-1 min-h-0 flex overflow-hidden relative' + (mode === 'strat' && activeStrat?.review ? ' review-layout' : '')}>
         {/* Drawer Backdrop on Compact / Tablet */}
         {isTabletOrSmaller &&
           ((leftPanelOpen && mode === 'replay') ||
@@ -417,7 +439,7 @@ export function App() {
         )}
 
         {/* Center Tactical Viewport */}
-        <div className="flex-1 min-w-0 flex relative overflow-hidden">
+        <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden">
           <TacticalCanvas
             ref={canvasHandleRef}
             activeDemo={activeDemo}
@@ -461,8 +483,13 @@ export function App() {
             </div>
           )}
 
+          {mode === 'strat' && activeStrat && (activeStrat.review || isLegacyRound(activeStrat) ||
+            (stratViewMode === 'edit' && (!activeStrat.actors.length || activeStrat.practice))) && (
+            <BoardActions key={activeStrat.id} doc={activeStrat} time={stratCurrentTime} />
+          )}
           {/* Top-Left Compact Status Pill (hidden on phones to prevent overlapping Broadcast HUD) */}
-          <div
+          {(mode === 'replay' || (activeStrat && !activeStrat.review && !isLegacyRound(activeStrat)
+            && !activeStrat.practice && !!activeStrat.actors.length)) && <div
             className="hidden sm:flex absolute top-3 left-3 z-10 px-2.5 py-1 rounded border font-mono-num text-[11px] items-center gap-2 pointer-events-none"
             style={{
               backgroundColor: 'rgba(11, 14, 19, 0.84)',
@@ -485,9 +512,11 @@ export function App() {
                 <span>{activeStrat?.title}</span>
               </>
             )}
-          </div>
+          </div>}
         </div>
 
+        {rightPanelOpen && mode === 'strat' && activeStrat?.review &&
+          <ReviewDesk key={activeStrat.id} doc={activeStrat} time={stratCurrentTime} seek={seekStrat} />}
         {/* Right Panel */}
         {rightPanelOpen && mode === 'replay' && activeDemo && (
           <TeamHud
@@ -515,6 +544,7 @@ export function App() {
       {/* Bottom Timeline */}
       {mode === 'replay' && activeDemo && activeRound && (
         <ReplayTimeline
+          onMakeReview={() => setBuilder('demo')}
           demo={activeDemo}
           round={activeRound}
           currentTick={replayCurrentTick}

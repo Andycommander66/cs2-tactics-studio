@@ -512,7 +512,7 @@ export const NotesStudio: React.FC = () => {
     };
 
     const customStrat =
-      activeStrat && !BUILTIN_STRAT_IDS.has(activeStrat.id) ? activeStrat : null;
+      activeStrat && !BUILTIN_STRAT_IDS.has(activeStrat.id) && currentMd.includes('/' + activeStrat.id + '.strat.json') ? activeStrat : null;
     const res = await saveAndSyncNote(doc, { customStrat }).catch((error: Error) => ({
       ok: false, syncedTo: 'local', error: error.message,
     }));

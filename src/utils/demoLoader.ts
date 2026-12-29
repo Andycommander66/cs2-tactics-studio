@@ -1,8 +1,12 @@
+import { CS_MAPS } from '../data/maps';
 import LZString from 'lz-string';
 import type { ReplayDemo } from '../types/replay';
 import type { StratDocument } from '../types/strat';
 
 export async function readGzipJson<T>(buffer: ArrayBuffer): Promise<T> {
+  // Static hosts may already decode files served with Content-Encoding: gzip.
+  const header = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
+  if (header[0] !== 0x1f || header[1] !== 0x8b) return JSON.parse(new TextDecoder().decode(buffer)) as T;
   if (typeof DecompressionStream !== 'undefined') {
     const ds = new DecompressionStream('gzip');
     const stream = new Blob([buffer]).stream().pipeThrough(ds);
@@ -10,6 +14,17 @@ export async function readGzipJson<T>(buffer: ArrayBuffer): Promise<T> {
     return JSON.parse(text) as T;
   }
   throw new Error('当前浏览器不支持 Gzip 流解压');
+}
+
+export function validateReplay(value: unknown): ReplayDemo {
+  const demo = value as ReplayDemo;
+  if (!demo?.meta || !Object.hasOwn(CS_MAPS, demo.meta.map) || !Array.isArray(demo.meta.players) ||
+    !Number.isFinite(demo.meta.tickRate) || demo.meta.tickRate <= 0 || typeof demo.id !== 'string' ||
+    !Array.isArray(demo.rounds) || !demo.rounds.length || !demo.rounds.every(r =>
+      r && Array.isArray(r.frames) && Array.isArray(r.events) && Array.isArray(r.score) && r.economy)) {
+    throw new Error('复盘数据不完整，请检查地图、回合、选手和时间信息。');
+  }
+  return demo;
 }
 
 export async function fetchDemoAsset(url: string): Promise<ReplayDemo> {
@@ -48,7 +63,7 @@ export function decodeStratFromHash(hash: string): StratDocument | null {
     if (!json) return null;
     const parsed = JSON.parse(json) as StratDocument;
     if (parsed && parsed.version === 1 && Array.isArray(parsed.actors)) {
-      return parsed;
+      return validateStratDocument(parsed);
     }
   } catch {
     return null;
@@ -79,6 +94,18 @@ export function validateStratDocument(doc: unknown): StratDocument {
     !Array.isArray(parsed.phases)
   ) {
     throw new Error('战术 JSON 结构无效：必须包含 version: 1、phases 与 actors 数组');
+  }
+  const r = parsed.review;
+  if (r && (r.version !== 1 || !Array.isArray(r.opponents) || !r.opponents.length ||
+      !Array.isArray(r.opposingUtilities) || !Array.isArray(r.caveats) ||
+      !Array.isArray(r.moments) || !r.moments.length || !parsed.actors.length ||
+      r.moments.some(m => !m || !Number.isFinite(m.at) || typeof m.fact !== 'string' ||
+        typeof m.opponent !== 'string' || m.at < 0 || m.at > parsed.duration) ||
+      r.opponents.some(a => a.side === parsed.side) || parsed.actors.some(a => a.side !== parsed.side) ||
+      [...parsed.actors,...r.opponents].some(a => !a.recording || !Array.isArray(a.keyframes) ||
+        !a.keyframes.length || !Number.isFinite(a.recording.from)) ||
+      !Array.isArray(parsed.utilities) || !Array.isArray(parsed.drawings) || !Array.isArray(parsed.lineups))) {
+    throw new Error('讲解板缺少有效的双方轨迹或回合事件。');
   }
   return parsed;
 }

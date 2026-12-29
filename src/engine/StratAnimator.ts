@@ -1,5 +1,6 @@
 import type { CsMapMeta, NukeFloorMode } from '../types/map';
-import type { StratActor, StratDocument, StratKeyframe } from '../types/strat';
+import { boardActors, measuredPosition, segmentAt } from './reviewTracks';
+import type { ReviewSide, StratActor, StratDocument, StratKeyframe, StratUtility } from '../types/strat';
 import { worldToStage, yawToCanvasRad } from './CoordMapper';
 import {
   drawMapBase,
@@ -39,6 +40,7 @@ export interface StratEvalOptions {
 }
 
 export interface StratRenderExtras {
+  reviewSide?: ReviewSide;
   stratViewMode?: 'edit' | 'present';
   selectedIds?: string[];
   hoveredLineupId?: string | null;
@@ -122,6 +124,12 @@ export function evaluateActorAtTime(
 ): EvaluatedActor | null {
   const kfs = actor.keyframes;
   if (!kfs.length) return null;
+  if (actor.recording) {
+    const pos = measuredPosition(actor, t);
+    if (!pos) return null;
+    const { id, slot, label, side } = actor;
+    return { id, slot, label, side, ...pos };
+  }
   const opts = resolveEvalOpts(optsOrSmooth);
 
   if (t <= kfs[0].t) {
@@ -253,6 +261,66 @@ type StageSegment = {
 // Store updates replace keyframe arrays. Undo history can release this geometry with them.
 const routeCache = new WeakMap<StratKeyframe[], { key: string; segments: StageSegment[] }>();
 
+export function flightPosition(u: StratUtility, time: number, progress: number): [number, number, number] {
+  const samples = u.samples;
+  if (samples?.length) {
+    const i = samples.findIndex(p => p[0] >= time);
+    const a = i > 0 ? samples[i - 1] : i < 0 ? samples[samples.length - 1] : [u.tThrow, ...u.from];
+    const b = i < 0 ? [u.tThrow + u.flightSec, ...u.to] : samples[i];
+    const k = b[0] > a[0] ? Math.max(0, Math.min(1, (time - a[0]) / (b[0] - a[0]))) : 1;
+    return [a[1] + (b[1]-a[1])*k, a[2] + (b[2]-a[2])*k, a[3] + (b[3]-a[3])*k];
+  }
+  return [0,1,2].map(i => u.from[i] + (u.to[i] - u.from[i]) * progress) as [number, number, number];
+}
+
+function drawMeasuredTrail(ctx: CanvasRenderingContext2D, actor: StratActor, t: number, opts: RenderOptions) {
+  const { map, floorMode } = opts;
+  const pos = measuredPosition(actor, t);
+  const end = actor.recording?.until;
+  const color = actor.side === 'CT' ? '#5cb6ff' : '#ffc052';
+  if (!pos) {
+    if (end === undefined || t < end || t - end > 2.5) return;
+    const last = actor.keyframes.at(-1);
+    if (!last || end - last.t > 0.75) return;
+    const { sx, sy } = worldToStage(last.x, last.y, last.z, map, floorMode);
+    ctx.save();
+    ctx.globalAlpha = 1 - (t - end) / 2.5;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (actor.recording?.reason === 'track-end') ctx.arc(sx, sy, 7, 0, 2 * Math.PI);
+    else {
+      ctx.moveTo(sx - 7, sy - 7); ctx.lineTo(sx + 7, sy + 7);
+      ctx.moveTo(sx + 7, sy - 7); ctx.lineTo(sx - 7, sy + 7);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  // Short past-only trails avoid revealing future moves and drawing a whole round each frame.
+  const start = Math.max(actor.recording?.from ?? 0, t - 2.5,
+    ...(actor.recording?.gaps ?? []).filter(g => g[1] <= t).map(g => g[1]));
+  const keys = actor.keyframes;
+  const first = measuredPosition(actor, start);
+  if (!first) return;
+  ctx.save();
+  ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.globalAlpha = 0.78;
+  ctx.beginPath();
+  let last = first;
+  const pt = worldToStage(first.x, first.y, first.z, map, floorMode);
+  ctx.moveTo(pt.sx, pt.sy);
+  const draw = (next: { x: number; y: number; z: number; yaw?: number }) => {
+    const stage = worldToStage(next.x, next.y, next.z, map, floorMode);
+    if (floorMode === 'split' && map.lowerMaxZ !== undefined && (last.z < map.lowerMaxZ) !== (next.z < map.lowerMaxZ))
+      ctx.moveTo(stage.sx, stage.sy);
+    else ctx.lineTo(stage.sx, stage.sy);
+    last = { ...next, yaw: next.yaw ?? 0 };
+  };
+  for (let i = segmentAt(keys, start) + 1; i < keys.length && keys[i].t < t; i++) draw(keys[i]);
+  draw(pos);
+  ctx.stroke(); ctx.restore();
+}
+
 export function renderStratFrame(
   ctx: CanvasRenderingContext2D,
   strat: StratDocument,
@@ -270,7 +338,11 @@ export function renderStratFrame(
 ): void {
   const { map, floorMode, showUtilities } = opts;
   const viewMode = extras.stratViewMode || 'edit';
-  const isEdit = viewMode === 'edit';
+  const isEdit = viewMode === 'edit' && !strat.review;
+  const side = strat.review ? extras.reviewSide ?? 'both' : 'both';
+  const actors = !isEdit ? boardActors(strat) : strat.actors;
+  const visible = side === 'both' ? actors : actors.filter(a => a.side === side);
+  const utilities = strat.review ? [...strat.utilities, ...strat.review.opposingUtilities] : strat.utilities;
   const selSet = new Set(extras.selectedIds || []);
   if (selectedActorId) selSet.add(selectedActorId);
   if (selectedLineupId) selSet.add(selectedLineupId);
@@ -358,7 +430,11 @@ export function renderStratFrame(
 
   // 3. Actor corridor-aware path previews (split into walked glow + upcoming dashed + directional arrowheads)
   ctx.save();
-  for (const actor of strat.actors) {
+  for (const actor of visible) {
+    if (actor.recording) {
+      drawMeasuredTrail(ctx, actor, t, opts);
+      continue;
+    }
     const kfs = actor.keyframes;
     if (kfs.length < 2) continue;
     const isSel = isEdit && selSet.has(actor.id);
@@ -621,7 +697,7 @@ export function renderStratFrame(
   }
 
   // 4. Persistent Lineup Pins + Edit Handles
-  for (const lineup of strat.lineups) {
+  for (const lineup of side !== 'both' && side !== strat.side ? [] : strat.lineups) {
     const isActivePin =
       lineup.id === selectedLineupId ||
       lineup.id === extras.hoveredLineupId ||
@@ -645,7 +721,7 @@ export function renderStratFrame(
 
   // 5. Animated Utilities + Edit Handles (supporting CS2 HE smoke-break & fire spread)
   if (showUtilities) {
-    const stratGrenades: GrenadeEventLike[] = strat.utilities.map((su) => ({
+    const stratGrenades: GrenadeEventLike[] = utilities.map((su) => ({
       id: su.id,
       grenadeType: su.type,
       throwTick: Math.round(su.tThrow * 64),
@@ -658,7 +734,9 @@ export function renderStratFrame(
     const smokeEvents = stratGrenades.filter((g) => g.grenadeType === 'smoke');
     const tickNow = Math.round(t * 64);
 
-    for (const u of strat.utilities) {
+    for (const u of utilities) {
+      const team = actors.find(a => a.id === u.actorId)?.side ?? strat.side;
+      if (side !== 'both' && team !== side) continue;
       const detTime = u.tThrow + u.flightSec;
       const expTime = detTime + u.durationSec;
       const isUtilVisibleAtT = t >= u.tThrow && t <= expTime;
@@ -668,14 +746,10 @@ export function renderStratFrame(
           const state: ActiveUtilityState = {
             id: u.id,
             type: u.type,
-            side: strat.side,
+            side: team,
             from: u.from,
             to: u.to,
-            currentPos: [
-              u.from[0] + (u.to[0] - u.from[0]) * prog,
-              u.from[1] + (u.to[1] - u.from[1]) * prog,
-              u.from[2] + (u.to[2] - u.from[2]) * prog,
-            ],
+            currentPos: flightPosition(u, t, prog),
             phase: 'flight',
             progress: prog,
             ageSec: t - u.tThrow,
@@ -710,7 +784,7 @@ export function renderStratFrame(
           const state: ActiveUtilityState = {
             id: u.id,
             type: u.type,
-            side: strat.side,
+            side: team,
             from: u.from,
             to: u.to,
             currentPos: u.to,
@@ -758,7 +832,7 @@ export function renderStratFrame(
   }
 
   // 6. Animated Actors + Edit Aim Handle
-  for (const actor of strat.actors) {
+  for (const actor of visible) {
     const evaled = evaluateActorAtTime(actor, t, evalOpts);
     if (!evaled) continue;
     const isSel = isEdit && selSet.has(actor.id);

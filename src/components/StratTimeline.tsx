@@ -39,7 +39,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
     };
   }, []);
 
-  const duration = Math.max(5, strat.duration);
+  const duration = Math.max(0.01, strat.duration);
   const pct = Math.min(100, Math.max(0, (currentTime / duration) * 100));
 
   const currentPhaseIdx = strat.phases.findIndex(
@@ -79,9 +79,24 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
   }, [duration]);
 
   // Advancing the playhead should not rebuild thousands of draggable keyframes.
-  const actorTracks = React.useMemo(() => (
+  const actorTracks = React.useMemo(() => strat.review ? (
+    <div className="h-7 relative rounded bg-[var(--bg-elevated)]">
+      {strat.review.moments.map(m => (
+        <button key={m.id} type="button" title={m.at.toFixed(2) + 's · ' + m.title}
+          className="absolute w-2 h-2 -translate-x-1/2 hover:ring-2 hover:z-10 rounded-full"
+          style={{
+            left: (m.at / duration) * 100 + '%',
+            top: m.kind === 'utility' ? 16 : 4,
+            background: m.kind === 'kill' ? 'var(--danger)' : m.kind === 'utility' ? 'var(--ct)' : 'var(--t)',
+          }}
+          onPointerDown={e => e.stopPropagation()}
+          onClick={() => { setIsPlaying(false); onSeekTime(m.at); }}
+        />
+      ))}
+    </div>
+  ) : (
     <div className="flex flex-col gap-0.5">
-      {strat.actors.slice(0, 5).map((actor) => {
+      {strat.actors.map((actor) => {
         const isSel = actor.id === selectedActorId;
         const actorUtils = strat.utilities.filter((u) => u.actorId === actor.id);
         return (
@@ -91,7 +106,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
               ev.stopPropagation();
               setSelectedActorId(actor.id);
             }}
-            className={`h-3 relative rounded-xs ${
+            className={`${strat.actors.length > 5 ? 'h-1.5' : 'h-3'} relative rounded-xs ${
               isSel ? 'bg-[var(--bg-active)]' : 'bg-[var(--bg-elevated)]'
             }`}
           >
@@ -207,7 +222,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
       })}
     </div>
   ), [strat, selectedActorId, stratViewMode, duration, startHorizontalDrag,
-    setSelectedActorId, updateActiveStrat, commitStratSnapshot, onSeekTime]);
+    setSelectedActorId, updateActiveStrat, commitStratSnapshot, onSeekTime, setIsPlaying]);
 
   return (
     <footer
@@ -263,7 +278,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
         </div>
 
         {/* Phase Quick Controls */}
-        {strat.phases.length > 0 && (
+        {!strat.review && (strat.phases.length > 0 || stratViewMode === 'edit') && (
           <div
             className="flex items-center gap-0.5 px-1 py-0.5 rounded border shrink-0"
             style={{
@@ -274,15 +289,17 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
             <button
               onClick={() => {
                 const idx = Math.max(0, (currentPhaseIdx > 0 ? currentPhaseIdx : 1) - 1);
-                onSeekTime(strat.phases[idx].start);
+                if (strat.phases[idx]) onSeekTime(strat.phases[idx].start);
               }}
               className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+              disabled={!activePhase}
               title="上一战术阶段"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button
               data-testid="loop-phase-btn"
+              disabled={!activePhase}
               onClick={() => {
                 if (!activePhase) return;
                 if (loopPhaseId === activePhase.id) {
@@ -306,7 +323,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
               onClick={() => {
                 const base = currentPhaseIdx >= 0 ? currentPhaseIdx : 0;
                 const idx = Math.min(strat.phases.length - 1, base + 1);
-                onSeekTime(strat.phases[idx].start);
+                if (strat.phases[idx]) onSeekTime(strat.phases[idx].start);
               }}
               className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
               title="下一战术阶段"
@@ -380,7 +397,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
           }}
         >
           {/* Phase Bands */}
-          <div className="h-4 relative rounded-xs overflow-hidden bg-[var(--bg-elevated)] mb-1 flex">
+          {!strat.review && <div className="h-4 relative rounded-xs overflow-hidden bg-[var(--bg-elevated)] mb-1 flex">
             {strat.phases.map((ph, idx) => {
               const left = (ph.start / duration) * 100;
               const width = ((ph.end - ph.start) / duration) * 100;
@@ -411,7 +428,7 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                 </div>
               );
             })}
-          </div>
+          </div>}
 
           {actorTracks}
 

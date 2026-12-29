@@ -313,6 +313,7 @@ async function main() {
       reason: mapRoundReason(endEv.reason),
       startTick: Math.max(0, freezeEv.tick - 64 * 3),
       freezeEndTick: freezeEv.tick,
+      roundEndTick: endEv.tick,
       endTick: Math.min(endEv.tick + 64 * 3, (roundEnds[i + 1]?.tick || endEv.tick + 64 * 5) - 1),
     });
   }
@@ -872,6 +873,7 @@ async function main() {
       reason: r.reason,
       startTick: r.startTick,
       freezeEndTick: r.freezeEndTick,
+      roundEndTick: r.roundEndTick,
       endTick: r.endTick,
       economy: { ctEquip, tEquip },
       frames,

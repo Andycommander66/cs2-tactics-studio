@@ -10,6 +10,24 @@
   background: #111110;
 }
 
+.cs2-tactics-embed[data-title]:empty::before {
+  content: attr(data-title);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #bcb7af;
+  font-size: 13px;
+  padding: 20px;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .cs2-tactics-embed:has(iframe[data-review="active"]) {
+    height: min(82dvh, 690px) !important;
+  }
+}
+
 .cs2-tactics-embed:fullscreen {
   width: 100vw !important;
   height: 100vh !important;

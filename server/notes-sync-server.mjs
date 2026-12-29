@@ -434,7 +434,7 @@ export function createNotesSyncServer(config = {}) {
         if (!body || !Array.isArray(body.actors)) return sendJson(res, 400, { error: '战术 JSON 缺少 actors 字段' });
         const stratsDir = path.join(docsDir, 'assets', 'strats');
         await fs.mkdir(stratsDir, { recursive: true });
-        await replaceDocument(path.join(stratsDir, `${stratId}.strat.json`), JSON.stringify(body, null, 2));
+        await replaceDocument(path.join(stratsDir, `${stratId}.strat.json`), JSON.stringify(body));
         return sendJson(res, 200, { ok: true, id: stratId });
       }
 

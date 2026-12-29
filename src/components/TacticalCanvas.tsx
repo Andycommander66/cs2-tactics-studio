@@ -420,6 +420,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                 nextT = 0;
               } else {
                 nextT = activeStrat.duration;
+                onStratTimeUi(nextT);
                 setIsPlaying(false);
               }
             }
@@ -495,6 +496,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             previewDrawRef.current,
             {
               stratViewMode: state.stratViewMode,
+              reviewSide: state.reviewSide,
               selectedIds: state.selectedIds,
               hoveredLineupId: hoveredLineupRef.current,
               marqueeRect: marqueeRef.current,
@@ -1719,7 +1721,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         </div>
 
         {/* Floating Strat Phase Breakdown Card */}
-        {activePhase && (
+        {activePhase && !activeStrat?.review && (
           <div
             data-testid="phase-presentation-card"
             className={`absolute bottom-3 right-3 w-fit max-w-[min(265px,55%)] rounded-lg border px-3 py-2 shadow-lg pointer-events-none z-10 ${stratViewMode === "edit" ? "hidden lg:block" : ""}`}

@@ -440,6 +440,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
           <div className="flex items-center gap-1">
             <button
               data-testid="add-actor-t"
+              disabled={strat.actors.filter(a => a.side === 'T').length >= 5}
               onClick={() => addStratActor('T')}
               className="px-1.5 py-0.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[10px] font-bold text-[#F0B232]"
               title="新增一名 T 队员"
@@ -448,6 +449,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
             </button>
             <button
               data-testid="add-actor-ct"
+              disabled={strat.actors.filter(a => a.side === 'CT').length >= 5}
               onClick={() => addStratActor('CT')}
               className="px-1.5 py-0.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[10px] font-bold text-[#4DA6FF]"
               title="新增一名 CT 队员"

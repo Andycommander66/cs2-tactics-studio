@@ -16,6 +16,13 @@ export interface StratActor {
   slot: number; // 1..5
   label: string;
   keyframes: StratKeyframe[];
+  /** Only measured tracks use a bounded lifetime. Ordinary routes hold the final position. */
+  recording?: {
+    from: number;
+    until?: number;
+    reason?: 'kill' | 'hp' | 'track-end';
+    gaps?: [number, number][];
+  };
 }
 
 export interface StratUtility {
@@ -28,6 +35,51 @@ export interface StratUtility {
   from: [number, number, number];
   to: [number, number, number];
   label: string;
+  /** Sampled flight in round-relative seconds. Missing paths are only a projection. */
+  samples?: [number, number, number, number][];
+  evidence?: 'sampled' | 'endpoints' | 'possible-drop';
+}
+
+export type ReviewSide = TeamSide | 'both';
+export interface ReviewMoment {
+  id: string;
+  at: number;
+  kind: 'opening' | 'contact' | 'kill' | 'utility' | 'plant' | 'defuse' | 'explosion' | 'end' | 'legacy';
+  title: string;
+  fact: string;
+  opponent: string;
+  context?: string;
+  hypothesis?: string;
+  prompt: string;
+  /** Author's interpretation and call. Never presented as recorded team comms. */
+  reading?: string;
+  call?: string;
+  victim?: string;
+  killer?: string;
+  support?: { actor: string; distance: number };
+  trade?: { actor: string; delay: number };
+  position?: [number, number, number];
+}
+
+export interface RoundReview {
+  version: 1;
+  source: 'replay' | 'legacy-pair';
+  round: number;
+  tickRate?: number;
+  freezeTick?: number;
+  sourceDigest?: string;
+  sourceName: string;
+  simulation?: boolean;
+  sourceUrl?: string;
+  pairIds?: [string, string];
+  score?: [number, number];
+  economy?: { ctEquip: number; tEquip: number };
+  winner?: TeamSide;
+  opponents: StratActor[];
+  opposingUtilities: StratUtility[];
+  moments: ReviewMoment[];
+  caveats: string[];
+  roles?: Record<string, string>;
 }
 
 export type ThrowTechnique = 'stand' | 'jumpthrow' | 'run_jumpthrow' | 'w_jumpthrow' | 'right_click' | 'both_click';
@@ -92,6 +144,9 @@ export interface StratDocument {
   utilities: StratUtility[];
   lineups: StratLineup[];
   drawings: StratDrawing[];
+  review?: RoundReview;
+  /** Independent practice copy. No historical deaths or future outcomes apply. */
+  practice?: { sourceId: string; at: number; round: number; prompt?: string };
 }
 
 export type StratTool =

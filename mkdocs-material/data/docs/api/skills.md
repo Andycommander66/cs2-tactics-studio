@@ -9,6 +9,22 @@ comments: false
 
 # AI Skill 集成指南
 
+## 从 Demo 制作讲解板
+
+[打开 Demo 制板](/cs2/tactics/?mode=replay&builder=demo)，选择录像、实际回合号和 CT 或 T 讲解视角。支持在浏览器本地导入 .dem 和 .cstec.json(.gz)。可以先打开 Dust II 样板，回看两线失守后的双人回防。
+
+让 Agent 制板时，先运行第一条命令，对照双方实录填写 guide.json 的 roles、reading 和 call。逐人写分工，说明开局、对手动作、阵亡后的接替和支援被隔断时的备选口令。把动机标注为推测。再运行后两条命令生成并验证讲解板。
+
+```bash
+node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --outline guide.json
+node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --annotations guide.json
+node .agents/skills/cs2-tactics-analyst/scripts/validate-strat.mjs lesson.strat.json --teaching
+```
+
+点「从此刻推演」可另开手动战术板，只复制当前可见的存活队员。录像中的后续路线、阵亡和结果都不会带到推演板。
+
+## 五人战术库
+
 用 `cs2-matchboards` 制作五人复盘，核验实投证据、口令、标签和公网渲染。
 
 安装时复制完整目录。在仓库根目录运行以下命令。仅全四图检查时使用 --v3。脚本无法验证游戏碰撞和截图是否精确。

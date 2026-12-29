@@ -9,6 +9,22 @@ comments: false
 
 # AI Skills Integration
 
+## Teach one round from a demo
+
+[Open the demo builder](/en/cs2/tactics/?mode=replay&builder=demo). Choose a match, the original round number and CT or T. Import .dem or .cstec.json(.gz) locally. The Dust II example includes a double casualty and a two-player retake.
+
+For an agent-authored board run the first command, then review both sides and fill the roles, reading and call fields in guide.json. Explain the opening, an allied death, how the opponent responded and when to fall back. Keep estimates separate from recorded events. Run the last two commands to generate and validate the lesson.
+
+```bash
+node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --outline guide.json
+node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --annotations guide.json
+node .agents/skills/cs2-tactics-analyst/scripts/validate-strat.mjs lesson.strat.json --teaching
+```
+
+Select **Practice here** for a separate board with only the visible live players at that instant. Future moves and deaths stay with the recording.
+
+## Five-player playbooks
+
 Use `cs2-matchboards` for five-player demo reviews, lineup evidence, Markdown tags and post-publish checks.
 
 Copy the entire skill folder. Run the following from the repository root. Use --v3 only for a full four-map audit. The audit does not verify physical collisions or screenshot accuracy.

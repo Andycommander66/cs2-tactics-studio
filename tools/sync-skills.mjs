@@ -145,6 +145,7 @@ ${adaptSkillMarkdown(bodyOnly, '.windsurf/skills/cs2-tactics-analyst', null, '..
 - **Frontend / Workbench**: React 19 + TypeScript + Vite (` + '`src/`' + `), synced to MkDocs via ` + '`npm run sync:mkdocs`' + `.
 - **Docs & Playbooks**: Material for MkDocs 9.6.8 (` + '`mkdocs-material/data/docs/`' + `), with bilingual ZH/EN mirrors and dedicated ` + '`/api/`' + ` schema docs.
 - **Tactical Analysis & Authoring Skill**: Use ` + '`.github/skills/cs2-tactics-analyst/SKILL.md`' + ` (or ` + '`.agents/skills/cs2-tactics-analyst/SKILL.md`' + `) when analyzing personal ` + '`.dem`/`.cstec.json.gz`' + ` demos or authoring/validating ` + '`.strat.json`' + ` playbooks.
+- Use tools/create-round-board.mjs for demo-based strategies. Author roles and calls, then validate with --teaching. Preserve both teams, deaths and support before branching into manual practice.
 - For evidence-backed five-player boards, use .github/skills/cs2-matchboards/SKILL.md and run its Python audit before publishing.
 - **Verify Before Pushing**: Run ` + '`npx tsc --noEmit && npm test && npm run build && npm run sync:mkdocs`' + `, and keep ` + '`.agents/skills/cs2-tactics-analyst/`' + ` synchronized across all platforms via ` + '`npm run sync:skills`' + `.
 `;
@@ -166,6 +167,7 @@ When asked to analyze CS2 match demos (` + '`.dem` / `.cstec.json.gz`' + `), res
 4. Publish Playbook: ` + '`node .agents/skills/cs2-tactics-analyst/scripts/publish-to-studio.mjs --slug <slug> --md <note.md> [--local | --site https://... --token ...]`' + `
 
 ## Five-player playbooks
+For a demo-based board use node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --outline guide.json. Review both teams and deaths. Fill roles, reading and call, rerun with --annotations guide.json, then validate with --teaching. Keep alternatives as independent practice boards.
 Use .agents/skills/cs2-matchboards/SKILL.md for round evidence, utility checks, naming, tags and public verification. Run python3 .agents/skills/cs2-matchboards/scripts/audit.py <boards-directory> --v3 for the full four-map profile.
 
 ## Engineering Guardrails

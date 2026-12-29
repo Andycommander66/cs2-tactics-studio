@@ -16,6 +16,25 @@ This skill equips an AI agent to use **CS2 Tactical Studio** as both a **match a
 
 For full five-player libraries, also load the sibling cs2-matchboards/SKILL.md. Verify one round, all utility evidence, tags and public rendering before scaling up.
 
+## Required workflow for demo-based boards
+
+Use the Studio **From demo** workspace or the shared command below whenever a recording supplies the plays. Never present a route-only extraction as a taught strategy. Work from the Studio repository root. For an installed copy, change into the repository pointed to by CS2_STUDIO_ROOT.
+
+1. Pick one real round by its original number. Produce a local draft and an annotation outline. The CLI reads .dem, .cstec.json and gzip. It anonymizes names unless --keep-names is explicitly needed for published pro footage.
+2. Inspect both teams at opening, contact, each allied death, the next support action and the objective. Check one-to-one trades within five seconds. Compare the killer, distance, obstruction and timing. A track ending or a missing frame does not prove a kill.
+3. Edit only roles, reading and call in the outline. Give every allied slot a job, explain why the setup may work, then explain an allied loss or another decision if no ally died. Name the opposing move, clock, follow-up, fallback when isolated and trigger to disengage. Mark motives as hypotheses. Keep the original identity, event IDs, fact and opponent fields. Never attribute invented comms to players.
+4. Rebuild with annotations. The publishing CLI checks teaching evidence on review documents. Verify both sides, death and rewind, utility timing and the independent practice copy on desktop and mobile. Use "Practice here" for an alternative decision. Copy only currently visible live positions at time zero. Give the practice board a new ID and keep the source untouched.
+5. Use manual mode for an original plan. Pick CT or T and five spawn positions, both sides, a blank board or a preset formation. If the recording is missing, request it or deliver a clearly labelled manual plan.
+
+```bash
+node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --outline guide.json
+# Review the draft, then author guide.json
+node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --annotations guide.json
+node .cursor/skills/cs2-tactics-analyst/scripts/validate-strat.mjs lesson.strat.json --teaching
+```
+
+The worked example is public/lessons/dust2-lesson.strat.json. See [review fields](../skills/cs2-tactics-analyst/references/schema-and-api.md). Keep raw recordings and outlines out of public output.
+
 ## Mode A — Analyze a Personal CS2 Demo
 
 Use when the user provides a `.dem`, `.cstec.json`, or `.cstec.json.gz` match file (or selects a match in `public/demos/`):
@@ -63,11 +82,12 @@ Use when asked to create a new team execute, default setup, or anti-strat guide 
    - Read [references/map-coordinates.md](../skills/cs2-tactics-analyst/references/map-coordinates.md) to get exact `(rx, ry)` radar coordinates, `(pos_x, pos_y, scale)`, `lowerMaxZ` floor thresholds, bombsite boxes, and conversion formulas so every waypoint, utility arc, and lineup pin lands on walkable geometry—never guess raw world coordinates.
 
 2. **Author & Validate `.strat.json`**
+   For a recording, first follow the required demo workflow above and include --teaching in the validation command.
    Follow the `v1` schema documented in [references/schema-and-api.md](../skills/cs2-tactics-analyst/references/schema-and-api.md), then validate before publishing:
    ```bash
    node .cursor/skills/cs2-tactics-analyst/scripts/validate-strat.mjs my-strat.strat.json
    ```
-   Validation asserts schema version, valid `map`, `1–5` actors, monotonic keyframes/phases, supported `utilities`/`lineups` types (`smoke`, `flash`, `molotov`, `incendiary`, `he`), and radar coordinates strictly within `[0, 1024]`.
+   Validation asserts schema version, valid `map`, up to five actors per team, monotonic keyframes/phases, supported `utilities`/`lineups` types (`smoke`, `flash`, `molotov`, `incendiary`, `he`), and radar coordinates strictly within `[0, 1024]`.
 
 3. **Draft High-Density Markdown Playbook**
    Include:

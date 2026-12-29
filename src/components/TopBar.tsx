@@ -42,13 +42,14 @@ import { tStudio } from '../i18n/studioI18n';
 import { useViewport } from '../hooks/useViewport';
 
 interface TopBarProps {
+  onNewBoard: () => void;
   onImportFiles: (files: FileList | File[]) => void;
 }
 
 const Scout = React.lazy(() => import('./Scout'));
 const fromHub = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hub') === '1';
 
-export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onImportFiles, onNewBoard }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -103,7 +104,6 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
   const stratViewMode = useStudioStore((s) => s.stratViewMode);
   const setStratViewMode = useStudioStore((s) => s.setStratViewMode);
   const selectStrat = useStudioStore((s) => s.selectStrat);
-  const createNewStrat = useStudioStore((s) => s.createNewStrat);
   const updateActiveStrat = useStudioStore((s) => s.updateActiveStrat);
 
   const leftPanelOpen = useStudioStore((s) => s.leftPanelOpen);
@@ -143,7 +143,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
     >
       {/* Left: Brand + Mode + Source Selector */}
       <div className="studio-source flex items-center gap-1 xl:gap-1.5">
-        <button
+        {!(mode === 'strat' && stratViewMode === 'present') && <button
           onClick={() => {
             const next = !leftPanelOpen;
             setLeftPanelOpen(next);
@@ -157,7 +157,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           ) : (
             <PanelLeftOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
           )}
-        </button>
+        </button>}
 
         {fromHub ? (
           <a href={lang === 'en' ? '/en/cs2/' : '/cs2/'} target="_top"
@@ -264,7 +264,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           >
             {strats.map((st) => (
               <option key={st.id} value={st.id}>
-                {st.title}
+                {st.review ? '▶ ' : ''}{st.title}
               </option>
             ))}
           </select>
@@ -273,17 +273,17 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
         {mode === 'strat' && (
           <button
             data-testid="new-strat-btn"
-            onClick={() => createNewStrat()}
-            className="hidden sm:flex h-[var(--ctl-h)] px-2.5 items-center gap-1.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium whitespace-nowrap text-[#F0B232]"
-            title="在当前地图上新建空白 5 人战术模板（自动本地保存）"
+            onClick={() => onNewBoard()}
+            className="flex h-[var(--ctl-h)] px-1.5 sm:px-2.5 items-center gap-1.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium whitespace-nowrap text-[var(--text-primary)]"
+            title={lang === 'en' ? 'New board · Manual or demo' : '新建战术板 · 手动布置或 Demo 制板'}
           >
             <Plus className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            <span className={fsTextClass}>{tStudio(lang, 'newStrat')}</span>
+            <span className={'hidden sm:inline ' + fsTextClass}>{tStudio(lang, 'newStrat')}</span>
           </button>
         )}
 
         {/* Edit / Present Segmented Toggle (Strat Mode) */}
-        {mode === 'strat' && (
+        {mode === 'strat' && !activeStrat?.review && (
           <div
             data-testid="strat-view-toggle"
             className="hidden sm:flex items-center p-0.5 rounded border shrink-0 whitespace-nowrap"
@@ -380,7 +380,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
             <MapIcon className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
           )}
           <select
-            value={mapId}
+            value={mapId} disabled={mode === 'strat' && !!activeStrat?.review}
             onChange={(e) => {
               const nextMap = e.target.value as MapId;
               setMapId(nextMap);
@@ -705,7 +705,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                         {lang === 'en' ? 'Map' : '当前地图'}
                       </span>
                       <select
-                        value={mapId}
+                        value={mapId} disabled={mode === 'strat' && !!activeStrat?.review}
                         onChange={(e) => {
                           const nextMap = e.target.value as MapId;
                           setMapId(nextMap);
@@ -733,7 +733,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                         <button
                           type="button"
                           onClick={() => {
-                            createNewStrat();
+                            onNewBoard();
                             setMoreOpen(false);
                           }}
                           className="h-8 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[#F0B232] font-semibold flex items-center justify-center gap-1"
@@ -741,7 +741,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                           <Plus className="w-3.5 h-3.5" /> {tStudio(lang, 'newStrat')}
                         </button>
                         <button
-                          type="button"
+                          type="button" hidden={!!activeStrat?.review}
                           onClick={() => {
                             setStratViewMode('edit');
                             setMoreOpen(false);
@@ -755,7 +755,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
                           {tStudio(lang, 'editMode')}
                         </button>
                         <button
-                          type="button"
+                          type="button" hidden={!!activeStrat?.review}
                           onClick={() => {
                             setStratViewMode('present');
                             setMoreOpen(false);
@@ -998,6 +998,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
           </div>
         )}
 
+        {!(mode === 'strat' && stratViewMode === 'present' && !activeStrat?.review) &&
         <TacticalTooltip placement="bottom" title={lang === 'en' ? 'Toggle Right Panel' : '切换右侧详情面板'}>
           <button
             onClick={() => {
@@ -1013,7 +1014,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles }) => {
               <PanelRightOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
             )}
           </button>
-        </TacticalTooltip>
+        </TacticalTooltip>}
       </div>
     </header>
   );

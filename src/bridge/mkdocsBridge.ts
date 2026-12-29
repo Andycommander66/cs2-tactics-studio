@@ -6,7 +6,7 @@ import {
   type StudioMode,
   type ThemeMode,
 } from '../store/useStudioStore';
-import { decodeStratFromHash, fetchDemoAsset } from '../utils/demoLoader';
+import { decodeStratFromHash, fetchDemoAsset, validateStratDocument, validateReplay } from '../utils/demoLoader';
 
 export function initMkDocsBridge(): () => void {
   const store = useStudioStore.getState();
@@ -111,19 +111,35 @@ export function initMkDocsBridge(): () => void {
 
   // Load external demo/strat URL if ?src=... is passed
   let externalReady = false;
-  const srcParam = params.get('src');
+  let externalId = '';
+  const controller = new AbortController();
+  // Early notes used ../assets/strats relative to a different workbench depth.
+  const srcParam = params.get('src')?.replace(/^\.\.\/assets\/strats\//, '/assets/strats/');
   if (srcParam) {
     if (modeParam === 'strat' || srcParam.includes('strat')) {
-      fetch(srcParam)
-        .then((r) => r.json())
-        .then((strat) => {
+      fetch(srcParam, { signal:controller.signal })
+        .then((r) => r.ok ? r.json() : null)
+        .then(async (strat) => {
+          if (controller.signal.aborted) return;
           if (strat && strat.version === 1 && Array.isArray(strat.actors)) {
             // Viewing a round must not serialize it into the user's saved playbook.
-            useStudioStore.getState().addOrActivateStrat(strat, !embed);
+            useStudioStore.getState().addOrActivateStrat(validateStratDocument(strat), !embed);
+            externalId = strat.id;
             externalReady = true;
             const tParam = Number(params.get('t'));
             if (!Number.isNaN(tParam)) {
               useStudioStore.getState().setStratCurrentTime(tParam);
+            }
+            const pair = params.get('pair');
+            if (pair === 'both' || pair === 'CT' || pair === 'T') {
+              const {loadPair} = await import('../engine/pairedReview');
+              const paired = await loadPair(strat, useStudioStore.getState().lang === 'en', controller.signal);
+              const now = useStudioStore.getState();
+              if (controller.signal.aborted || now.activeStratId !== externalId || now.mode !== 'strat' ||
+                  now.stratViewMode !== 'present' || now.isPlaying || now.strats.find(d=>d.id===externalId) !== strat) return;
+              now.addOrActivateStrat(paired, false);
+              useStudioStore.setState({ reviewSide:pair, rightPanelOpen:params.get('guide') !== '0',
+                stratCurrentTime:now.stratCurrentTime });
             }
           }
         })
@@ -131,7 +147,7 @@ export function initMkDocsBridge(): () => void {
     } else {
       fetchDemoAsset(srcParam)
         .then((demo) => {
-          useStudioStore.getState().addOrActivateDemo(demo);
+          useStudioStore.getState().addOrActivateDemo(validateReplay(demo));
           const roundParam = Number(params.get('round'));
           if (roundParam > 0) {
             const idx = demo.rounds.findIndex((r) => r.number === roundParam);
@@ -145,7 +161,7 @@ export function initMkDocsBridge(): () => void {
   // Decode shared strat from URL hash (#s=...)
   const hashStrat = decodeStratFromHash(window.location.hash);
   if (hashStrat) {
-    useStudioStore.getState().addOrActivateStrat(hashStrat);
+    useStudioStore.getState().addOrActivateStrat(hashStrat, !embed);
   }
 
   const tParam = Number(params.get('t'));
@@ -157,7 +173,7 @@ export function initMkDocsBridge(): () => void {
     const s = useStudioStore.getState();
     s.setStratViewMode('present');
     s.setLeftPanelOpen(false);
-    s.setRightPanelOpen(false);
+    s.setRightPanelOpen(!!s.strats.find(d => d.id === s.activeStratId)?.review);
   }
 
   // 2. Listen for postMessage from MkDocs host
@@ -171,7 +187,7 @@ export function initMkDocsBridge(): () => void {
     } else if (data.type === 'cs2-tactics:fullscreen-state' && typeof data.active === 'boolean') {
       useStudioStore.getState().setIsFullscreen(data.active || Boolean(document.fullscreenElement));
     } else if (data.type === 'cs2-tactics:load-strat' && data.strat) {
-      useStudioStore.getState().addOrActivateStrat(data.strat);
+      useStudioStore.getState().addOrActivateStrat(validateStratDocument(data.strat), !embed);
     } else if (data.type === 'cs2-tactics:load-demo' && data.demo) {
       useStudioStore.getState().addOrActivateDemo(data.demo);
     } else if (data.type === 'cs2-tactics:seek' && typeof data.t === 'number') {
@@ -209,13 +225,28 @@ export function initMkDocsBridge(): () => void {
   const frame = params.get('present') === '1' ? window.frameElement : null;
   const snapshot = () => {
     if (frame && externalReady) {
-      frame.setAttribute('data-playhead', String(useStudioStore.getState().stratCurrentTime));
+      const s = useStudioStore.getState();
+      frame.setAttribute('data-playhead', String(s.stratCurrentTime));
+      if (s.activeStratId === 'paired-' + externalId) {
+        frame.setAttribute('data-pair', s.reviewSide);
+        frame.setAttribute('data-guide', s.rightPanelOpen ? '1' : '0');
+      }
     }
   };
   frame?.addEventListener('cs2-snapshot', snapshot);
   const unsubscribe = frame && useStudioStore.subscribe((state, prev) => {
+    // A read-only comparison can be restored from the same source and clock.
+    // Any edits (including author annotations) keep the live editor in place.
+    const focus = state.activeStratId;
+    if (focus !== prev.activeStratId || state.mode !== prev.mode) {
+      const reviewing = state.mode === 'strat' && state.strats.find(d => d.id === focus)?.review;
+      if (reviewing) frame.setAttribute('data-review', 'active');
+      else frame.removeAttribute('data-review');
+    }
+    const switchedView = focus !== prev.activeStratId &&
+      (focus === externalId || (focus === 'paired-' + externalId && state.strats.find(d=>d.id===focus)?.review?.source === 'legacy-pair'));
     if (state.mode !== 'strat' || state.stratViewMode !== 'present' || state.isRecordingVideo ||
-        (externalReady && (state.strats !== prev.strats || state.activeStratId !== prev.activeStratId))) {
+        (externalReady && !switchedView && (state.strats !== prev.strats || state.activeStratId !== prev.activeStratId))) {
       frame.setAttribute('data-keep-alive', '1');
     }
   });
@@ -226,6 +257,7 @@ export function initMkDocsBridge(): () => void {
   }
 
   return () => {
+    controller.abort();
     window.removeEventListener('message', onMessage);
     document.removeEventListener('fullscreenchange', onFsChange);
     parentObserver?.disconnect();

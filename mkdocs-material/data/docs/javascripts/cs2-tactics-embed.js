@@ -70,10 +70,14 @@
       var item = frames.find(function (f) { return f.container === el; });
       if (!item || document.fullscreenElement === el || item.iframe.dataset.keepAlive) return;
       if (el.dataset.present !== '1' || el.dataset.mode !== 'strat' || !el.dataset.src) return;
-      if (!item.iframe.contentDocument) return;
+      if (!item.iframe.contentDocument || item.iframe.contentDocument.querySelector('dialog[open]')) return;
       // Snapshot synchronously so the next mount resumes at the same playhead.
       item.iframe.dispatchEvent(new Event('cs2-snapshot'));
-      if (item.iframe.dataset.playhead) positions.set(el, item.iframe.dataset.playhead);
+      if (item.iframe.dataset.playhead) positions.set(el, {
+        t: item.iframe.dataset.playhead,
+        pair: item.iframe.dataset.pair,
+        guide: item.iframe.dataset.guide,
+      });
       dispose(item);
       frames.splice(frames.indexOf(item), 1);
     }
@@ -94,7 +98,14 @@
       var iframe = document.createElement('iframe');
       iframe.className = 'cs2-tactics-iframe';
       var url = new URL(buildIframeSrc(el), document.baseURI);
-      if (positions.has(el)) url.searchParams.set('t', positions.get(el));
+      if (positions.has(el)) {
+        var saved = positions.get(el);
+        url.searchParams.set('t', saved.t);
+        if (saved.pair) {
+          url.searchParams.set('pair', saved.pair);
+          url.searchParams.set('guide', saved.guide);
+        }
+      }
       iframe.src = url.href;
       iframe.setAttribute('allow', 'fullscreen');
       iframe.setAttribute('loading', 'lazy');
@@ -112,6 +123,35 @@
       frames.push(item);
     }
 
+    // While moving down a long playbook, only start the app once the page
+    // settles. A deliberate pointer press always opens the board immediately.
+    var longList = containers.length > 6;
+    var lastScroll = -Infinity;
+    function onScroll() { lastScroll = performance.now(); }
+    function enqueue(el) {
+      function ready() {
+        var delay = 275 - (performance.now() - lastScroll);
+        if (delay > 0) {
+          pending.set(el, setTimeout(ready, Math.ceil(delay)));
+          return;
+        }
+        pending.delete(el);
+        mount(el);
+      }
+      pending.set(el, setTimeout(ready, 100));
+    }
+    function onBoardPress(ev) {
+      var el = ev.target.closest && ev.target.closest('.cs2-tactics-embed');
+      if (!el || !pending.has(el)) return;
+      clearTimeout(pending.get(el));
+      pending.delete(el);
+      mount(el);
+    }
+    if (longList) {
+      window.addEventListener('scroll', onScroll, { passive: true });
+      document.addEventListener('pointerdown', onBoardPress, true);
+    }
+
     // Collapsed playbook rounds must not boot a full React app each.
     var nearby = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
@@ -122,15 +162,11 @@
         pending.delete(el);
         if (entry.isIntersecting && !item) {
           // Skip transient boards while flinging through long open playbooks.
-          if (containers.length > 6 && el.dataset.present === '1') {
-            pending.set(el, setTimeout(function () {
-              pending.delete(el);
-              mount(el);
-            }, 160));
-          } else mount(el);
+          if (longList && el.dataset.present === '1') enqueue(el);
+          else mount(el);
         } else if (!entry.isIntersecting && item) item.release = setTimeout(function () { release(el); }, 450);
       });
-    }, { rootMargin: '240px 0px' });
+    }, { rootMargin: longList ? '12px 0px' : '240px 0px' });
     function onToggle(event) {
       var details = event.target;
       if (details.tagName !== 'DETAILS') return;
@@ -214,6 +250,8 @@
 
     activeCleanup = function () {
       observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('pointerdown', onBoardPress, true);
       if (nearby) nearby.disconnect();
       document.removeEventListener('toggle', onToggle, true);
       pending.forEach(function (timer) { clearTimeout(timer); });

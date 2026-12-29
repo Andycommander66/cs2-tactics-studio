@@ -78,6 +78,12 @@ Embed interactive replay rounds or read-only strat animations in any Markdown ar
 
 ---
 
+### Recorded reviews
+
+v1 supports manual boards with zero players or up to five players per side. Empty phases are valid on manual boards. A demo review stores the teaching side in actors and utilities. The optional review object holds opponents, opposingUtilities, round, freezeTick, tickRate, moments, roles and caveats. Time zero is the end of freeze time. A track is hidden from recording.until onwards. Gaps and track ends do not prove deaths. A trade is an eligible teammate killing the attacker within five seconds. Each trade answers only one loss.
+
+[Create a demo review](skills.md) or [start a manual board](/en/cs2/tactics/?mode=strat&builder=manual).
+
 ## 4. Notes Sync REST API (`/api/notes`)
 
 When deployed with `notes-sync-server.mjs` (Docker or standalone Node), `/assets/cs2-notes-capabilities.json` reports `{"syncApi": true}`. Write requests require `X-Notes-Token: <token>` when `NOTES_SYNC_TOKEN` is configured:

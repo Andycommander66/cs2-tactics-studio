@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ListVideo,
+  Clapperboard,
   Pause,
   Play,
   RotateCcw,
@@ -14,6 +15,7 @@ import { useStudioStore } from '../store/useStudioStore';
 import { TacticalTooltip } from './TacticalTooltip';
 
 interface ReplayTimelineProps {
+  onMakeReview: () => void;
   demo: ReplayDemo;
   round: ReplayRound;
   currentTick: number;
@@ -26,8 +28,9 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
   demo,
   round,
   currentTick,
-  onSeekTick,
+  onSeekTick, onMakeReview,
 }) => {
+  const en = useStudioStore(s => s.lang === 'en');
   const isPlaying = useStudioStore((s) => s.isPlaying);
   const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
   const autoNextRound = useStudioStore((s) => s.autoNextRound);
@@ -97,6 +100,11 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
         </div>
 
         {/* Team Equipment Value Bar */}
+        <button type="button" data-testid="make-review" onClick={onMakeReview}
+          className="inline-flex items-center gap-1 shrink-0 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] px-2 h-7 text-xs font-semibold"
+          title={en ? 'Create a review from this round' : '用当前回合制作双方讲解板'}>
+          <Clapperboard size={14} stroke="var(--accent)"/>{en ? 'From demo' : 'Demo 制板'}
+        </button>
         <div className="hidden md:flex items-center gap-2 shrink-0 font-mono-num text-[11px]">
           <span className="text-[var(--ct)] font-semibold">
             CT ${round.economy.ctEquip.toLocaleString()}

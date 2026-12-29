@@ -13,6 +13,7 @@ When asked to analyze CS2 match demos (`.dem` / `.cstec.json.gz`), research pro 
 4. Publish Playbook: `node .agents/skills/cs2-tactics-analyst/scripts/publish-to-studio.mjs --slug <slug> --md <note.md> [--local | --site https://... --token ...]`
 
 ## Five-player playbooks
+For a demo-based board use node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --outline guide.json. Review both teams and deaths. Fill roles, reading and call, rerun with --annotations guide.json, then validate with --teaching. Keep alternatives as independent practice boards.
 Use .agents/skills/cs2-matchboards/SKILL.md for round evidence, utility checks, naming, tags and public verification. Run python3 .agents/skills/cs2-matchboards/scripts/audit.py <boards-directory> --v3 for the full four-map profile.
 
 ## Engineering Guardrails

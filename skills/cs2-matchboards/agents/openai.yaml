@@ -1,7 +1,7 @@
 interface:
   display_name: CS2 五人战术库
   short_description: 从职业录像制作五人战术板，核对走位、道具、瞄点和上线结果
-  default_prompt: 用 $cs2-matchboards 先核验一个职业回合，再按地图、阵营和经济档扩展战术库，列出未验证项。
+  default_prompt: 用 $cs2-matchboards 用 Demo 制板流程先核验一个双边职业回合、逐人分工、阵亡补位与决策理由，再按地图、阵营和经济档扩展战术库，列出未验证项。
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg
 policy:

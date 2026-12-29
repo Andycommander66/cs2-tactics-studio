@@ -30,7 +30,7 @@ import {
   estimateRealisticMoveSec,
   findCorridorPathWorld,
 } from '../engine/mapPathfinder';
-import { rxToWorld } from '../data/demos/simBuilder';
+import { boardId, newBoard, spawnActor, type BoardSetup } from '../engine/boardSetup';
 
 export const BUILTIN_STRATS: StratDocument[] = [
   MIRAGE_A_EXEC_STRAT,
@@ -75,7 +75,7 @@ function persistBoard(id: string, doc?: StratDocument): void {
     else return;
     window.localStorage.setItem(CUSTOM_STRATS_STORAGE_KEY, JSON.stringify(custom));
   } catch {
-    // Storage quota or private browsing restricted
+    queueMicrotask(() => window.dispatchEvent(new Event('studio-board-unsaved')));
   }
 }
 
@@ -134,6 +134,7 @@ interface StudioState {
   // Strat state
   strats: StratDocument[];
   activeStratId: string;
+  reviewSide: 'both' | 'T' | 'CT';
   stratViewMode: StratViewMode;
   stratTool: StratTool;
   drawColor: string;
@@ -190,7 +191,7 @@ interface StudioState {
   // Strat actions
   selectStrat: (stratId: string) => void;
   addOrActivateStrat: (strat: StratDocument, persist?: boolean) => void;
-  createNewStrat: (mapId?: MapId) => StratDocument;
+  createNewStrat: (mapId?: MapId, setup?: BoardSetup) => StratDocument;
   deleteCustomStrat: (stratId: string) => void;
   insertProLineup: (lineup: StratLineup, asAnimatedUtility?: boolean) => void;
   addStratActor: (side: 'CT' | 'T') => void;
@@ -263,6 +264,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   strats: loadInitialStrats(),
   activeStratId: MIRAGE_A_EXEC_STRAT.id,
+  reviewSide: 'both',
   stratViewMode: 'edit',
   stratTool: 'select',
   drawColor: '#F0B232',
@@ -483,6 +485,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     set({
       mode: 'strat',
       activeStratId: stratId,
+      reviewSide: 'both',
+      ...(strat.review && { stratViewMode: 'present' as const, rightPanelOpen: true, stratLoop: false }),
       mapId: strat.map,
       isPlaying: false,
       stratCurrentTime: 0,
@@ -507,6 +511,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         strats,
         mode: 'strat',
         activeStratId: strat.id,
+        reviewSide: 'both',
+        ...(strat.review && { stratViewMode: 'present' as const, rightPanelOpen: true, stratLoop: false }),
         mapId: strat.map,
         isPlaying: false,
         stratCurrentTime: 0,
@@ -519,34 +525,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       };
     }),
 
-  createNewStrat: (targetMap) => {
+  createNewStrat: (targetMap, setup) => {
     const s = get();
     const map = targetMap || s.mapId;
-    const mapMeta = CS_MAPS[map];
-    const presets = MAP_FORMATIONS[map] || [];
-    const tPreset = presets.find((p) => p.side === 'T') || presets[0];
-    const ts = Date.now();
-    const doc: StratDocument = {
-      version: 1,
-      id: `custom-${map}-${ts}`,
-      title: `新建战术 · ${mapMeta.name}`,
-      map,
-      side: tPreset?.side || 'T',
-      duration: 24,
-      description: '自定义 5 人战术模板（支持走位关键帧、道具投掷及图文点位标注）。',
-      phases: [
-        { id: `ph1-${ts}`, title: '1. 默认控图阶段 (0–8s)', start: 0, end: 8, note: '抢占前期关键控制权与信息收集。' },
-        { id: `ph2-${ts}`, title: '2. 爆弹提速执行 (8–24s)', start: 8, end: 24, note: '烟火清点并协同突破进点。' },
-      ],
-      actors: (tPreset?.actors || []).map((a) => ({
-        ...a,
-        id: `${a.id}-${ts.toString(36).slice(-3)}`,
-        keyframes: a.keyframes.map((k) => ({ ...k })),
-      })),
-      utilities: [],
-      lineups: [],
-      drawings: [],
-    };
+    const doc = newBoard(map, setup);
     const nextStrats = [...s.strats, doc];
     persistBoard(doc.id, doc);
     const firstId = doc.actors[0]?.id || null;
@@ -554,6 +536,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       strats: nextStrats,
       mode: 'strat',
       stratViewMode: 'edit',
+      stratTool: 'select',
+      reviewSide: 'both',
       activeStratId: doc.id,
       mapId: map,
       isPlaying: false,
@@ -564,8 +548,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       selectedIds: firstId ? [firstId] : [],
       stratUndoStack: [],
       stratRedoStack: [],
-      leftPanelOpen: true,
-      rightPanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 980 : true,
+      leftPanelOpen: typeof window === 'undefined' || window.innerWidth >= 640,
+      rightPanelOpen: typeof window === 'undefined' || window.innerWidth >= 1024,
     });
     return doc;
   },
@@ -636,38 +620,12 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const s = get();
     const curStrat = s.strats.find((st) => st.id === s.activeStratId);
     if (!curStrat) return;
-    const map = CS_MAPS[curStrat.map] || CS_MAPS[s.mapId];
-    const spawnCallout = map.callouts.find(
-      (c) => c.kind === 'spawn' && ((side === 'CT' && c.id.includes('ct')) || (side === 'T' && c.id.includes('t_')))
-    ) || { rx: 512, ry: 512, floor: 'upper' as const };
-    const z =
-      spawnCallout.floor === 'lower' && map.lowerMaxZ !== undefined
-        ? map.lowerMaxZ - 120
-        : map.lowerMaxZ !== undefined
-          ? map.lowerMaxZ + 100
-          : 0;
-    const existingSameSide = curStrat.actors.filter((a) => a.side === side);
-    const nextSlot = ((existingSameSide.length % 5) + 1);
-    const [wx, wy, wz] = rxToWorld(
-      map,
-      spawnCallout.rx + existingSameSide.length * 14 - 20,
-      spawnCallout.ry + existingSameSide.length * 8 - 10,
-      z
-    );
-    const newId = `${side.toLowerCase()}-${Date.now().toString(36).slice(-4)}`;
-    s.updateActiveStrat((prev) => ({
-      ...prev,
-      actors: [
-        ...prev.actors,
-        {
-          id: newId,
-          side,
-          slot: nextSlot,
-          label: `${side} ${nextSlot}号位`,
-          keyframes: [{ t: 0, x: wx, y: wy, z: wz }],
-        },
-      ],
-    }));
+    const occupied = new Set(curStrat.actors.filter(a => a.side === side).map(a => a.slot));
+    const slot = [1, 2, 3, 4, 5].find(i => !occupied.has(i));
+    if (!slot || curStrat.review) return;
+    const newId = boardId(side.toLowerCase());
+    const actor = { ...spawnActor(curStrat.map, side, slot), id: newId };
+    s.updateActiveStrat(prev => ({ ...prev, actors: [...prev.actors, actor] }));
     set({ selectedActorId: newId, selectedIds: [newId] });
   },
 
@@ -719,7 +677,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   setStratViewMode: (stratViewMode) =>
-    set((s) => ({
+    set((s) => s.strats.find(doc => doc.id === s.activeStratId)?.review && stratViewMode === 'edit' ? s : ({
       stratViewMode,
       ...(stratViewMode === 'edit' && {
         isPlaying: false,

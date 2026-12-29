@@ -1,0 +1,38 @@
+Round evidence for CS2 Tactical Studio
+Derived match events, player-slot mappings and sampled flights. No raw demos or account IDs.
+Sources include the user-supplied CS2-MatchBoards archive and additional converted fixture demos.
+OpenCS2 dataset by blanchon (CC BY 4.0) · https://huggingface.co/datasets/blanchon/opencs2_dataset_demo
+https://creativecommons.org/licenses/by/4.0/ · AWPy fixtures · https://github.com/pnxenopoulos/awpy-fixtures
+https://github.com/pnxenopoulos/awpy-fixtures/releases/download/hltv-de_inferno-2395492/hltv-de_inferno-2395492.dem  SHA256 054d633e5ec0610d08cbbe25c9ecc7737bae3da80bba8711c5b70419b97cf913
+https://github.com/pnxenopoulos/awpy-fixtures/releases/tag/hltv-de_mirage-2394170
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-1574a6a2/2393083/spirit-vs-liquid-m2-dust2.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-1574a6a2/2393084/3dmax-vs-falcons-m2-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-1574a6a2/2393085/furia-vs-passion-ua-m1-inferno.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-1574a6a2/2393085/furia-vs-passion-ua-m2-mirage.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-1574a6a2/2393086/b8-vs-natus-vincere-m1-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-17bc5760/2393226/spirit-vs-falcons-m2-mirage.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-444bdbeb/2393042/the-mongolz-vs-parivision-m3-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-54251ae7/2393230/mouz-vs-aurora-m1-dust2.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-54251ae7/2393230/mouz-vs-aurora-m2-mirage.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-54251ae7/2393233/g2-vs-3dmax-m1-inferno.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-54251ae7/2393233/g2-vs-3dmax-m2-dust2.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-5457b143/2393232/red-canids-vs-spirit-m2-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-5457b143/2393235/natus-vincere-vs-hotu-m1-dust2.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-5457b143/2393235/natus-vincere-vs-hotu-m2-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-5457b143/2393236/vitality-vs-falcons-m1-mirage.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-5457b143/2393236/vitality-vs-falcons-m2-dust2.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-8db99cf1/2392450/g2-vs-gamerlegion-m2-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-902420d9/2392607/liquid-vs-m80-m1-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-902420d9/2392607/liquid-vs-m80-m2-inferno.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-91c30f72/2393031/parivision-vs-3dmax-m1-inferno.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-91c30f72/2393031/parivision-vs-3dmax-m2-dust2.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-a7396e87/2393013/astralis-vs-b8-m3-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-b0cf7eb2/2393040/astralis-vs-eyeballers-m1-mirage.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-b0cf7eb2/2393040/astralis-vs-eyeballers-m2-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-b0cf7eb2/2393040/astralis-vs-eyeballers-m3-inferno.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-db22335d/2393023/astralis-vs-the-mongolz-m1-mirage.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-db22335d/2393023/astralis-vs-the-mongolz-m2-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/blob/main/demos/shard-europe-e407f24a/2393243/furia-vs-vitality-m2-ancient.dem
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/resolve/main/demos/shard-europe-17bc5760/2393224/vitality-vs-g2-m2-inferno.dem  SHA256 400653830b68230f4bdab6f48d517993a3abf666b4a3e4c7046e590f3af06d13
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/resolve/main/demos/shard-europe-444bdbeb/2393042/the-mongolz-vs-parivision-m1-dust2.dem  SHA256 6f0150e2d18e24a179f3afc879b4e70b437671f084ea1332ae99c92a925e7102
+https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/resolve/main/demos/shard-europe-444bdbeb/2393042/the-mongolz-vs-parivision-m2-mirage.dem  SHA256 7c25978d1439164743299e81c2335ff7c3f6c7dc596be22d5bce8f421c70f459

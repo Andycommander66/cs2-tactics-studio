@@ -7,6 +7,21 @@ description: "制作、审计和发布 CS2 五人战术库与职业比赛复盘�
 
 用可追溯的比赛证据完成一次单局样板，验收后再扩展。按用户语言交流，语音口令简短直接。以本轮请求决定执行到哪里。只需复盘就交付复盘，只需检查就执行只读审计，只有明确授权上线才写入站点。
 
+## 用 Demo 制板
+
+录像来源的战术统一走工作台「Demo 制板」或下列同源命令。在项目根目录以真实回合号创建双边讲解板。禁止直接把单边路线当成成品。没有原录像时只交付明确标注的手动方案或旧板轨迹对照。
+
+```bash
+node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --outline guide.json
+# 对照原录像填写 guide.json 的 roles、reading、call
+node tools/create-round-board.mjs --input match.dem --round 3 --side CT --out lesson.strat.json --annotations guide.json
+node .agents/skills/cs2-tactics-analyst/scripts/validate-strat.mjs lesson.strat.json --teaching
+```
+
+默认使用匿名编号。以冻结结束为零点，同时核对对手、交火、下包、每次阵亡、其后五秒与道具轨迹。逐人写分工，至少给开局和一次本方阵亡写理由推测与训练口令。全员存活则选另一个关键决定。指出对手行动、信息来源、接替者、补枪条件、被隔断后的撤销方案。最近队友不一定可见。轨迹中断不能冒充击杀。不得篡改原始事件、口令冒充队内语音或用自动提示充当作者分析。
+
+验收样板可参考 public/lessons/dust2-lesson.strat.json。用「从此刻推演」另存可编辑分支，保留当时可见存活队员，不复制未来路线和阵亡。手工战术可从 CT、T、双方出生点或空白开局。旧库 --v3 审计仅用于原版资料。新板逐个跑 --teaching、浏览器回退复活、双方视角和移动端检查。
+
 ## 开始与续做
 
 1. 确定目标地图、双方、经济档、交付格式与验收要求。继续任务先找最新文件、来源索引、验证报告和已发布记录，核对版本，再处理缺口。不要让用户重发已可读取的材料。

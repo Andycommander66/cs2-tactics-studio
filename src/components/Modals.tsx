@@ -178,7 +178,7 @@ export const ExportModal: React.FC = () => {
           {mode === 'strat' && activeStrat && (
             <button
               onClick={() => {
-                const blob = new Blob([JSON.stringify(activeStrat, null, 2)], {
+                const blob = new Blob([JSON.stringify(activeStrat)], {
                   type: 'application/json',
                 });
                 downloadBlob(blob, `${activeStrat.id}.strat.json`);

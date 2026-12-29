@@ -64,7 +64,7 @@ export function buildStratEmbedMarkdown(
 
   const tAttr = currentTime > 0 ? `\n     data-t="${currentTime.toFixed(1)}"` : '';
   const srcOrStratAttr = isCustom
-    ? `\n     data-src="../assets/strats/${strat.id}.strat.json"\n     data-hash="${encodeStratToHash(strat)}"`
+    ? `\n     data-src="/assets/strats/${strat.id}.strat.json"\n     data-hash="${encodeStratToHash(strat)}"`
     : `\n     data-strat="${strat.id}"`;
 
   lines.push(

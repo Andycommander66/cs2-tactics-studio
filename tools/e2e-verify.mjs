@@ -359,7 +359,13 @@ async function run() {
 
     const addTBtn = page.getByTestId('add-actor-t');
     await addTBtn.waitFor({ state: 'visible', timeout: 5000 });
+    assert(await addTBtn.isDisabled(), 'A full five-player team must not reuse the first T slot');
+    await page.getByTestId('add-actor-ct').click();
+    await page.getByTestId('new-strat-btn').click();
+    await page.getByTestId('setup-empty').click();
+    await page.getByTestId('create-board').click();
     await addTBtn.click();
+    assert(await page.locator('.review-controls button').count() === 0, 'First addition exits empty-board mode');
     await page.waitForTimeout(250);
 
     // =========================================================================

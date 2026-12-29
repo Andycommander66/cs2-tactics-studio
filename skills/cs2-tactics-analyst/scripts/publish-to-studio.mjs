@@ -1,3 +1,4 @@
+import { validateStratDocument, resolveMapsMetaPath } from './validate-strat.mjs';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -117,7 +118,14 @@ async function main() {
   let stratId = null;
   if (opts.strat) {
     stratJson = await fs.readFile(path.resolve(opts.strat), 'utf8');
-    stratId = JSON.parse(stratJson).id;
+    const doc = JSON.parse(stratJson);
+    const maps = JSON.parse(await fs.readFile(resolveMapsMetaPath(),'utf8'));
+    const errors = await validateStratDocument(doc,maps,{teaching:!!doc.review});
+    if (errors.length) throw Error(errors.join('\n'));
+    stratId = doc.id;
+    stratJson = JSON.stringify(doc);
+    if (Buffer.byteLength(stratJson) > 512*1024) throw Error('Strat exceeds 512 KiB');
+    if (doc.review && path.basename(opts.strat) !== stratId+'.strat.json') throw Error('Review filename must match its ID');
   }
 
   const result = opts.site

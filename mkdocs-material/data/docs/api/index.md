@@ -139,6 +139,14 @@ node tools/convert-demo.mjs match.dem --out=public/demos/my-match.cstec.json --m
 }
 ```
 
+### 双方复盘与独立推演
+
+手动板允许零队员、零阶段，每个阵营最多五人。讲解板保留 v1 的 actors 和 utilities 表示主视角，新增可选的 review，包含 opponents、opposingUtilities、round、freezeTick、tickRate、moments、roles 和 caveats。
+
+以冻结结束为零点。到 recording.until 时离场。缺失区间与轨迹终止不计为击杀。队友在五秒内击杀原击杀者，按最近一次有效阵亡计一次补枪。直线距离不能证明可见。作者解读与口令分别保存为 reading 和 call，独立推演通过 practice 保存来源与截取时间。
+
+[制作 Demo 讲解板](skills.md) 或 [从出生点或空白画布开始](/cs2/tactics/?mode=strat&builder=manual)。
+
 ### Markdown 页面内嵌标签
 
 ```html
