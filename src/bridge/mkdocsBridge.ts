@@ -287,3 +287,47 @@ export function requestHostFullscreen(): void {
     document.exitFullscreen?.().catch(() => {});
   }
 }
+
+export function navigateHostWithTransition(
+  href: string,
+  e?: {
+    preventDefault: () => void;
+    defaultPrevented?: boolean;
+    button?: number;
+    metaKey?: boolean;
+    ctrlKey?: boolean;
+    shiftKey?: boolean;
+    altKey?: boolean;
+  }
+): void {
+  if (e && (e.defaultPrevented || (e.button !== undefined && e.button !== 0) || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+    return;
+  }
+  e?.preventDefault();
+  if (typeof window === 'undefined') return;
+  const targetUrl = new URL(href, window.location.href).href;
+  if (window.self !== window.top) {
+    try {
+      const topNav = (window.top as unknown as { __cs2Navigate?: (u: string) => boolean })?.__cs2Navigate;
+      if (typeof topNav === 'function' && topNav(targetUrl)) return;
+    } catch {
+      // Cross-origin fallback via postMessage
+    }
+    try {
+      window.parent.postMessage({ type: 'cs2-tactics:navigate', href: targetUrl }, '*');
+      return;
+    } catch {
+      // Direct fallback below
+    }
+    try {
+      window.top!.location.href = targetUrl;
+      return;
+    } catch {
+      window.location.href = targetUrl;
+      return;
+    }
+  }
+  const nav = (window as unknown as { __cs2Navigate?: (u: string) => boolean }).__cs2Navigate;
+  if (typeof nav === 'function' && nav(targetUrl)) return;
+  window.location.href = targetUrl;
+}

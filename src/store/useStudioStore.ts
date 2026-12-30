@@ -25,6 +25,7 @@ import { MAP_FORMATIONS } from '../data/formations';
 import { STATIC_DEMO_CATALOG } from '../data/demoCatalog';
 import { CS_MAPS } from '../data/maps';
 import { fetchDemoAsset } from '../utils/demoLoader';
+import { deleteStoredDemo, loadStoredDemos, renameStoredDemo, saveStoredDemo } from '../utils/demoStorage';
 import {
   computePolylineMetrics,
   estimateRealisticMoveSec,
@@ -45,6 +46,11 @@ export const BUILTIN_STRATS: StratDocument[] = [
 ];
 
 export const BUILTIN_STRAT_IDS = new Set(BUILTIN_STRATS.map((s) => s.id));
+export const BUILTIN_DEMO_IDS = new Set([
+  MIRAGE_SHOWCASE_DEMO.id,
+  NUKE_SHOWCASE_DEMO.id,
+  ...STATIC_DEMO_CATALOG.map((c) => c.id),
+]);
 const CUSTOM_STRATS_STORAGE_KEY = 'cs2_tactics_custom_strats_v1';
 
 function loadInitialStrats(): StratDocument[] {
@@ -141,7 +147,10 @@ interface StudioState {
   stratTool: StratTool;
   drawColor: string;
   selectedActorId: string | null;
+  selectedWaypointIdx: number | null;
+  selectedUtilityId: string | null;
   selectedLineupId: string | null;
+  selectedDrawingId: string | null;
   selectedIds: string[];
   loopPhaseId: string | null;
   stratCurrentTime: number;
@@ -186,6 +195,10 @@ interface StudioState {
   // Replay actions
   selectDemo: (demoId: string) => void | Promise<void>;
   addOrActivateDemo: (demo: ReplayDemo) => void;
+  importCustomDemo: (demo: ReplayDemo, fileName?: string) => ReplayDemo;
+  hydrateCustomDemos: () => Promise<void>;
+  renameCustomDemo: (demoId: string, title: string) => boolean;
+  deleteCustomDemo: (demoId: string) => boolean;
   selectRound: (idx: number) => void;
   advanceToNextRound: () => boolean;
   setIsPlaying: (playing: boolean) => void;
@@ -201,6 +214,9 @@ interface StudioState {
   renameBoard: (id: string, title: string) => void;
   deleteCustomStrat: (stratId: string) => boolean;
   insertProLineup: (lineup: StratLineup, asAnimatedUtility?: boolean) => void;
+  syncUtilityToLineup: (utilId: string) => void;
+  convertLineupToUtility: (lineupId: string) => void;
+  deleteSelectedWaypoint: () => boolean;
   addStratActor: (side: 'CT' | 'T') => void;
   removeStratActor: (actorId: string) => void;
   recalibrateStratTimings: () => void;
@@ -214,8 +230,11 @@ interface StudioState {
   redoStrat: () => void;
   setStratTool: (tool: StratTool) => void;
   setDrawColor: (color: string) => void;
-  setSelectedActorId: (id: string | null) => void;
+  setSelectedActorId: (id: string | null, waypointIdx?: number | null) => void;
+  setSelectedWaypointIdx: (idx: number | null) => void;
+  setSelectedUtilityId: (id: string | null) => void;
   setSelectedLineupId: (id: string | null) => void;
+  setSelectedDrawingId: (id: string | null) => void;
   setSelectedIds: (ids: string[]) => void;
   toggleSelectId: (id: string) => void;
   setLoopPhaseId: (id: string | null) => void;
@@ -292,7 +311,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   stratTool: 'select',
   drawColor: '#F0B232',
   selectedActorId: MIRAGE_A_EXEC_STRAT.actors[0]?.id || null,
+  selectedWaypointIdx: null,
+  selectedUtilityId: null,
   selectedLineupId: null,
+  selectedDrawingId: null,
   selectedIds: MIRAGE_A_EXEC_STRAT.actors[0]?.id ? [MIRAGE_A_EXEC_STRAT.actors[0].id] : [],
   loopPhaseId: null,
   stratCurrentTime: 0,
@@ -474,6 +496,64 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       };
     }),
 
+  importCustomDemo: (demo, fileName) => {
+    const id =
+      !demo.id || BUILTIN_DEMO_IDS.has(demo.id)
+        ? `custom-demo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+        : demo.id;
+    const title = demo.title?.trim() || fileName?.replace(/\.(dem|cstec\.json\.gz|json\.gz|json)$/i, '') || 'Uploaded Replay';
+    const normalized: ReplayDemo = { ...demo, id, title };
+    get().addOrActivateDemo(normalized);
+    void saveStoredDemo(normalized, fileName);
+    return normalized;
+  },
+
+  hydrateCustomDemos: async () => {
+    const stored = await loadStoredDemos();
+    if (!stored.length) return;
+    set((s) => {
+      const existing = new Set(s.demos.map((d) => d.id));
+      const additions = stored.filter((d) => !BUILTIN_DEMO_IDS.has(d.id) && !existing.has(d.id));
+      return additions.length ? { demos: [...s.demos, ...additions] } : s;
+    });
+  },
+
+  renameCustomDemo: (demoId, title) => {
+    const trimmed = title.trim();
+    if (!trimmed || BUILTIN_DEMO_IDS.has(demoId)) return false;
+    const exists = get().demos.some((d) => d.id === demoId);
+    if (!exists) return false;
+    set((s) => ({
+      demos: s.demos.map((d) => (d.id === demoId ? { ...d, title: trimmed } : d)),
+    }));
+    void renameStoredDemo(demoId, trimmed);
+    return true;
+  },
+
+  deleteCustomDemo: (demoId) => {
+    const s = get();
+    if (BUILTIN_DEMO_IDS.has(demoId) || !s.demos.some((d) => d.id === demoId)) return false;
+    const nextDemos = s.demos.filter((d) => d.id !== demoId);
+    if (!nextDemos.length) return false;
+    void deleteStoredDemo(demoId);
+    if (s.activeDemoId !== demoId) {
+      set({ demos: nextDemos });
+    } else {
+      const fallback = nextDemos.find((d) => d.meta.map === s.mapId) ?? nextDemos[0];
+      const round = fallback.rounds[0];
+      set({
+        demos: nextDemos,
+        activeDemoId: fallback.id,
+        mapId: s.mode === 'replay' ? fallback.meta.map : s.mapId,
+        selectedRoundIdx: 0,
+        isPlaying: false,
+        followPlayerId: null,
+        replayCurrentTick: round ? round.freezeEndTick : 0,
+      });
+    }
+    return true;
+  },
+
   selectRound: (idx) => {
     const s = get();
     const demo = s.demos.find((d) => d.id === s.activeDemoId);
@@ -519,7 +599,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       stratCurrentTime: 0,
       loopPhaseId: null,
       selectedActorId: firstActor,
+      selectedWaypointIdx: null,
+      selectedUtilityId: null,
       selectedLineupId: null,
+      selectedDrawingId: null,
       selectedIds: firstActor ? [firstActor] : [],
       stratUndoStack: [],
       stratRedoStack: [],
@@ -545,7 +628,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         stratCurrentTime: 0,
         loopPhaseId: null,
         selectedActorId: firstActor,
+        selectedWaypointIdx: null,
+        selectedUtilityId: null,
         selectedLineupId: null,
+        selectedDrawingId: null,
         selectedIds: firstActor ? [firstActor] : [],
         stratUndoStack: [],
         stratRedoStack: [],
@@ -571,7 +657,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       stratCurrentTime: 0,
       loopPhaseId: null,
       selectedActorId: firstId,
+      selectedWaypointIdx: null,
+      selectedUtilityId: null,
       selectedLineupId: null,
+      selectedDrawingId: null,
       selectedIds: firstId ? [firstId] : [],
       stratUndoStack: [],
       stratRedoStack: [],
@@ -606,7 +695,12 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const first = fallback.actors[0]?.id ?? null;
       set({
         strats, activeStratId: fallback.id, mapId: s.mode === 'strat' ? fallback.map : s.mapId,
-        selectedActorId: first, selectedIds: first ? [first] : [], selectedLineupId: null,
+        selectedActorId: first,
+        selectedWaypointIdx: null,
+        selectedUtilityId: null,
+        selectedIds: first ? [first] : [],
+        selectedLineupId: null,
+        selectedDrawingId: null,
         stratUndoStack: [], stratRedoStack: [], stratCurrentTime: 0, loopPhaseId: null,
         isPlaying: false, stratViewMode: fallback.review ? 'present' : 'edit',
         stratTool: 'select', reviewSide: 'both',
@@ -619,6 +713,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const s = get();
     const suffix = Date.now().toString(36).slice(-4);
     if (asAnimatedUtility) {
+      const newUtilId = `u-${lineup.id}-${suffix}`;
       const dur =
         lineup.type === 'smoke'
           ? 18
@@ -630,7 +725,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         utilities: [
           ...prev.utilities,
           {
-            id: `u-${lineup.id}-${suffix}`,
+            id: newUtilId,
             type: lineup.type,
             actorId: s.selectedActorId || prev.actors[0]?.id || 't1',
             tThrow: Math.round(s.stratCurrentTime * 10) / 10,
@@ -639,9 +734,20 @@ export const useStudioStore = create<StudioState>((set, get) => ({
             from: [...lineup.from] as [number, number, number],
             to: [...lineup.to] as [number, number, number],
             label: `${lineup.title} @ ${s.stratCurrentTime.toFixed(1)}s`,
+            throwType: lineup.throwType,
+            note: lineup.note,
+            imageUrl: lineup.imageUrl,
           },
         ],
       }));
+      set({
+        selectedUtilityId: newUtilId,
+        selectedActorId: null,
+        selectedWaypointIdx: null,
+        selectedLineupId: null,
+        selectedDrawingId: null,
+        selectedIds: [newUtilId],
+      });
     } else {
       const newId = `l-${lineup.id}-${suffix}`;
       s.updateActiveStrat((prev) => ({
@@ -656,8 +762,106 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           },
         ],
       }));
-      set({ selectedLineupId: newId, selectedIds: [newId] });
+      set({
+        selectedLineupId: newId,
+        selectedActorId: null,
+        selectedWaypointIdx: null,
+        selectedUtilityId: null,
+        selectedDrawingId: null,
+        selectedIds: [newId],
+      });
     }
+  },
+
+  syncUtilityToLineup: (utilId) => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    const u = cur?.utilities.find((item) => item.id === utilId);
+    if (!cur || !u) return;
+    const newId = `l-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    s.updateActiveStrat((prev) => ({
+      ...prev,
+      lineups: [
+        ...prev.lineups,
+        {
+          id: newId,
+          type: u.type,
+          title: u.label.replace(/\s*@\s*\d+(\.\d+)?s$/, '').trim() || u.type.toUpperCase(),
+          throwType: u.throwType || 'jumpthrow',
+          from: [...u.from] as [number, number, number],
+          to: [...u.to] as [number, number, number],
+          note: u.note || '',
+          imageUrl: u.imageUrl,
+        },
+      ],
+    }));
+    set({
+      selectedLineupId: newId,
+      selectedActorId: null,
+      selectedWaypointIdx: null,
+      selectedUtilityId: null,
+      selectedDrawingId: null,
+      selectedIds: [newId],
+    });
+  },
+
+  convertLineupToUtility: (lineupId) => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    const l = cur?.lineups.find((item) => item.id === lineupId);
+    if (!cur || !l) return;
+    const newId = `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const dur =
+      l.type === 'smoke' ? 18 : l.type === 'molotov' || l.type === 'incendiary' ? 7 : 0.65;
+    s.updateActiveStrat((prev) => ({
+      ...prev,
+      utilities: [
+        ...prev.utilities,
+        {
+          id: newId,
+          type: l.type,
+          actorId: prev.actors[0]?.id || 't1',
+          tThrow: Math.round(s.stratCurrentTime * 10) / 10,
+          flightSec: 1.8,
+          durationSec: dur,
+          from: [...l.from] as [number, number, number],
+          to: [...l.to] as [number, number, number],
+          label: `${l.title} @ ${s.stratCurrentTime.toFixed(1)}s`,
+          throwType: l.throwType,
+          note: l.note,
+          imageUrl: l.imageUrl,
+        },
+      ],
+    }));
+    set({
+      selectedUtilityId: newId,
+      selectedActorId: null,
+      selectedWaypointIdx: null,
+      selectedLineupId: null,
+      selectedDrawingId: null,
+      selectedIds: [newId],
+    });
+  },
+
+  deleteSelectedWaypoint: () => {
+    const s = get();
+    if (!s.selectedActorId || s.selectedWaypointIdx === null) return false;
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    const actor = cur?.actors.find((a) => a.id === s.selectedActorId);
+    if (!actor || actor.keyframes.length <= 1) return false;
+    const idx = s.selectedWaypointIdx;
+    if (idx < 0 || idx >= actor.keyframes.length) return false;
+    const nextLen = actor.keyframes.length - 1;
+    s.updateActiveStrat((prev) => ({
+      ...prev,
+      actors: prev.actors.map((a) =>
+        a.id === actor.id
+          ? { ...a, keyframes: a.keyframes.filter((_, kIdx) => kIdx !== idx) }
+          : a
+      ),
+    }));
+    set({ selectedWaypointIdx: nextLen > 1 ? Math.min(idx, nextLen - 1) : null });
+    return true;
   },
 
   addStratActor: (side) => {
@@ -670,7 +874,14 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const newId = boardId(side.toLowerCase());
     const actor = { ...spawnActor(curStrat.map, side, slot), id: newId };
     s.updateActiveStrat(prev => ({ ...prev, actors: [...prev.actors, actor] }));
-    set({ selectedActorId: newId, selectedIds: [newId] });
+    set({
+      selectedActorId: newId,
+      selectedWaypointIdx: null,
+      selectedUtilityId: null,
+      selectedLineupId: null,
+      selectedDrawingId: null,
+      selectedIds: [newId],
+    });
   },
 
   removeStratActor: (actorId) => {
@@ -682,6 +893,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     }));
     set((st) => ({
       selectedActorId: st.selectedActorId === actorId ? null : st.selectedActorId,
+      selectedWaypointIdx: st.selectedActorId === actorId ? null : st.selectedWaypointIdx,
       selectedIds: st.selectedIds.filter((id) => id !== actorId),
     }));
   },
@@ -731,6 +943,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       stratTool: stratViewMode === 'present' ? 'select' : s.stratTool,
       selectedIds: stratViewMode === 'present' ? [] : s.selectedIds,
       selectedActorId: stratViewMode === 'present' ? null : s.selectedActorId,
+      selectedWaypointIdx: stratViewMode === 'present' ? null : s.selectedWaypointIdx,
+      selectedUtilityId: stratViewMode === 'present' ? null : s.selectedUtilityId,
+      selectedDrawingId: stratViewMode === 'present' ? null : s.selectedDrawingId,
     })),
 
   updateActiveStrat: (updater, pushHistory = true) =>
@@ -785,17 +1000,31 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     set({
       stratCurrentTime: 0,
       selectedActorId: firstId,
+      selectedWaypointIdx: null,
+      selectedUtilityId: null,
       selectedLineupId: null,
+      selectedDrawingId: null,
       selectedIds: firstId ? [firstId] : [],
     });
   },
 
   batchDeleteSelected: () => {
     const s = get();
+    // Safe waypoint deletion: if a specific movement waypoint is focused, delete only that keyframe
+    if (s.selectedActorId && s.selectedWaypointIdx !== null && s.selectedIds.length <= 1) {
+      const cur = s.strats.find((st) => st.id === s.activeStratId);
+      const actor = cur?.actors.find((a) => a.id === s.selectedActorId);
+      if (actor && actor.keyframes.length > 1) {
+        s.deleteSelectedWaypoint();
+      }
+      return;
+    }
     const ids = new Set(s.selectedIds);
     if (!ids.size) {
       if (s.selectedActorId) ids.add(s.selectedActorId);
+      if (s.selectedUtilityId) ids.add(s.selectedUtilityId);
       if (s.selectedLineupId) ids.add(s.selectedLineupId);
+      if (s.selectedDrawingId) ids.add(s.selectedDrawingId);
     }
     if (!ids.size) return;
     s.updateActiveStrat((prev) => ({
@@ -807,7 +1036,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     }));
     set({
       selectedActorId: null,
+      selectedWaypointIdx: null,
+      selectedUtilityId: null,
       selectedLineupId: null,
+      selectedDrawingId: null,
       selectedIds: [],
     });
   },
@@ -817,14 +1049,18 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const ids = new Set(s.selectedIds);
     if (!ids.size) {
       if (s.selectedActorId) ids.add(s.selectedActorId);
+      if (s.selectedUtilityId) ids.add(s.selectedUtilityId);
       if (s.selectedLineupId) ids.add(s.selectedLineupId);
+      if (s.selectedDrawingId) ids.add(s.selectedDrawingId);
     }
     if (!ids.size) return;
     const offset = 90;
     const newSelectedIds: string[] = [];
     const suffix = Date.now().toString(36).slice(-4);
     let primaryActor: string | null = null;
+    let primaryUtil: string | null = null;
     let primaryLineup: string | null = null;
+    let primaryDrawing: string | null = null;
 
     s.updateActiveStrat((prev) => {
       const extraActors = prev.actors
@@ -859,6 +1095,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         .map((u, idx) => {
           const nid = `${u.id}-dup-${suffix}-${idx}`;
           newSelectedIds.push(nid);
+          if (!primaryUtil) primaryUtil = nid;
           return {
             ...u,
             id: nid,
@@ -871,6 +1108,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         .map((d, idx) => {
           const nid = `${d.id}-dup-${suffix}-${idx}`;
           newSelectedIds.push(nid);
+          if (!primaryDrawing) primaryDrawing = nid;
           if (d.kind === 'text') {
             return { ...d, id: nid, x: d.x + offset, y: d.y - offset };
           }
@@ -891,7 +1129,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
     set({
       selectedActorId: primaryActor,
-      selectedLineupId: primaryLineup,
+      selectedWaypointIdx: null,
+      selectedUtilityId: primaryActor ? null : primaryUtil,
+      selectedLineupId: primaryActor || primaryUtil ? null : primaryLineup,
+      selectedDrawingId: primaryActor || primaryUtil || primaryLineup ? null : primaryDrawing,
       selectedIds: newSelectedIds,
     });
   },
@@ -926,28 +1167,77 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   setStratTool: (stratTool) => set({ stratTool }),
   setDrawColor: (drawColor) => set({ drawColor }),
-  setSelectedActorId: (selectedActorId) =>
+  setSelectedActorId: (selectedActorId, waypointIdx = null) =>
     set({
       selectedActorId,
+      selectedWaypointIdx: selectedActorId ? waypointIdx : null,
+      selectedUtilityId: null,
+      selectedLineupId: null,
+      selectedDrawingId: null,
       selectedIds: selectedActorId ? [selectedActorId] : [],
+    }),
+  setSelectedWaypointIdx: (selectedWaypointIdx) => set({ selectedWaypointIdx }),
+  setSelectedUtilityId: (selectedUtilityId) =>
+    set({
+      selectedUtilityId,
+      selectedActorId: null,
+      selectedWaypointIdx: null,
+      selectedLineupId: null,
+      selectedDrawingId: null,
+      selectedIds: selectedUtilityId ? [selectedUtilityId] : [],
     }),
   setSelectedLineupId: (selectedLineupId) =>
     set((s) => ({
       selectedLineupId,
+      selectedWaypointIdx: null,
+      selectedUtilityId: null,
+      selectedDrawingId: null,
+      selectedActorId: selectedLineupId ? null : s.selectedActorId,
       selectedIds: selectedLineupId ? [selectedLineupId] : s.selectedActorId ? [s.selectedActorId] : [],
     })),
-  setSelectedIds: (selectedIds) =>
+  setSelectedDrawingId: (selectedDrawingId) =>
     set({
-      selectedIds,
-      selectedActorId: selectedIds[0] || null,
+      selectedDrawingId,
+      selectedActorId: null,
+      selectedWaypointIdx: null,
+      selectedUtilityId: null,
+      selectedLineupId: null,
+      selectedIds: selectedDrawingId ? [selectedDrawingId] : [],
+    }),
+  setSelectedIds: (selectedIds) =>
+    set((s) => {
+      const cur = s.strats.find((st) => st.id === s.activeStratId);
+      const actorMatch = cur?.actors.find((a) => selectedIds.includes(a.id))?.id ?? null;
+      const single = selectedIds.length === 1 ? selectedIds[0] : null;
+      const utilMatch = single && cur?.utilities.some((u) => u.id === single) ? single : null;
+      const lineupMatch = single && cur?.lineups.some((l) => l.id === single) ? single : null;
+      const drawingMatch = single && cur?.drawings.some((d) => d.id === single) ? single : null;
+      return {
+        selectedIds,
+        selectedActorId: actorMatch,
+        selectedWaypointIdx: null,
+        selectedUtilityId: utilMatch,
+        selectedLineupId: lineupMatch,
+        selectedDrawingId: drawingMatch,
+      };
     }),
   toggleSelectId: (id) =>
     set((s) => {
       const exists = s.selectedIds.includes(id);
       const next = exists ? s.selectedIds.filter((x) => x !== id) : [...s.selectedIds, id];
+      const cur = s.strats.find((st) => st.id === s.activeStratId);
+      const actorMatch = cur?.actors.find((a) => next.includes(a.id))?.id ?? null;
+      const single = next.length === 1 ? next[0] : null;
+      const utilMatch = single && cur?.utilities.some((u) => u.id === single) ? single : null;
+      const lineupMatch = single && cur?.lineups.some((l) => l.id === single) ? single : null;
+      const drawingMatch = single && cur?.drawings.some((d) => d.id === single) ? single : null;
       return {
         selectedIds: next,
-        selectedActorId: next[0] || null,
+        selectedActorId: actorMatch,
+        selectedWaypointIdx: null,
+        selectedUtilityId: utilMatch,
+        selectedLineupId: lineupMatch,
+        selectedDrawingId: drawingMatch,
       };
     }),
   setLoopPhaseId: (loopPhaseId) => set({ loopPhaseId }),

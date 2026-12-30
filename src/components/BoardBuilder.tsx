@@ -34,6 +34,7 @@ export default function BoardBuilder({ initial, onClose }: Props) {
   const [setup, setSetup] = useState<Deployment>('spawn');
   const [title, setTitle] = useState('');
   const [loaded, setLoaded] = useState<ReplayDemo>();
+  const [loadedFileName, setLoadedFileName] = useState<string>();
   const [index, setIndex] = useState<number>();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -86,6 +87,7 @@ export default function BoardBuilder({ initial, onClose }: Props) {
         else data = JSON.parse(await source.text());
       }
       setLoaded(validateReplay(data));
+      setLoadedFileName(typeof source === 'string' ? undefined : source.name);
       setIndex(0);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -111,7 +113,10 @@ export default function BoardBuilder({ initial, onClose }: Props) {
     const s = useStudioStore.getState();
     if (manual) s.createNewStrat(map, { title: title.trim() || defaultTitle, side, deployment: setup });
     else if (doc && demo) {
-      if (loaded) s.addOrActivateDemo(loaded);
+      if (loaded) {
+        if (loadedFileName) s.importCustomDemo(loaded, loadedFileName);
+        else s.addOrActivateDemo(loaded);
+      }
       if (loaded || selectedRound !== roundIdx) s.selectRound(roundIdx);
       s.addOrActivateStrat({ ...doc, id: boardId('review-' + doc.map), title: title.trim() || doc.title });
     }

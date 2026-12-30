@@ -267,6 +267,37 @@
 
       /* Same-origin navigation: cover the screen, then hand over to the next page. */
       var leaving = false;
+      function navigateWithCurtain(rawHref) {
+        if (leaving || window.self !== window.top) return false;
+        var url;
+        try { url = new URL(rawHref, window.location.href); } catch (err) { return false; }
+        if (url.origin !== window.location.origin) return false;
+        if (url.pathname === window.location.pathname && url.search === window.location.search) return false;
+        // file links (downloads, static assets) must not be covered by the curtain
+        var last = url.pathname.split('/').pop();
+        if (/\.[a-z0-9]{2,8}$/i.test(last) && !/\.html?$/i.test(last)) return false;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          window.location.href = url.href;
+          return true;
+        }
+        leaving = true;
+        try { window.sessionStorage.setItem('cs2_nav', JSON.stringify({ t: Date.now() })); } catch (err) {}
+        d.classList.add('cs2-leave');
+        window.setTimeout(function () { window.location.href = url.href; }, 230);
+        window.setTimeout(function () {
+          leaving = false;
+          d.classList.remove('cs2-leave');
+        }, 1700);
+        return true;
+      }
+      if (window.self === window.top) {
+        window.__cs2Navigate = navigateWithCurtain;
+      }
+      window.addEventListener('message', function (ev) {
+        if (!ev.data || ev.data.type !== 'cs2-tactics:navigate' || typeof ev.data.href !== 'string') return;
+        if (ev.origin && ev.origin !== 'null' && ev.origin !== window.location.origin) return;
+        navigateWithCurtain(ev.data.href);
+      });
       document.addEventListener('click', function (e) {
         if (leaving || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         if (window.self !== window.top) return;
@@ -276,22 +307,7 @@
         if (a.closest('.md-select') || a.closest('[data-no-transition]')) return;
         var href = a.getAttribute('href') || '';
         if (!href || /^(#|mailto:|tel:|javascript:)/i.test(href)) return;
-        var url;
-        try { url = new URL(a.href, window.location.href); } catch (err) { return; }
-        if (url.origin !== window.location.origin) return;
-        if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-        // file links (downloads, static assets) must not be covered by the curtain
-        var last = url.pathname.split('/').pop();
-        if (/\.[a-z0-9]{2,8}$/i.test(last) && !/\.html?$/i.test(last)) return;
-        e.preventDefault();
-        leaving = true;
-        try { window.sessionStorage.setItem('cs2_nav', JSON.stringify({ t: Date.now() })); } catch (err) {}
-        d.classList.add('cs2-leave');
-        window.setTimeout(function () { window.location.href = url.href; }, 230);
-        window.setTimeout(function () {
-          leaving = false;
-          d.classList.remove('cs2-leave');
-        }, 1700);
+        if (navigateWithCurtain(a.href)) e.preventDefault();
       }, true);
       window.addEventListener('pageshow', function (e) {
         if (!e.persisted) return;

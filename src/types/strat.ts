@@ -35,6 +35,10 @@ export interface StratUtility {
   from: [number, number, number];
   to: [number, number, number];
   label: string;
+  /** Optional aim-point metadata so animated utilities can carry lineup instructions directly */
+  throwType?: ThrowTechnique;
+  note?: string;
+  imageUrl?: string;
   /** Sampled flight in round-relative seconds. Missing paths are only a projection. */
   samples?: [number, number, number, number][];
   evidence?: 'sampled' | 'endpoints' | 'possible-drop';

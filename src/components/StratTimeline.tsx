@@ -29,6 +29,9 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
   const stratViewMode = useStudioStore((s) => s.stratViewMode);
   const selectedActorId = useStudioStore((s) => s.selectedActorId);
   const setSelectedActorId = useStudioStore((s) => s.setSelectedActorId);
+  const selectedWaypointIdx = useStudioStore((s) => s.selectedWaypointIdx);
+  const selectedUtilityId = useStudioStore((s) => s.selectedUtilityId);
+  const setSelectedUtilityId = useStudioStore((s) => s.setSelectedUtilityId);
   const updateActiveStrat = useStudioStore((s) => s.updateActiveStrat);
   const commitStratSnapshot = useStudioStore((s) => s.commitStratSnapshot);
 
@@ -119,11 +122,14 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                   backgroundColor: actor.side === 'CT' ? 'var(--ct)' : 'var(--t)',
                 }}
               />
-            ) : actor.keyframes.map((kf, kIdx) => (
+            ) : actor.keyframes.map((kf, kIdx) => {
+              const isWpSel = isSel && selectedWaypointIdx === kIdx;
+              return (
               <div
                 key={kIdx}
                 onPointerDown={(e) => {
                   if (stratViewMode !== 'edit') return;
+                  setSelectedActorId(actor.id, kIdx);
                   const beforeDoc = useStudioStore
                     .getState()
                     .strats.find((st) => st.id === strat.id);
@@ -152,22 +158,26 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                     }
                   );
                 }}
-                className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-2 rotate-45 z-10 ${
-                  stratViewMode === 'edit' ? 'cursor-ew-resize hover:scale-125' : ''
-                }`}
+                className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 rotate-45 z-10 ${
+                  isWpSel ? 'w-2.5 h-2.5 ring-2 ring-[#F0B232]' : 'w-2 h-2'
+                } ${stratViewMode === 'edit' ? 'cursor-ew-resize hover:scale-125' : ''}`}
                 style={{
                   left: `${(kf.t / duration) * 100}%`,
-                  backgroundColor: actor.side === 'CT' ? 'var(--ct)' : 'var(--t)',
+                  backgroundColor: isWpSel ? '#F0B232' : actor.side === 'CT' ? 'var(--ct)' : 'var(--t)',
                 }}
-                title={`${actor.label} 关键帧 (${kf.t.toFixed(1)}s${stratViewMode === 'edit' ? '，可左右拖拽调整时机' : ''})`}
+                title={`${actor.label} 点#${kIdx + 1} (${kf.t.toFixed(1)}s${stratViewMode === 'edit' ? '，点击选中 / 左右拖拽调时机' : ''})`}
               />
-            ))}
-            {actorUtils.map((u) => (
+              );
+            })}
+            {actorUtils.map((u) => {
+              const isUSel = selectedUtilityId === u.id;
+              return (
               <div
                 key={u.id}
                 data-testid={`timeline-util-${u.id}`}
                 onPointerDown={(e) => {
                   if (stratViewMode !== 'edit') return;
+                  setSelectedUtilityId(u.id);
                   const beforeDoc = useStudioStore
                     .getState()
                     .strats.find((st) => st.id === strat.id);
@@ -200,8 +210,8 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                   );
                 }}
                 className={`absolute top-1/2 -translate-y-1/2 h-2 rounded-full opacity-90 z-10 ${
-                  stratViewMode === 'edit' ? 'cursor-ew-resize hover:ring-1 hover:ring-white' : ''
-                }`}
+                  isUSel ? 'ring-2 ring-white scale-y-125' : ''
+                } ${stratViewMode === 'edit' ? 'cursor-ew-resize hover:ring-1 hover:ring-white' : ''}`}
                 style={{
                   left: `${(u.tThrow / duration) * 100}%`,
                   width: `${Math.max(2, (u.flightSec / duration) * 100)}%`,
@@ -214,15 +224,16 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
                           ? '#F87171'
                           : '#FB923C',
                 }}
-                title={`${u.label} (${u.tThrow.toFixed(1)}s${stratViewMode === 'edit' ? '，左右拖拽修改投掷时刻' : ''})`}
+                title={`${u.label} (${u.tThrow.toFixed(1)}s${stratViewMode === 'edit' ? '，点击编辑瞄点 / 拖拽改时刻' : ''})`}
               />
-            ))}
+              );
+            })}
           </div>
         );
       })}
     </div>
-  ), [strat, selectedActorId, stratViewMode, duration, startHorizontalDrag,
-    setSelectedActorId, updateActiveStrat, commitStratSnapshot, onSeekTime, setIsPlaying]);
+  ), [strat, selectedActorId, selectedWaypointIdx, selectedUtilityId, stratViewMode, duration, startHorizontalDrag,
+    setSelectedActorId, setSelectedUtilityId, updateActiveStrat, commitStratSnapshot, onSeekTime, setIsPlaying]);
 
   return (
     <footer
@@ -263,6 +274,28 @@ export const StratTimeline: React.FC<StratTimelineProps> = ({
               <RotateCcw className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
             </button>
           </TacticalTooltip>
+          <button
+            type="button"
+            onClick={() => {
+              setIsPlaying(false);
+              onSeekTime(Math.max(0, Math.round((currentTime - 0.5) * 10) / 10));
+            }}
+            className="hidden sm:inline-flex h-[var(--ctl-h)] px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[10px] font-mono-num text-[var(--text-secondary)]"
+            title="后退 0.5 秒"
+          >
+            -0.5s
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsPlaying(false);
+              onSeekTime(Math.min(duration, Math.round((currentTime + 0.5) * 10) / 10));
+            }}
+            className="hidden sm:inline-flex h-[var(--ctl-h)] px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[10px] font-mono-num text-[var(--text-secondary)]"
+            title="前进 0.5 秒"
+          >
+            +0.5s
+          </button>
           <TacticalTooltip placement="top" title="整段战术循环播放">
             <button
               onClick={() => setStratLoop(!stratLoop)}

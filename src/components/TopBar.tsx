@@ -7,13 +7,14 @@ import {
 } from 'lucide-react';
 import { CS_MAPS, MAP_LIST } from '../data/maps';
 import { BUILTIN_STRAT_IDS, useStudioStore, type StudioMode } from '../store/useStudioStore';
-import { requestHostFullscreen } from '../bridge/mkdocsBridge';
+import { navigateHostWithTransition, requestHostFullscreen } from '../bridge/mkdocsBridge';
 import type { MapId } from '../types/map';
 import { TacticalTooltip } from './TacticalTooltip';
 import { STATIC_DEMO_CATALOG } from '../data/demoCatalog';
 import { buildReplayEmbedMarkdown, buildStratEmbedMarkdown } from '../utils/embedSnippet';
 import { tStudio } from '../i18n/studioI18n';
 import { BoardLibrary } from './BoardLibrary';
+import { DemoLibrary } from './DemoLibrary';
 import { StudioDialog } from './StudioDialog';
 import { StudioGuide } from './StudioGuide';
 import { LineupCatalog } from './LineupCatalog';
@@ -27,7 +28,7 @@ const Scout = React.lazy(() => import('./Scout'));
 const query = new URLSearchParams(typeof window !== 'undefined' ? location.search : '');
 const fromHub = query.get('hub') === '1';
 const initialTool = query.get('tool');
-type Panel = 'guide' | 'scout' | 'lineups' | 'boards' | 'tools' | 'layers' | null;
+type Panel = 'guide' | 'scout' | 'lineups' | 'boards' | 'demos' | 'tools' | 'layers' | null;
 interface Command {
   icon: LucideIcon; label: string; run: () => void; words?: string; pressed?: boolean; shortcut?: string;
 }
@@ -207,6 +208,7 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
       useStudioStore.getState().setNoteTemplatesOpen(true);
     }, words: '新建战术笔记 写笔记 模板 空白 防守 爆弹 template' },
     { icon: Library, label: tr('战术板管理','My boards'), run: () => open('boards'), words: '删除战术板 删板 复制 改名 范本 rename delete' },
+    { icon: Library, label: tr('录像管理','Demo library'), run: () => open('demos'), words: 'demo 录像 删除录像 改名 上传管理 rename delete' },
     { icon: Crosshair, label: tr('道具库','Lineups'), run: () => open('lineups'), words: '烟雾弹 闪光弹 燃烧瓶 手雷 nade' },
     { icon: Radar, label: tr('多回合对照','Compare rounds') + ' · Scout', run: () => open('scout') },
     { icon: FolderOpen, label: tr('导入录像或战术板','Import a file'), run: importFile, words: '.dem json gz' },
@@ -247,7 +249,8 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
   return <>
     <header className="work-head" data-mode={mode} data-inline={!fromHub && window.self !== window.top}>
       <div className="work-nav">
-        {fromHub && <a data-testid="hub-link" target="_top" href={en ? '/en/cs2/' : '/cs2/'} title={tr('返回战术库','Back to playbooks')}>
+        {fromHub && <a data-testid="hub-link" target="_top" href={en ? '/en/cs2/' : '/cs2/'} title={tr('返回战术库','Back to playbooks')}
+          onClick={e => navigateHostWithTransition(en ? '/en/cs2/' : '/cs2/', e)}>
           <ArrowLeft/><span>{tr('战术库','Playbooks')}</span></a>}
         <nav aria-label={tr('工作区','Workspace')}>
           {modes.map(([key, Icon, label]) => <button key={key} data-testid={'mode-' + key + '-tab'} aria-pressed={key === mode}
@@ -271,6 +274,7 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
         {!present && left}
         {replay ? <>
           <button className="work-primary" data-testid="import-btn" onClick={importFile} title={tr('导入录像或战术板','Import demo or board')}><FolderOpen/>{tr('导入','Import')}</button>
+          <button data-testid="demo-library" onClick={() => open('demos')}><Library/>{tr('管理','Manage')}</button>
           <select className="work-picker" aria-label={tr('选择录像','Select demo')} value={activeDemoId} onChange={e => selectDemo(e.target.value)}>
             {demos.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
             {STATIC_DEMO_CATALOG.filter(c => !demos.some(d => d.id === c.id)).map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
@@ -310,6 +314,7 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
     </header>
 
     {panel === 'boards' && <BoardLibrary close={close} create={newBoard}/>}
+    {panel === 'demos' && <DemoLibrary close={close} onImport={importFile}/>}
     {panel === 'scout' && activeDemo && <React.Suspense fallback={null}><Scout demo={activeDemo} en={en} close={close}/></React.Suspense>}
     {panel === 'guide' && <StudioGuide close={close} change={changeMode}/>}
     {panel === 'lineups' && <StudioDialog title={tr('道具库', 'Lineups')} close={close} variant="work-catalog">

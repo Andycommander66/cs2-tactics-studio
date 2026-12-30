@@ -43,6 +43,9 @@ export interface StratRenderExtras {
   reviewSide?: ReviewSide;
   stratViewMode?: 'edit' | 'present';
   selectedIds?: string[];
+  selectedWaypointIdx?: number | null;
+  selectedUtilityId?: string | null;
+  hoveredUtilityId?: string | null;
   hoveredLineupId?: string | null;
   marqueeRect?: { x1: number; y1: number; x2: number; y2: number } | null;
   smoothPaths?: boolean;
@@ -52,6 +55,56 @@ export interface StratRenderExtras {
     to: [number, number, number];
     color?: string;
   } | null;
+}
+
+export function getSegmentMidpointStagePos(
+  pts: { sx: number; sy: number; floor: 'upper' | 'lower' }[]
+): { sx: number; sy: number } | null {
+  if (pts.length < 2) return null;
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (pts[i].floor !== pts[i + 1].floor) continue;
+    total += Math.hypot(pts[i + 1].sx - pts[i].sx, pts[i + 1].sy - pts[i].sy);
+  }
+  if (total < 48) return null;
+  const target = total * 0.5;
+  let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (pts[i].floor !== pts[i + 1].floor) continue;
+    const segLen = Math.hypot(pts[i + 1].sx - pts[i].sx, pts[i + 1].sy - pts[i].sy);
+    if (acc + segLen >= target) {
+      const f = segLen > 0 ? (target - acc) / segLen : 0;
+      return {
+        sx: pts[i].sx + (pts[i + 1].sx - pts[i].sx) * f,
+        sy: pts[i].sy + (pts[i + 1].sy - pts[i].sy) * f,
+      };
+    }
+    acc += segLen;
+  }
+  return null;
+}
+
+export function getActorSegmentMidpoints(
+  actor: StratActor,
+  map: CsMapMeta,
+  floorMode: NukeFloorMode,
+  opts: StratEvalOptions
+): { segIdx: number; sx: number; sy: number }[] {
+  const kfs = actor.keyframes;
+  if (kfs.length < 2) return [];
+  const floorOfZ = (wz: number): 'upper' | 'lower' =>
+    map.hasLower && map.lowerMaxZ !== undefined && wz < map.lowerMaxZ ? 'lower' : 'upper';
+  const result: { segIdx: number; sx: number; sy: number }[] = [];
+  for (let i = 0; i < kfs.length - 1; i++) {
+    const worldPts = buildActorSegmentPath(kfs[i], kfs[i + 1], opts);
+    const stPts = worldPts.map(([wx, wy, wz]) => ({
+      ...worldToStage(wx, wy, wz, map, floorMode),
+      floor: floorOfZ(wz),
+    }));
+    const mid = getSegmentMidpointStagePos(stPts);
+    if (mid) result.push({ segIdx: i, sx: mid.sx, sy: mid.sy });
+  }
+  return result;
 }
 
 export const AIM_HANDLE_DIST_STAGE = 28;
@@ -615,16 +668,71 @@ export function renderStratFrame(
     }
 
     if (isPrimary) {
-      actor.keyframes.forEach((kf, kIdx) => {
-        const st = worldToStage(kf.x, kf.y, kf.z, map, floorMode);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = kIdx === 0 ? baseColor : '#0B0E13';
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 1.6;
+      // Midpoint '+' handles for inserting a waypoint directly along a route segment
+      for (const seg of stageSegments) {
+        const mid = getSegmentMidpointStagePos(seg.pts);
+        if (!mid) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = '#0B0E13';
+        ctx.strokeStyle = baseColor;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(st.sx, st.sy, 5, 0, Math.PI * 2);
+        ctx.arc(mid.sx, mid.sy, 6.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(mid.sx - 2.8, mid.sy);
+        ctx.lineTo(mid.sx + 2.8, mid.sy);
+        ctx.moveTo(mid.sx, mid.sy - 2.8);
+        ctx.lineTo(mid.sx, mid.sy + 2.8);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      actor.keyframes.forEach((kf, kIdx) => {
+        const st = worldToStage(kf.x, kf.y, kf.z, map, floorMode);
+        const isWpSelected = extras.selectedWaypointIdx === kIdx;
+        ctx.save();
+        ctx.globalAlpha = 1;
+        if (isWpSelected) {
+          ctx.strokeStyle = '#F0B232';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(st.sx, st.sy, 11.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = isWpSelected ? '#F0B232' : kIdx === 0 ? baseColor : '#0B0E13';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = isWpSelected ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.arc(st.sx, st.sy, isWpSelected ? 8.2 : 7.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isWpSelected || kIdx === 0 ? '#0B0E13' : '#FFFFFF';
+        ctx.font = '700 8.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(kIdx + 1), st.sx, st.sy + 0.5);
+
+        if (isWpSelected) {
+          const pill = `${kf.t.toFixed(1)}s`;
+          ctx.font = '700 9.5px "JetBrains Mono", monospace';
+          const pw = ctx.measureText(pill).width + 8;
+          ctx.fillStyle = 'rgba(11, 14, 19, 0.92)';
+          ctx.strokeStyle = '#F0B232';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(st.sx - pw / 2, st.sy - 26, pw, 14, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#FCD34D';
+          ctx.fillText(pill, st.sx, st.sy - 18.5);
+        }
+        ctx.restore();
       });
     }
   }
@@ -801,12 +909,28 @@ export function renderStratFrame(
         }
       }
 
-      if (isEdit && (isUtilVisibleAtT || selSet.has(u.id) || selSet.has(u.actorId))) {
+      // In Edit mode, ALWAYS keep utilities visible and clickable even outside [tThrow, expTime]
+      const isUtilSelected = u.id === extras.selectedUtilityId || selSet.has(u.id);
+      const isUtilHovered = u.id === extras.hoveredUtilityId;
+      const showHandles = isEdit;
+      if (showHandles) {
         const fromS = worldToStage(u.from[0], u.from[1], u.from[2], map, floorMode);
         const toS = worldToStage(u.to[0], u.to[1], u.to[2], map, floorMode);
+        const utilColor =
+          u.type === 'smoke'
+            ? '#CBD5E1'
+            : u.type === 'flash'
+              ? '#FACC15'
+              : u.type === 'he'
+                ? '#F87171'
+                : '#FB923C';
+        const utilCode =
+          u.type === 'smoke' ? 'S' : u.type === 'flash' ? 'F' : u.type === 'he' ? 'H' : 'M';
+        const emphasized = isUtilSelected || isUtilHovered || isUtilVisibleAtT || selSet.has(u.actorId);
         ctx.save();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
-        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = isUtilSelected ? 1 : emphasized ? 0.85 : 0.48;
+        ctx.strokeStyle = isUtilSelected ? '#FFFFFF' : utilColor;
+        ctx.lineWidth = isUtilSelected ? 2.4 : isUtilHovered ? 2 : 1.35;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
         ctx.moveTo(fromS.sx, fromS.sy);
@@ -814,19 +938,67 @@ export function renderStratFrame(
         ctx.stroke();
         ctx.setLineDash([]);
 
+        // Origin stand-point dot
         ctx.fillStyle = '#0B0E13';
-        ctx.strokeStyle = '#FACC15';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = isUtilSelected ? '#F0B232' : utilColor;
+        ctx.lineWidth = isUtilSelected ? 2.2 : 1.6;
         ctx.beginPath();
-        ctx.arc(fromS.sx, fromS.sy, 5, 0, Math.PI * 2);
+        ctx.arc(fromS.sx, fromS.sy, isUtilSelected ? 6.5 : 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
+        // Landing badge (always selectable!)
+        if (isUtilSelected) {
+          ctx.strokeStyle = '#F0B232';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(toS.sx, toS.sy, 12.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = isUtilSelected ? '#F0B232' : '#0B0E13';
+        ctx.strokeStyle = isUtilSelected ? '#FFFFFF' : utilColor;
+        ctx.lineWidth = isUtilSelected ? 2 : 1.8;
         ctx.beginPath();
-        ctx.arc(toS.sx, toS.sy, 5.5, 0, Math.PI * 2);
+        ctx.arc(toS.sx, toS.sy, isUtilSelected ? 9 : 8, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        ctx.fillStyle = isUtilSelected ? '#0B0E13' : utilColor;
+        ctx.font = '800 9px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(utilCode, toS.sx, toS.sy + 0.5);
+
+        // Aim-point attachment dot indicator when note or screenshot is present
+        if (u.note || u.imageUrl) {
+          ctx.fillStyle = '#F0B232';
+          ctx.strokeStyle = '#0B0E13';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(toS.sx + 7, toS.sy - 7, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.restore();
+      } else if (u.note || u.imageUrl || u.throwType) {
+        // In Present mode show subtle pin badge so readers can hover/click utility aim-points
+        const toS = worldToStage(u.to[0], u.to[1], u.to[2], map, floorMode);
+        if (!isUtilVisibleAtT || u.id === extras.hoveredUtilityId || u.id === extras.selectedUtilityId) {
+          ctx.save();
+          ctx.globalAlpha = u.id === extras.hoveredUtilityId || u.id === extras.selectedUtilityId ? 1 : 0.72;
+          ctx.fillStyle = '#0B0E13';
+          ctx.strokeStyle = '#F0B232';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(toS.sx, toS.sy, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#F0B232';
+          ctx.beginPath();
+          ctx.arc(toS.sx, toS.sy, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
     }
   }

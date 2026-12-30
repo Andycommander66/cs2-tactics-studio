@@ -265,7 +265,7 @@
 }
 @media (max-width: 560px) {
   .work-head .work-full, .work-head[data-mode=strat] .work-layers, .work-head[data-mode=strat] .work-lineups { display: none; }
-  .work-head .work-primary svg, .work-context [data-testid=board-library] svg { display: none; }
+  .work-head .work-primary svg, .work-context :is([data-testid=board-library],[data-testid=demo-library]) svg { display: none; }
   .work-head .work-picker { min-width: 38px; }
   .work-context { gap: 2px; }
   .work-context :is(button,select) { padding-inline: 5px; }
@@ -286,7 +286,7 @@
 @media (max-width: 375px) {
   .work-nav { gap: 1px; }
   .work-head .work-nav nav button { padding-inline: 4px; font-size: 11px; }
-  .work-head .work-primary, .work-head [data-testid=board-library] { font-size: 11px; }
+  .work-head .work-primary, .work-head :is([data-testid=board-library],[data-testid=demo-library]) { font-size: 11px; }
   .note-meta button { padding-inline: 5px; }
   .work-head button:is([data-testid=left-toggle],[data-testid=right-toggle]) { padding-inline: 4px; }
 }

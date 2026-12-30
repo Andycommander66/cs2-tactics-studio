@@ -1,7 +1,8 @@
 import { copyBoard, BoardDelete } from './BoardLibrary';
 import React, { useRef, useState } from 'react';
-import { Clock, Copy, ImagePlus, Plus, Repeat, RotateCcw, Trash2, X } from 'lucide-react';
+import { Clock, Copy, Crosshair, ImagePlus, Plus, Repeat, RotateCcw, Trash2, X } from 'lucide-react';
 import { BUILTIN_STRAT_IDS, useStudioStore } from '../store/useStudioStore';
+import type { GrenadeType } from '../types/replay';
 import type { StratDocument, ThrowTechnique } from '../types/strat';
 import { GrenadeGlyph } from './icons/CsIcons';
 
@@ -32,9 +33,18 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
   const setStratCurrentTime = useStudioStore((s) => s.setStratCurrentTime);
   const selectedActorId = useStudioStore((s) => s.selectedActorId);
   const setSelectedActorId = useStudioStore((s) => s.setSelectedActorId);
+  const selectedWaypointIdx = useStudioStore((s) => s.selectedWaypointIdx);
+  const setSelectedWaypointIdx = useStudioStore((s) => s.setSelectedWaypointIdx);
+  const selectedUtilityId = useStudioStore((s) => s.selectedUtilityId);
+  const setSelectedUtilityId = useStudioStore((s) => s.setSelectedUtilityId);
   const selectedLineupId = useStudioStore((s) => s.selectedLineupId);
   const setSelectedLineupId = useStudioStore((s) => s.setSelectedLineupId);
+  const selectedDrawingId = useStudioStore((s) => s.selectedDrawingId);
   const selectedIds = useStudioStore((s) => s.selectedIds);
+  const setStratTool = useStudioStore((s) => s.setStratTool);
+  const syncUtilityToLineup = useStudioStore((s) => s.syncUtilityToLineup);
+  const convertLineupToUtility = useStudioStore((s) => s.convertLineupToUtility);
+  const deleteSelectedWaypoint = useStudioStore((s) => s.deleteSelectedWaypoint);
   const loopPhaseId = useStudioStore((s) => s.loopPhaseId);
   const setLoopPhaseId = useStudioStore((s) => s.setLoopPhaseId);
   const updateActiveStrat = useStudioStore((s) => s.updateActiveStrat);
@@ -51,8 +61,34 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
   const batchDeleteSelected = useStudioStore((s) => s.batchDeleteSelected);
   const isCustomStrat = !BUILTIN_STRAT_IDS.has(strat.id);
 
+  const utilFileRef = useRef<HTMLInputElement>(null);
   const selectedActor = strat.actors.find((a) => a.id === selectedActorId);
+  const selectedUtility = strat.utilities.find((u) => u.id === selectedUtilityId);
   const selectedLineup = strat.lineups.find((l) => l.id === selectedLineupId);
+  const selectedDrawing = strat.drawings.find((d) => d.id === selectedDrawingId);
+  const activeWpIdx =
+    selectedActor &&
+    selectedWaypointIdx !== null &&
+    selectedWaypointIdx >= 0 &&
+    selectedWaypointIdx < selectedActor.keyframes.length
+      ? selectedWaypointIdx
+      : null;
+  const activeWp = selectedActor && activeWpIdx !== null ? selectedActor.keyframes[activeWpIdx] : null;
+
+  const handleUtilityImageUpload = (file: File) => {
+    if (!selectedUtility) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      updateActiveStrat((prev) => ({
+        ...prev,
+        utilities: prev.utilities.map((u) =>
+          u.id === selectedUtility.id ? { ...u, imageUrl: dataUrl } : u
+        ),
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleImageUpload = (file: File) => {
     if (!selectedLineup) return;
@@ -304,6 +340,419 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
         </div>
       </section>
 
+      {/* Selected Utility & Aim-Point Inspector */}
+      {selectedUtility && (
+        <section className="pt-3 border-t border-[var(--border-subtle)]" data-testid="utility-inspector">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--work-ink)' }}>
+              <GrenadeGlyph type={selectedUtility.type} /> 投掷道具与瞄点
+            </h3>
+            <button
+              data-testid="utility-delete-btn"
+              onClick={() => {
+                updateActiveStrat((prev) => ({
+                  ...prev,
+                  utilities: prev.utilities.filter((u) => u.id !== selectedUtility.id),
+                }));
+                setSelectedUtilityId(null);
+              }}
+              className="p-1 rounded hover:bg-[var(--danger-dim)] text-[var(--danger)]"
+              title="删除此动画道具"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <input
+              data-testid="utility-title-input"
+              value={selectedUtility.label}
+              onChange={(e) =>
+                updateActiveStrat(
+                  (prev) => ({
+                    ...prev,
+                    utilities: prev.utilities.map((u) =>
+                      u.id === selectedUtility.id ? { ...u, label: e.target.value } : u
+                    ),
+                  }),
+                  false
+                )
+              }
+              className="h-7 px-2 rounded border text-xs font-semibold bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+              placeholder="道具名称..."
+            />
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <select
+                value={selectedUtility.type}
+                onChange={(e) =>
+                  updateActiveStrat((prev) => ({
+                    ...prev,
+                    utilities: prev.utilities.map((u) =>
+                      u.id === selectedUtility.id ? { ...u, type: e.target.value as GrenadeType } : u
+                    ),
+                  }))
+                }
+                className="h-7 px-1.5 rounded border text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+              >
+                <option value="smoke">烟雾弹 (Smoke)</option>
+                <option value="molotov">燃烧瓶 (Molotov)</option>
+                <option value="flash">闪光弹 (Flash)</option>
+                <option value="he">高爆手雷 (HE)</option>
+              </select>
+              <select
+                value={selectedUtility.actorId}
+                onChange={(e) =>
+                  updateActiveStrat((prev) => ({
+                    ...prev,
+                    utilities: prev.utilities.map((u) =>
+                      u.id === selectedUtility.id ? { ...u, actorId: e.target.value } : u
+                    ),
+                  }))
+                }
+                className="h-7 px-1.5 rounded border text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+              >
+                {strat.actors.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.side}#{a.slot} {a.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                <span>出手时机 (s)</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const t = Math.round(currentTime * 10) / 10;
+                    updateActiveStrat((prev) => ({
+                      ...prev,
+                      utilities: prev.utilities.map((u) =>
+                        u.id === selectedUtility.id ? { ...u, tThrow: t } : u
+                      ),
+                    }));
+                  }}
+                  style={{ color: 'var(--ct)' }}
+                  className="hover:underline font-medium"
+                >
+                  设为当前帧 ({currentTime.toFixed(1)}s)
+                </button>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextT = Math.max(0, Math.round((selectedUtility.tThrow - 0.5) * 10) / 10);
+                    updateActiveStrat((prev) => ({
+                      ...prev,
+                      utilities: prev.utilities.map((u) =>
+                        u.id === selectedUtility.id ? { ...u, tThrow: nextT } : u
+                      ),
+                    }));
+                    setStratCurrentTime(nextT);
+                  }}
+                  className="h-7 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-mono-num"
+                >
+                  -0.5s
+                </button>
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0}
+                  max={strat.duration}
+                  value={selectedUtility.tThrow}
+                  onChange={(e) => {
+                    const nextT = Math.max(0, Math.min(strat.duration, Number(e.target.value) || 0));
+                    updateActiveStrat((prev) => ({
+                      ...prev,
+                      utilities: prev.utilities.map((u) =>
+                        u.id === selectedUtility.id ? { ...u, tThrow: nextT } : u
+                      ),
+                    }));
+                  }}
+                  className="h-7 px-2 flex-1 min-w-0 rounded border font-mono-num text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none text-center"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextT = Math.min(strat.duration, Math.round((selectedUtility.tThrow + 0.5) * 10) / 10);
+                    updateActiveStrat((prev) => ({
+                      ...prev,
+                      utilities: prev.utilities.map((u) =>
+                        u.id === selectedUtility.id ? { ...u, tThrow: nextT } : u
+                      ),
+                    }));
+                    setStratCurrentTime(nextT);
+                  }}
+                  className="h-7 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-mono-num"
+                >
+                  +0.5s
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+              <label className="flex flex-col gap-0.5 text-[var(--text-muted)]">
+                飞行耗时 (s)
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0.2}
+                  max={8}
+                  value={selectedUtility.flightSec}
+                  onChange={(e) =>
+                    updateActiveStrat((prev) => ({
+                      ...prev,
+                      utilities: prev.utilities.map((u) =>
+                        u.id === selectedUtility.id
+                          ? { ...u, flightSec: Math.max(0.2, Number(e.target.value) || 0.2) }
+                          : u
+                      ),
+                    }))
+                  }
+                  className="h-6 px-1.5 rounded border font-mono-num text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] text-[var(--text-primary)] outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5 text-[var(--text-muted)]">
+                持续时间 (s)
+                <input
+                  type="number"
+                  step={0.5}
+                  min={0.3}
+                  max={30}
+                  value={selectedUtility.durationSec}
+                  onChange={(e) =>
+                    updateActiveStrat((prev) => ({
+                      ...prev,
+                      utilities: prev.utilities.map((u) =>
+                        u.id === selectedUtility.id
+                          ? { ...u, durationSec: Math.max(0.3, Number(e.target.value) || 0.3) }
+                          : u
+                      ),
+                    }))
+                  }
+                  className="h-6 px-1.5 rounded border font-mono-num text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] text-[var(--text-primary)] outline-none"
+                />
+              </label>
+            </div>
+
+            <select
+              data-testid="utility-throw-select"
+              value={selectedUtility.throwType || 'jumpthrow'}
+              onChange={(e) =>
+                updateActiveStrat((prev) => ({
+                  ...prev,
+                  utilities: prev.utilities.map((u) =>
+                    u.id === selectedUtility.id
+                      ? { ...u, throwType: e.target.value as ThrowTechnique }
+                      : u
+                  ),
+                }))
+              }
+              className="h-7 px-2 rounded border text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+            >
+              {Object.entries(THROW_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+
+            <textarea
+              data-testid="utility-note-input"
+              rows={3}
+              value={selectedUtility.note || ''}
+              onChange={(e) =>
+                updateActiveStrat(
+                  (prev) => ({
+                    ...prev,
+                    utilities: prev.utilities.map((u) =>
+                      u.id === selectedUtility.id ? { ...u, note: e.target.value } : u
+                    ),
+                  }),
+                  false
+                )
+              }
+              className="p-2 rounded border text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none resize-none leading-relaxed"
+              placeholder="输入站位参照物与准星瞄点说明..."
+            />
+
+            <input
+              value={selectedUtility.imageUrl?.startsWith('data:') ? '' : selectedUtility.imageUrl || ''}
+              onChange={(e) =>
+                updateActiveStrat(
+                  (prev) => ({
+                    ...prev,
+                    utilities: prev.utilities.map((u) =>
+                      u.id === selectedUtility.id
+                        ? { ...u, imageUrl: e.target.value.trim() || undefined }
+                        : u
+                    ),
+                  }),
+                  false
+                )
+              }
+              placeholder="可选：粘贴瞄点图片 URL..."
+              className="h-7 px-2 rounded border text-[11px] bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+            />
+
+            {selectedUtility.imageUrl ? (
+              <div className="relative rounded overflow-hidden border border-[var(--border-default)]">
+                <img
+                  src={selectedUtility.imageUrl}
+                  alt={selectedUtility.label}
+                  onClick={() => onZoomImage(selectedUtility.imageUrl!, selectedUtility.label)}
+                  className="w-full h-28 object-cover cursor-zoom-in"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateActiveStrat((prev) => ({
+                      ...prev,
+                      utilities: prev.utilities.map((u) =>
+                        u.id === selectedUtility.id ? { ...u, imageUrl: undefined } : u
+                      ),
+                    }))
+                  }
+                  className="absolute top-1 right-1 p-1 rounded bg-black/70 text-white hover:bg-black"
+                  title="移除瞄点截图"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ) : null}
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => utilFileRef.current?.click()}
+                className="flex-1 h-7 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs flex items-center justify-center gap-1"
+              >
+                <ImagePlus className="w-3.5 h-3.5" />
+                {selectedUtility.imageUrl ? '更换瞄点图' : '上传瞄点图'}
+              </button>
+              <input
+                ref={utilFileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleUtilityImageUpload(f);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+
+            <button
+              type="button"
+              data-testid="sync-utility-to-lineup"
+              onClick={() => syncUtilityToLineup(selectedUtility.id)}
+              style={{
+                backgroundColor: 'var(--work-soft)',
+                borderColor: 'var(--work-ring)',
+                color: 'var(--work-ink)',
+              }}
+              className="h-7 px-2 rounded border text-[11px] font-semibold flex items-center justify-center gap-1 hover:brightness-95"
+            >
+              <Crosshair className="w-3.5 h-3.5" /> 同步至永久瞄点点位库
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Selected Drawing Inspector */}
+      {selectedDrawing && (
+        <section className="pt-3 border-t border-[var(--border-subtle)]" data-testid="drawing-inspector">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              标注 ({selectedDrawing.kind})
+            </h3>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={duplicateSelected}
+                className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+                title="复制标注"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={batchDeleteSelected}
+                className="p-1 rounded hover:bg-[var(--danger-dim)] text-[var(--danger)]"
+                title="删除标注"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 mb-2">
+            {['#F0B232', '#4DA6FF', '#E5484D', '#30A46C', '#E2E8F0'].map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() =>
+                  updateActiveStrat((prev) => ({
+                    ...prev,
+                    drawings: prev.drawings.map((d) =>
+                      d.id === selectedDrawing.id ? { ...d, color: c } : d
+                    ),
+                  }))
+                }
+                className={`w-5 h-5 rounded-full border-2 ${
+                  selectedDrawing.color === c ? 'border-white scale-110' : 'border-transparent'
+                }`}
+                style={{ backgroundColor: c }}
+                title={c}
+              />
+            ))}
+          </div>
+          {selectedDrawing.kind === 'text' && (
+            <input
+              value={selectedDrawing.text}
+              onChange={(e) =>
+                updateActiveStrat(
+                  (prev) => ({
+                    ...prev,
+                    drawings: prev.drawings.map((d) =>
+                      d.id === selectedDrawing.id && d.kind === 'text'
+                        ? { ...d, text: e.target.value }
+                        : d
+                    ),
+                  }),
+                  false
+                )
+              }
+              className="w-full h-7 px-2 rounded border text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+              placeholder="文字内容..."
+            />
+          )}
+          {selectedDrawing.kind === 'zone' && (
+            <input
+              value={selectedDrawing.label || ''}
+              onChange={(e) =>
+                updateActiveStrat(
+                  (prev) => ({
+                    ...prev,
+                    drawings: prev.drawings.map((d) =>
+                      d.id === selectedDrawing.id && d.kind === 'zone'
+                        ? { ...d, label: e.target.value || undefined }
+                        : d
+                    ),
+                  }),
+                  false
+                )
+              }
+              className="w-full h-7 px-2 rounded border text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+              placeholder="可选：区域名称..."
+            />
+          )}
+        </section>
+      )}
+
       {/* Selected Lineup Inspector */}
       {selectedLineup && (
         <section className="pt-3 border-t border-[var(--border-subtle)]" data-testid="lineup-inspector">
@@ -421,6 +870,20 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
               >
                 <ImagePlus className="w-3.5 h-3.5" />
                 {selectedLineup.imageUrl ? '更换瞄点图' : '上传本地截图'}
+              </button>
+              <button
+                type="button"
+                data-testid="convert-lineup-to-utility"
+                onClick={() => convertLineupToUtility(selectedLineup.id)}
+                style={{
+                  backgroundColor: 'var(--ct-dim)',
+                  borderColor: 'color-mix(in srgb, var(--ct) 45%, transparent)',
+                  color: 'var(--ct)',
+                }}
+                className="h-7 px-2 rounded border text-[11px] font-semibold hover:brightness-95"
+                title="在当前时间轴位置生成可播放的动画投掷道具"
+              >
+                + 动画投掷
               </button>
               <input
                 ref={fileRef}
@@ -557,10 +1020,20 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
             </div>
 
             <div>
-              <div className="text-[11px] font-semibold mb-1 flex items-center justify-between">
-                <span>关键帧</span>
+              <div className="text-[11px] font-semibold mb-1 flex items-center justify-between gap-1">
+                <span>走位点 ({selectedActor.keyframes.length})</span>
                 <div className="flex items-center gap-1.5">
                   <button
+                    type="button"
+                    onClick={() => setStratTool('waypoint')}
+                    style={{ color: 'var(--work-ink)' }}
+                    className="text-[10px] hover:underline font-medium"
+                    title="切换到走位工具后点击地图追加路线点"
+                  >
+                    + 地图加点
+                  </button>
+                  <button
+                    type="button"
                     onClick={() =>
                       updateActiveStrat((prev) => {
                         let maxDur = prev.duration;
@@ -577,66 +1050,303 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                         return { ...prev, duration: maxDur, actors };
                       })
                     }
-                    className="text-[10px] text-[#38BDF8] hover:underline font-medium"
+                    style={{ color: 'var(--ct)' }}
+                    className="text-[10px] hover:underline font-medium"
                     title="在终点追加 2 秒原地架枪停留关键帧"
                   >
                     +2s 架枪
                   </button>
                   <button
+                    type="button"
                     onClick={() =>
                       updateActiveStrat((prev) => ({
                         ...prev,
                         actors: prev.actors.map((a) => {
                           if (a.id !== selectedActor.id) return a;
+                          const targetIdx = activeWpIdx;
                           const curT = Math.round(currentTime * 10) / 10;
-                          const kfs = a.keyframes.map((k) =>
-                            Math.abs(k.t - curT) < 0.35 ? { ...k, yaw: undefined } : k
+                          const kfs = a.keyframes.map((k, i) =>
+                            targetIdx !== null
+                              ? i === targetIdx
+                                ? { ...k, yaw: undefined }
+                                : k
+                              : Math.abs(k.t - curT) < 0.35
+                                ? { ...k, yaw: undefined }
+                                : k
                           );
                           return { ...a, keyframes: kfs };
                         }),
                       }))
                     }
                     className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-0.5"
-                    title="重置当前关键帧朝向为自动沿路径朝前"
+                    title="重置所选走位点朝向为自动沿路径朝前"
                   >
                     <RotateCcw className="w-2.5 h-2.5" /> 自动朝向
                   </button>
                 </div>
               </div>
               <div className="flex flex-wrap gap-1">
-                {selectedActor.keyframes.map((kf, idx) => (
-                  <div
-                    key={idx}
-                    className="inline-flex items-center rounded-xs border border-[var(--border-default)] bg-[var(--bg-panel)]"
-                  >
-                    <button
-                      onClick={() => setStratCurrentTime(kf.t)}
-                      className="px-1.5 py-0.5 font-mono-num text-[10px] hover:bg-[var(--bg-hover)]"
+                {selectedActor.keyframes.map((kf, idx) => {
+                  const isWpSel = activeWpIdx === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className={`inline-flex items-center rounded-xs border ${
+                        isWpSel
+                          ? 'border-[#F0B232] bg-[#F0B232]/20'
+                          : 'border-[var(--border-default)] bg-[var(--bg-panel)]'
+                      }`}
                     >
-                      {kf.t.toFixed(1)}s
-                    </button>
-                    {selectedActor.keyframes.length > 1 && (
                       <button
+                        type="button"
+                        data-testid={`waypoint-chip-${idx}`}
+                        aria-pressed={isWpSel}
+                        onClick={() => {
+                          setSelectedWaypointIdx(idx);
+                          setStratCurrentTime(kf.t);
+                        }}
+                        className="px-1.5 py-0.5 font-mono-num text-[10px] hover:bg-[var(--bg-hover)]"
+                      >
+                        #{idx + 1} {kf.t.toFixed(1)}s
+                      </button>
+                      {selectedActor.keyframes.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateActiveStrat((prev) => ({
+                              ...prev,
+                              actors: prev.actors.map((a) =>
+                                a.id === selectedActor.id
+                                  ? { ...a, keyframes: a.keyframes.filter((_, i) => i !== idx) }
+                                  : a
+                              ),
+                            }));
+                            if (isWpSel) setSelectedWaypointIdx(null);
+                          }}
+                          className="px-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--danger)]"
+                          title="删除走位点"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {activeWp && activeWpIdx !== null && (
+                <div
+                  data-testid="waypoint-detail-card"
+                  className="mt-2 p-2 rounded border border-[#F0B232]/50 bg-[var(--bg-panel)] flex flex-col gap-1.5"
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold" style={{ color: 'var(--work-ink)' }}>
+                      走位点 #{activeWpIdx + 1} 详情
+                    </span>
+                    <button
+                      type="button"
+                      disabled={selectedActor.keyframes.length <= 1}
+                      onClick={deleteSelectedWaypoint}
+                      className="text-[10px] text-[var(--danger)] disabled:opacity-35 hover:underline flex items-center gap-0.5"
+                    >
+                      <Trash2 className="w-3 h-3" /> 删除此点
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextT = Math.max(0, Math.round((activeWp.t - 0.5) * 10) / 10);
+                        updateActiveStrat((prev) => ({
+                          ...prev,
+                          actors: prev.actors.map((a) =>
+                            a.id === selectedActor.id
+                              ? {
+                                  ...a,
+                                  keyframes: a.keyframes.map((k, i) =>
+                                    i === activeWpIdx ? { ...k, t: nextT } : k
+                                  ),
+                                }
+                              : a
+                          ),
+                        }));
+                        setStratCurrentTime(nextT);
+                      }}
+                      className="h-6 px-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num text-[10px]"
+                    >
+                      -0.5s
+                    </button>
+                    <input
+                      type="number"
+                      step={0.1}
+                      min={0}
+                      max={strat.duration}
+                      value={activeWp.t}
+                      onChange={(e) => {
+                        const nextT = Math.max(0, Math.min(strat.duration, Number(e.target.value) || 0));
+                        updateActiveStrat((prev) => ({
+                          ...prev,
+                          actors: prev.actors.map((a) =>
+                            a.id === selectedActor.id
+                              ? {
+                                  ...a,
+                                  keyframes: a.keyframes.map((k, i) =>
+                                    i === activeWpIdx ? { ...k, t: nextT } : k
+                                  ),
+                                }
+                              : a
+                          ),
+                        }));
+                        setStratCurrentTime(nextT);
+                      }}
+                      className="h-6 px-1 flex-1 min-w-0 rounded border font-mono-num text-[11px] text-center bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextT = Math.min(strat.duration, Math.round((activeWp.t + 0.5) * 10) / 10);
+                        updateActiveStrat((prev) => ({
+                          ...prev,
+                          actors: prev.actors.map((a) =>
+                            a.id === selectedActor.id
+                              ? {
+                                  ...a,
+                                  keyframes: a.keyframes.map((k, i) =>
+                                    i === activeWpIdx ? { ...k, t: nextT } : k
+                                  ),
+                                }
+                              : a
+                          ),
+                        }));
+                        setStratCurrentTime(nextT);
+                      }}
+                      className="h-6 px-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num text-[10px]"
+                    >
+                      +0.5s
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                    <span>朝向角度 ({activeWp.yaw === undefined ? '自动沿路线' : `${Math.round(activeWp.yaw)}°`})</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateActiveStrat((prev) => ({
+                          ...prev,
+                          actors: prev.actors.map((a) =>
+                            a.id === selectedActor.id
+                              ? {
+                                  ...a,
+                                  keyframes: a.keyframes.map((k, i) =>
+                                    i === activeWpIdx ? { ...k, yaw: undefined } : k
+                                  ),
+                                }
+                              : a
+                          ),
+                        }))
+                      }
+                      className="text-[#38BDF8] hover:underline"
+                    >
+                      自动
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {([
+                      ['↑', 90],
+                      ['→', 0],
+                      ['↓', -90],
+                      ['←', 180],
+                    ] as const).map(([arrow, deg]) => (
+                      <button
+                        key={deg}
+                        type="button"
                         onClick={() =>
                           updateActiveStrat((prev) => ({
                             ...prev,
                             actors: prev.actors.map((a) =>
                               a.id === selectedActor.id
-                                ? { ...a, keyframes: a.keyframes.filter((_, i) => i !== idx) }
+                                ? {
+                                    ...a,
+                                    keyframes: a.keyframes.map((k, i) =>
+                                      i === activeWpIdx ? { ...k, yaw: deg } : k
+                                    ),
+                                  }
                                 : a
                             ),
                           }))
                         }
-                        className="px-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--danger)]"
-                        title="删除关键帧"
+                        className="h-6 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[11px]"
+                        title={`设为 ${deg}°`}
                       >
-                        ×
+                        {arrow} {deg}°
                       </button>
-                    )}
+                    ))}
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
             </div>
+          </div>
+        )}
+      </section>
+
+      {/* Animated Utilities list */}
+      <section className="pt-3 border-t border-[var(--border-subtle)]">
+        <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+          战术投掷道具 ({strat.utilities.length})
+        </h3>
+        {!strat.utilities.length ? (
+          <p className="text-[11px] text-[var(--text-muted)]">
+            使用左侧烟/火/闪/雷工具在地图拖拽即可添加，点击道具可补充瞄点说明与截图。
+          </p>
+        ) : (
+          <div className="flex flex-col gap-1">
+            {strat.utilities
+              .slice()
+              .sort((a, b) => a.tThrow - b.tThrow)
+              .map((u) => (
+                <div
+                  key={u.id}
+                  className={`px-2 py-1 rounded border flex items-center gap-1.5 text-xs ${
+                    selectedUtilityId === u.id
+                      ? 'bg-[#F0B232]/15 border-[#F0B232]/60 text-[var(--text-primary)]'
+                      : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    data-testid={`inspector-util-${u.id}`}
+                    onClick={() => {
+                      setSelectedUtilityId(u.id);
+                      setStratCurrentTime(u.tThrow);
+                    }}
+                    className="flex-1 min-w-0 flex items-center gap-1.5 text-left py-0.5"
+                  >
+                    <GrenadeGlyph type={u.type} className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-mono-num text-[10px] text-[var(--text-muted)] shrink-0">
+                      {u.tThrow.toFixed(1)}s
+                    </span>
+                    <span className="truncate">{u.label}</span>
+                    {(u.note || u.imageUrl) && (
+                      <span className="text-[10px] font-semibold shrink-0" style={{ color: 'var(--work-ink)' }} title="已附瞄点说明">
+                        瞄点
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateActiveStrat((prev) => ({
+                        ...prev,
+                        utilities: prev.utilities.filter((item) => item.id !== u.id),
+                      }));
+                      if (selectedUtilityId === u.id) setSelectedUtilityId(null);
+                    }}
+                    className="p-0.5 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                    title="删除道具"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
           </div>
         )}
       </section>

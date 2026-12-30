@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Copy, Flame, Maximize, Minus, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { Check, Copy, Crosshair, Flame, Hand, Maximize, Minus, Plus, RotateCcw, Route, Trash2, Undo2, X } from 'lucide-react';
 import { CS_MAPS } from '../data/maps';
 import { CameraController } from '../engine/CameraController';
 import {
@@ -18,6 +18,7 @@ import {
 import {
   evaluateActorAtTime,
   getActorAimHandleStagePos,
+  getActorSegmentMidpoints,
   renderStratFrame,
 } from '../engine/StratAnimator';
 import {
@@ -41,10 +42,33 @@ interface TacticalCanvasProps {
   activeRound?: ReplayRound;
   activeStrat?: StratDocument;
   activeUtilityType: GrenadeType;
+  onUpdateUtilityType?: (g: GrenadeType) => void;
   onReplayTickUi: (tick: number) => void;
   onStratTimeUi: (t: number) => void;
   onDropFiles: (files: FileList) => void;
   onOpenLineupLightbox?: (url: string, title: string) => void;
+}
+
+function distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const len2 = vx * vx + vy * vy;
+  if (len2 < 1e-4) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / len2));
+  return Math.hypot(px - (x1 + vx * t), py - (y1 + vy * t));
+}
+
+function pointInPolygon(px: number, py: number, pts: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0];
+    const yi = pts[i][1];
+    const xj = pts[j][0];
+    const yj = pts[j][1];
+    const intersect = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
 }
 
 const THROW_BADGES: Record<ThrowTechnique, string> = {
@@ -84,6 +108,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       activeRound,
       activeStrat,
       activeUtilityType,
+      onUpdateUtilityType,
       onReplayTickUi,
       onStratTimeUi,
       onDropFiles,
@@ -112,11 +137,21 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     const setStratTool = useStudioStore((s) => s.setStratTool);
     const selectedActorId = useStudioStore((s) => s.selectedActorId);
     const setSelectedActorId = useStudioStore((s) => s.setSelectedActorId);
+    const selectedWaypointIdx = useStudioStore((s) => s.selectedWaypointIdx);
+    const setSelectedWaypointIdx = useStudioStore((s) => s.setSelectedWaypointIdx);
+    const selectedUtilityId = useStudioStore((s) => s.selectedUtilityId);
+    const setSelectedUtilityId = useStudioStore((s) => s.setSelectedUtilityId);
     const selectedLineupId = useStudioStore((s) => s.selectedLineupId);
     const setSelectedLineupId = useStudioStore((s) => s.setSelectedLineupId);
+    const selectedDrawingId = useStudioStore((s) => s.selectedDrawingId);
+    const setSelectedDrawingId = useStudioStore((s) => s.setSelectedDrawingId);
     const selectedIds = useStudioStore((s) => s.selectedIds);
     const setSelectedIds = useStudioStore((s) => s.setSelectedIds);
     const toggleSelectId = useStudioStore((s) => s.toggleSelectId);
+    const setRightPanelOpen = useStudioStore((s) => s.setRightPanelOpen);
+    const deleteSelectedWaypoint = useStudioStore((s) => s.deleteSelectedWaypoint);
+    const syncUtilityToLineup = useStudioStore((s) => s.syncUtilityToLineup);
+    const convertLineupToUtility = useStudioStore((s) => s.convertLineupToUtility);
     const stratCurrentTime = useStudioStore((s) => s.stratCurrentTime);
     const autoNav = useStudioStore((s) => s.autoNav);
     const smoothPaths = useStudioStore((s) => s.smoothPaths);
@@ -127,8 +162,12 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
 
     const [dragOver, setDragOver] = useState(false);
     const [spacePressed, setSpacePressed] = useState(false);
+    const [panMode, setPanMode] = useState(false);
+    const [multiSelectMode, setMultiSelectMode] = useState(false);
+    const [zoneDraftCount, setZoneDraftCount] = useState(0);
     const spacePressedRef = useRef(false);
     const [hoveredLineupId, setHoveredLineupId] = useState<string | null>(null);
+    const [hoveredUtilityId, setHoveredUtilityId] = useState<string | null>(null);
     const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
     const [cameraTick, setCameraTick] = useState(0);
     const [contextMenu, setContextMenu] = useState<{
@@ -136,6 +175,9 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       y: number;
       world: { x: number; y: number; z: number; floor: 'upper' | 'lower' };
       hitActorId?: string;
+      hitUtilityId?: string;
+      hitWaypointIdx?: number;
+      hitDrawingId?: string;
     } | null>(null);
     const rulerSegmentRef = useRef<{
       from: { x: number; y: number; z: number };
@@ -155,6 +197,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     const stratTimeRef = useRef(stratCurrentTime);
     const lastUiSyncRef = useRef(0);
     const hoveredLineupRef = useRef<string | null>(null);
+    const hoveredUtilityRef = useRef<string | null>(null);
     const dragStartDocRef = useRef<StratDocument | null>(null);
     const roundEndHoldRef = useRef<{ roundNumber: number; startedAt: number } | null>(null);
     const [roundTransition, setRoundTransition] = useState<{
@@ -199,6 +242,10 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       if (stratTool !== 'zone' && interactionRef.current.mode === 'zone-poly') {
         interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
         previewDrawRef.current = null;
+        setZoneDraftCount(0);
+      }
+      if (stratTool !== 'select' && multiSelectMode) {
+        setMultiSelectMode(false);
       }
       if (stratTool !== 'text' && textPrompt) {
         setTextPrompt(null);
@@ -277,6 +324,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         | 'drag-waypoint'
         | 'drag-util-handle'
         | 'drag-lineup-handle'
+        | 'drag-drawing'
         | 'marquee'
         | 'draw-pen'
         | 'draw-line'
@@ -294,7 +342,8 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       waypointIdx?: number;
       utilId?: string;
       lineupId?: string;
-      handleEnd?: 'from' | 'to';
+      drawingId?: string;
+      handleEnd?: 'from' | 'to' | 'both';
       points: [number, number][];
       startWorld?: { x: number; y: number; z: number; floor: 'upper' | 'lower' };
       currentWorld?: { x: number; y: number; z: number; floor: 'upper' | 'lower' };
@@ -498,6 +547,9 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               stratViewMode: state.stratViewMode,
               reviewSide: state.reviewSide,
               selectedIds: state.selectedIds,
+              selectedWaypointIdx: state.selectedWaypointIdx,
+              selectedUtilityId: state.selectedUtilityId,
+              hoveredUtilityId: hoveredUtilityRef.current,
               hoveredLineupId: hoveredLineupRef.current,
               marqueeRect: marqueeRef.current,
               smoothPaths: state.smoothPaths,
@@ -631,16 +683,65 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       const touchBoost = e.pointerType === 'touch' ? 1.45 : 1;
       const { screenX, screenY, sx, sy, world } = eventToCoords(e.clientX, e.clientY);
 
-      // Middle / right mouse, Alt+click, or Space+drag -> pan (short right-click opens context menu)
-      if (e.button === 1 || e.button === 2 || e.altKey || spacePressedRef.current) {
+      // Middle / right mouse, Alt+click, Space+drag, or Hand pan toggle -> pan
+      if (e.button === 1 || e.button === 2 || e.altKey || spacePressedRef.current || (panMode && e.button === 0)) {
         let hitActorId: string | undefined;
+        let hitUtilityId: string | undefined;
+        let hitWaypointIdx: number | undefined;
+        let hitDrawingId: string | undefined;
         if (e.button === 2 && mode === 'strat' && activeStrat) {
           const evalOpts = { map: mapMeta, autoNav, smoothPaths };
-          for (const a of activeStrat.actors) {
-            const ev = evaluateActorAtTime(a, stratTimeRef.current, evalOpts);
-            if (ev && hitTestRadarStage(sx, sy, mapMeta, floorMode, ev.x, ev.y, ev.z, 16 * touchBoost)) {
-              hitActorId = a.id;
-              break;
+          if (selectedActorId) {
+            const prim = activeStrat.actors.find((a) => a.id === selectedActorId);
+            if (prim) {
+              for (let k = 0; k < prim.keyframes.length; k++) {
+                const kf = prim.keyframes[k];
+                if (hitTestRadarStage(sx, sy, mapMeta, floorMode, kf.x, kf.y, kf.z, 12 * touchBoost)) {
+                  hitActorId = prim.id;
+                  hitWaypointIdx = k;
+                  break;
+                }
+              }
+            }
+          }
+          if (!hitUtilityId) {
+            for (const u of activeStrat.utilities) {
+              const fS = worldToStage(u.from[0], u.from[1], u.from[2], mapMeta, floorMode);
+              const tS = worldToStage(u.to[0], u.to[1], u.to[2], mapMeta, floorMode);
+              if (
+                Math.hypot(tS.sx - sx, tS.sy - sy) <= 13 * touchBoost ||
+                Math.hypot(fS.sx - sx, fS.sy - sy) <= 11 * touchBoost ||
+                distToSegment(sx, sy, fS.sx, fS.sy, tS.sx, tS.sy) <= 8 * touchBoost
+              ) {
+                hitUtilityId = u.id;
+                break;
+              }
+            }
+          }
+          if (!hitActorId) {
+            for (const a of activeStrat.actors) {
+              const ev = evaluateActorAtTime(a, stratTimeRef.current, evalOpts);
+              if (ev && hitTestRadarStage(sx, sy, mapMeta, floorMode, ev.x, ev.y, ev.z, 16 * touchBoost)) {
+                hitActorId = a.id;
+                break;
+              }
+            }
+          }
+          if (!hitActorId && !hitUtilityId) {
+            for (const d of activeStrat.drawings) {
+              const zRef = d.floor === 'lower' && mapMeta.lowerMaxZ !== undefined ? mapMeta.lowerMaxZ - 140 : 0;
+              if (d.kind === 'text' && hitTestRadarStage(sx, sy, mapMeta, floorMode, d.x, d.y, zRef, 22)) {
+                hitDrawingId = d.id;
+                break;
+              }
+              if (d.kind !== 'text' && d.points.length >= 2) {
+                const stPts = d.points.map(([px, py]) => worldToStage(px, py, zRef, mapMeta, floorMode));
+                const hitEdge = stPts.some((pt, i) => i > 0 && distToSegment(sx, sy, stPts[i - 1].sx, stPts[i - 1].sy, pt.sx, pt.sy) <= 10);
+                if (hitEdge) {
+                  hitDrawingId = d.id;
+                  break;
+                }
+              }
             }
           }
         }
@@ -653,6 +754,9 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           isRightClick: e.button === 2,
           rightWorld: world,
           actorId: hitActorId,
+          utilId: hitUtilityId,
+          waypointIdx: hitWaypointIdx,
+          drawingId: hitDrawingId,
           points: [],
         };
         setIsDraggingCanvas(true);
@@ -690,7 +794,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
 
       if (!activeStrat) return;
 
-      // Present mode: inspect lineup pin popovers or pan only
+      // Present mode: inspect lineup or utility aim-point pin popovers, or pan
       if (stratViewMode === 'present') {
         for (const l of activeStrat.lineups) {
           if (
@@ -701,7 +805,17 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             return;
           }
         }
+        for (const u of activeStrat.utilities) {
+          if (
+            (u.note || u.imageUrl || u.throwType) &&
+            hitTestRadarStage(sx, sy, mapMeta, floorMode, u.to[0], u.to[1], u.to[2], 13 * touchBoost)
+          ) {
+            setSelectedUtilityId(selectedUtilityId === u.id ? null : u.id);
+            return;
+          }
+        }
         setSelectedLineupId(null);
+        setSelectedUtilityId(null);
         interactionRef.current = { mode: 'pan', lastX: screenX, lastY: screenY, points: [] };
         setIsDraggingCanvas(true);
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -710,6 +824,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
 
       // Edit Mode Tools
       const evalOpts = { map: mapMeta, autoNav, smoothPaths };
+      const isAdditive = e.shiftKey || multiSelectMode;
       if (stratTool === 'select') {
         // 1. Check primary actor aim rotation knob
         if (selectedActorId) {
@@ -724,6 +839,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                 lastX: screenX,
                 lastY: screenY,
                 actorId: primary.id,
+                waypointIdx: selectedWaypointIdx ?? undefined,
                 points: [],
               };
               setIsDraggingCanvas(true);
@@ -732,18 +848,59 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             }
           }
 
-          // 2. Check primary actor waypoint nodes
+          // 2. Check primary actor waypoint nodes (select individually + drag + seek on click)
           if (primary) {
             for (let kIdx = 0; kIdx < primary.keyframes.length; kIdx++) {
               const kf = primary.keyframes[kIdx];
-              if (hitTestRadarStage(sx, sy, mapMeta, floorMode, kf.x, kf.y, kf.z, 10 * touchBoost)) {
+              if (hitTestRadarStage(sx, sy, mapMeta, floorMode, kf.x, kf.y, kf.z, 12 * touchBoost)) {
+                setSelectedActorId(primary.id, kIdx);
                 dragStartDocRef.current = activeStrat;
                 interactionRef.current = {
                   mode: 'drag-waypoint',
                   lastX: screenX,
                   lastY: screenY,
+                  downX: screenX,
+                  downY: screenY,
                   actorId: primary.id,
                   waypointIdx: kIdx,
+                  points: [],
+                };
+                setIsDraggingCanvas(true);
+                e.currentTarget.setPointerCapture(e.pointerId);
+                return;
+              }
+            }
+
+            // 2b. Check segment midpoint '+' handles to insert a new waypoint directly on route
+            const mids = getActorSegmentMidpoints(primary, mapMeta, floorMode, evalOpts);
+            for (const m of mids) {
+              if (Math.hypot(m.sx - sx, m.sy - sy) <= 10 * touchBoost) {
+                const aKf = primary.keyframes[m.segIdx];
+                const bKf = primary.keyframes[m.segIdx + 1];
+                const newT = Math.round(((aKf.t + bKf.t) / 2) * 10) / 10;
+                const insertIdx = m.segIdx + 1;
+                dragStartDocRef.current = activeStrat;
+                updateActiveStrat(
+                  (prev) => ({
+                    ...prev,
+                    actors: prev.actors.map((a) => {
+                      if (a.id !== primary.id) return a;
+                      const nextKfs = [...a.keyframes];
+                      nextKfs.splice(insertIdx, 0, { t: newT, x: world.x, y: world.y, z: world.z });
+                      return { ...a, keyframes: nextKfs };
+                    }),
+                  }),
+                  'preview'
+                );
+                setSelectedActorId(primary.id, insertIdx);
+                interactionRef.current = {
+                  mode: 'drag-waypoint',
+                  lastX: screenX,
+                  lastY: screenY,
+                  downX: screenX,
+                  downY: screenY,
+                  actorId: primary.id,
+                  waypointIdx: insertIdx,
                   points: [],
                 };
                 setIsDraggingCanvas(true);
@@ -754,23 +911,28 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           }
         }
 
-        // 3. Check utility from/to handles (for visible or selected actor utilities)
-        const selSet = new Set(selectedIds);
-        if (selectedActorId) selSet.add(selectedActorId);
+        // 3. Check ALL utilities (no longer gated by visibleAtT — always selectable & editable!)
         for (const u of activeStrat.utilities) {
-          const t = stratTimeRef.current;
-          const visibleAtT = t >= u.tThrow && t <= u.tThrow + u.flightSec + u.durationSec;
-          if (!visibleAtT && !selSet.has(u.id) && !selSet.has(u.actorId)) continue;
-          const hitTo = hitTestRadarStage(sx, sy, mapMeta, floorMode, u.to[0], u.to[1], u.to[2], 10 * touchBoost);
-          const hitFrom = hitTestRadarStage(sx, sy, mapMeta, floorMode, u.from[0], u.from[1], u.from[2], 10 * touchBoost);
-          if (hitTo || hitFrom) {
+          const fS = worldToStage(u.from[0], u.from[1], u.from[2], mapMeta, floorMode);
+          const tS = worldToStage(u.to[0], u.to[1], u.to[2], mapMeta, floorMode);
+          const hitTo = Math.hypot(tS.sx - sx, tS.sy - sy) <= 14 * touchBoost;
+          const hitFrom = Math.hypot(fS.sx - sx, fS.sy - sy) <= 12 * touchBoost;
+          const hitSeg = distToSegment(sx, sy, fS.sx, fS.sy, tS.sx, tS.sy) <= 8 * touchBoost;
+          if (hitTo || hitFrom || hitSeg) {
+            if (isAdditive) {
+              toggleSelectId(u.id);
+              return;
+            }
+            setSelectedUtilityId(u.id);
             dragStartDocRef.current = activeStrat;
             interactionRef.current = {
               mode: 'drag-util-handle',
               lastX: screenX,
               lastY: screenY,
+              lastWorldX: world.x,
+              lastWorldY: world.y,
               utilId: u.id,
-              handleEnd: hitTo ? 'to' : 'from',
+              handleEnd: hitTo ? 'to' : hitFrom ? 'from' : 'both',
               points: [],
             };
             setIsDraggingCanvas(true);
@@ -779,12 +941,15 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           }
         }
 
-        // 4. Check lineup pins & handles
+        // 4. Check lineup pins, handles & trajectory segment
         for (const l of activeStrat.lineups) {
-          const hitTo = hitTestRadarStage(sx, sy, mapMeta, floorMode, l.to[0], l.to[1], l.to[2], 13 * touchBoost);
-          const hitFrom = hitTestRadarStage(sx, sy, mapMeta, floorMode, l.from[0], l.from[1], l.from[2], 12 * touchBoost);
-          if (hitTo || hitFrom) {
-            if (e.shiftKey) {
+          const fS = worldToStage(l.from[0], l.from[1], l.from[2], mapMeta, floorMode);
+          const tS = worldToStage(l.to[0], l.to[1], l.to[2], mapMeta, floorMode);
+          const hitTo = Math.hypot(tS.sx - sx, tS.sy - sy) <= 14 * touchBoost;
+          const hitFrom = Math.hypot(fS.sx - sx, fS.sy - sy) <= 12 * touchBoost;
+          const hitSeg = distToSegment(sx, sy, fS.sx, fS.sy, tS.sx, tS.sy) <= 8 * touchBoost;
+          if (hitTo || hitFrom || hitSeg) {
+            if (isAdditive) {
               toggleSelectId(l.id);
               return;
             }
@@ -794,8 +959,10 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               mode: 'drag-lineup-handle',
               lastX: screenX,
               lastY: screenY,
+              lastWorldX: world.x,
+              lastWorldY: world.y,
               lineupId: l.id,
-              handleEnd: hitTo ? 'to' : 'from',
+              handleEnd: hitTo ? 'to' : hitFrom ? 'from' : 'both',
               points: [],
             };
             setIsDraggingCanvas(true);
@@ -808,14 +975,13 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         for (const actor of activeStrat.actors) {
           const ev = evaluateActorAtTime(actor, stratTimeRef.current, evalOpts);
           if (ev && hitTestRadarStage(sx, sy, mapMeta, floorMode, ev.x, ev.y, ev.z, 16 * touchBoost)) {
-            if (e.shiftKey) {
+            if (isAdditive) {
               toggleSelectId(actor.id);
               return;
             }
-            if (!selectedIds.includes(actor.id)) {
-              setSelectedActorId(actor.id);
+            if (!selectedIds.includes(actor.id) || selectedWaypointIdx !== null) {
+              setSelectedActorId(actor.id, null);
             }
-            setSelectedLineupId(null);
             dragStartDocRef.current = activeStrat;
             interactionRef.current = {
               mode: 'drag-actor',
@@ -832,15 +998,48 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           }
         }
 
-        // 6. Check drawings hit
+        // 6. Check drawings hit (accurate segment/polygon/text hit-testing + drag move)
         for (const d of activeStrat.drawings) {
-          const hit =
-            d.kind === 'text'
-              ? hitTestRadarStage(sx, sy, mapMeta, floorMode, d.x, d.y, 0, 22)
-              : d.points.some((pt) => hitTestRadarStage(sx, sy, mapMeta, floorMode, pt[0], pt[1], 0, 14));
+          const zRef = d.floor === 'lower' && mapMeta.lowerMaxZ !== undefined ? mapMeta.lowerMaxZ - 140 : 0;
+          let hit = false;
+          if (d.kind === 'text') {
+            hit = hitTestRadarStage(sx, sy, mapMeta, floorMode, d.x, d.y, zRef, 24);
+          } else if (d.points.length >= 2) {
+            const stPts = d.points.map(([px, py]) => worldToStage(px, py, zRef, mapMeta, floorMode));
+            for (let i = 1; i < stPts.length; i++) {
+              if (distToSegment(sx, sy, stPts[i - 1].sx, stPts[i - 1].sy, stPts[i].sx, stPts[i].sy) <= 10 * touchBoost) {
+                hit = true;
+                break;
+              }
+            }
+            if (!hit && d.kind === 'zone' && stPts.length >= 3) {
+              const lastP = stPts[stPts.length - 1];
+              if (
+                distToSegment(sx, sy, lastP.sx, lastP.sy, stPts[0].sx, stPts[0].sy) <= 10 * touchBoost ||
+                pointInPolygon(sx, sy, stPts.map((pt) => [pt.sx, pt.sy]))
+              ) {
+                hit = true;
+              }
+            }
+          }
           if (hit) {
-            if (e.shiftKey) toggleSelectId(d.id);
-            else setSelectedIds([d.id]);
+            if (isAdditive) {
+              toggleSelectId(d.id);
+              return;
+            }
+            setSelectedDrawingId(d.id);
+            dragStartDocRef.current = activeStrat;
+            interactionRef.current = {
+              mode: 'drag-drawing',
+              lastX: screenX,
+              lastY: screenY,
+              lastWorldX: world.x,
+              lastWorldY: world.y,
+              drawingId: d.id,
+              points: [],
+            };
+            setIsDraggingCanvas(true);
+            e.currentTarget.setPointerCapture(e.pointerId);
             return;
           }
         }
@@ -927,6 +1126,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             }));
             interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
             previewDrawRef.current = null;
+            setZoneDraftCount(0);
             return;
           }
         }
@@ -939,25 +1139,41 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           startWorld: world,
         };
         previewDrawRef.current = { kind: 'zone', points: nextPts, color: drawColor };
+        setZoneDraftCount(nextPts.length);
       } else if (stratTool === 'text') {
         setTextPrompt({ x: world.x, y: world.y, floor: world.floor, sx: screenX, sy: screenY });
         setTextInput('');
       } else if (stratTool === 'eraser') {
         updateActiveStrat((prev) => {
           const drawings = prev.drawings.filter((d) => {
+            const zRef = d.floor === 'lower' && mapMeta.lowerMaxZ !== undefined ? mapMeta.lowerMaxZ - 140 : 0;
             if (d.kind === 'text') {
-              return !hitTestRadarStage(sx, sy, mapMeta, floorMode, d.x, d.y, 0, 22);
+              return !hitTestRadarStage(sx, sy, mapMeta, floorMode, d.x, d.y, zRef, 24);
             }
-            return !d.points.some((pt) =>
-              hitTestRadarStage(sx, sy, mapMeta, floorMode, pt[0], pt[1], 0, 18)
+            if (d.points.length < 2) return true;
+            const stPts = d.points.map(([px, py]) => worldToStage(px, py, zRef, mapMeta, floorMode));
+            return !stPts.some(
+              (pt, i) => i > 0 && distToSegment(sx, sy, stPts[i - 1].sx, stPts[i - 1].sy, pt.sx, pt.sy) <= 12
             );
           });
-          const lineups = prev.lineups.filter(
-            (l) => !hitTestRadarStage(sx, sy, mapMeta, floorMode, l.to[0], l.to[1], l.to[2], 16)
-          );
-          const utilities = prev.utilities.filter(
-            (u) => !hitTestRadarStage(sx, sy, mapMeta, floorMode, u.to[0], u.to[1], u.to[2], 16)
-          );
+          const lineups = prev.lineups.filter((l) => {
+            const fS = worldToStage(l.from[0], l.from[1], l.from[2], mapMeta, floorMode);
+            const tS = worldToStage(l.to[0], l.to[1], l.to[2], mapMeta, floorMode);
+            return !(
+              Math.hypot(tS.sx - sx, tS.sy - sy) <= 16 ||
+              Math.hypot(fS.sx - sx, fS.sy - sy) <= 14 ||
+              distToSegment(sx, sy, fS.sx, fS.sy, tS.sx, tS.sy) <= 10
+            );
+          });
+          const utilities = prev.utilities.filter((u) => {
+            const fS = worldToStage(u.from[0], u.from[1], u.from[2], mapMeta, floorMode);
+            const tS = worldToStage(u.to[0], u.to[1], u.to[2], mapMeta, floorMode);
+            return !(
+              Math.hypot(tS.sx - sx, tS.sy - sy) <= 16 ||
+              Math.hypot(fS.sx - sx, fS.sy - sy) <= 14 ||
+              distToSegment(sx, sy, fS.sx, fS.sy, tS.sx, tS.sy) <= 10
+            );
+          });
           return { ...prev, drawings, lineups, utilities };
         });
       }
@@ -1005,17 +1221,37 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
 
       if (inter.mode === 'none') {
         if (mode === 'strat' && activeStrat) {
-          let hit: string | null = null;
+          let hitLineup: string | null = null;
           for (const l of activeStrat.lineups) {
             if (hitTestRadarStage(sx, sy, mapMeta, floorMode, l.to[0], l.to[1], l.to[2], 14)) {
-              hit = l.id;
+              hitLineup = l.id;
               break;
             }
           }
-          if (hit !== hoveredLineupRef.current) {
-            hoveredLineupRef.current = hit;
-            setHoveredLineupId(hit);
+          if (hitLineup !== hoveredLineupRef.current) {
+            hoveredLineupRef.current = hitLineup;
+            setHoveredLineupId(hitLineup);
           }
+
+          let hitUtil: string | null = null;
+          for (const u of activeStrat.utilities) {
+            if (stratViewMode === 'present' && !(u.note || u.imageUrl || u.throwType)) continue;
+            const fS = worldToStage(u.from[0], u.from[1], u.from[2], mapMeta, floorMode);
+            const tS = worldToStage(u.to[0], u.to[1], u.to[2], mapMeta, floorMode);
+            if (
+              Math.hypot(tS.sx - sx, tS.sy - sy) <= 14 ||
+              (stratViewMode === 'edit' &&
+                (Math.hypot(fS.sx - sx, fS.sy - sy) <= 11 || distToSegment(sx, sy, fS.sx, fS.sy, tS.sx, tS.sy) <= 8))
+            ) {
+              hitUtil = u.id;
+              break;
+            }
+          }
+          if (hitUtil !== hoveredUtilityRef.current) {
+            hoveredUtilityRef.current = hitUtil;
+            setHoveredUtilityId(hitUtil);
+          }
+
           if (stratViewMode === 'edit' && stratTool === 'waypoint') {
             const targetId = selectedActorId || activeStrat.actors[0]?.id;
             const actor = activeStrat.actors.find((a) => a.id === targetId);
@@ -1072,6 +1308,11 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               ...prev,
               actors: prev.actors.map((a) => {
                 if (a.id !== inter.actorId) return a;
+                if (inter.waypointIdx !== undefined && a.keyframes[inter.waypointIdx]) {
+                  const kfs = [...a.keyframes];
+                  kfs[inter.waypointIdx] = { ...kfs[inter.waypointIdx], yaw };
+                  return { ...a, keyframes: kfs };
+                }
                 const nearIdx = a.keyframes.findIndex((k) => Math.abs(k.t - curT) < 0.35);
                 if (nearIdx >= 0) {
                   const kfs = [...a.keyframes];
@@ -1105,22 +1346,67 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       } else if (inter.mode === 'drag-util-handle' && inter.utilId && inter.handleEnd) {
         const uId = inter.utilId;
         const endKey = inter.handleEnd;
+        const dx = world.x - (inter.lastWorldX ?? world.x);
+        const dy = world.y - (inter.lastWorldY ?? world.y);
+        inter.lastWorldX = world.x;
+        inter.lastWorldY = world.y;
         const pt: [number, number, number] = [world.x, world.y, world.z];
         updateActiveStrat(
           (prev) => ({
             ...prev,
-            utilities: prev.utilities.map((u) => (u.id === uId ? { ...u, [endKey]: pt } : u)),
+            utilities: prev.utilities.map((u) => {
+              if (u.id !== uId) return u;
+              if (endKey === 'both') {
+                return {
+                  ...u,
+                  from: [u.from[0] + dx, u.from[1] + dy, u.from[2]],
+                  to: [u.to[0] + dx, u.to[1] + dy, u.to[2]],
+                };
+              }
+              return { ...u, [endKey]: pt };
+            }),
           }),
           'preview'
         );
       } else if (inter.mode === 'drag-lineup-handle' && inter.lineupId && inter.handleEnd) {
         const lId = inter.lineupId;
         const endKey = inter.handleEnd;
+        const dx = world.x - (inter.lastWorldX ?? world.x);
+        const dy = world.y - (inter.lastWorldY ?? world.y);
+        inter.lastWorldX = world.x;
+        inter.lastWorldY = world.y;
         const pt: [number, number, number] = [world.x, world.y, world.z];
         updateActiveStrat(
           (prev) => ({
             ...prev,
-            lineups: prev.lineups.map((l) => (l.id === lId ? { ...l, [endKey]: pt } : l)),
+            lineups: prev.lineups.map((l) => {
+              if (l.id !== lId) return l;
+              if (endKey === 'both') {
+                return {
+                  ...l,
+                  from: [l.from[0] + dx, l.from[1] + dy, l.from[2]],
+                  to: [l.to[0] + dx, l.to[1] + dy, l.to[2]],
+                };
+              }
+              return { ...l, [endKey]: pt };
+            }),
+          }),
+          'preview'
+        );
+      } else if (inter.mode === 'drag-drawing' && inter.drawingId) {
+        const dx = world.x - (inter.lastWorldX ?? world.x);
+        const dy = world.y - (inter.lastWorldY ?? world.y);
+        inter.lastWorldX = world.x;
+        inter.lastWorldY = world.y;
+        const dId = inter.drawingId;
+        updateActiveStrat(
+          (prev) => ({
+            ...prev,
+            drawings: prev.drawings.map((d) => {
+              if (d.id !== dId) return d;
+              if (d.kind === 'text') return { ...d, x: d.x + dx, y: d.y + dy };
+              return { ...d, points: d.points.map(([px, py]) => [px + dx, py + dy] as [number, number]) };
+            }),
           }),
           'preview'
         );
@@ -1212,14 +1498,21 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       if (inter.mode === 'pan' && inter.isRightClick && inter.rightWorld) {
         const moveDist = Math.hypot(screenX - (inter.downX ?? screenX), screenY - (inter.downY ?? screenY));
         if (moveDist < 5 && mode === 'strat' && stratViewMode === 'edit' && activeStrat) {
-          if (inter.actorId) {
-            setSelectedActorId(inter.actorId);
+          if (inter.utilId) {
+            setSelectedUtilityId(inter.utilId);
+          } else if (inter.actorId) {
+            setSelectedActorId(inter.actorId, inter.waypointIdx ?? null);
+          } else if (inter.drawingId) {
+            setSelectedDrawingId(inter.drawingId);
           }
           setContextMenu({
-            x: Math.min(Math.max(12, screenX), Math.max(12, sizeRef.current.w - 175)),
-            y: Math.min(Math.max(12, screenY), Math.max(12, sizeRef.current.h - 210)),
+            x: Math.min(Math.max(12, screenX), Math.max(12, sizeRef.current.w - 190)),
+            y: Math.min(Math.max(12, screenY), Math.max(12, sizeRef.current.h - 240)),
             world: inter.rightWorld,
             hitActorId: inter.actorId,
+            hitUtilityId: inter.utilId,
+            hitWaypointIdx: inter.waypointIdx,
+            hitDrawingId: inter.drawingId,
           });
         }
       } else if (inter.mode === 'measure') {
@@ -1244,6 +1537,9 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             const ev = evaluateActorAtTime(a, stratTimeRef.current, { map: mapMeta, autoNav, smoothPaths });
             if (ev && inBox(ev.x, ev.y, ev.z)) hits.push(a.id);
           }
+          for (const u of activeStrat.utilities) {
+            if (inBox(u.to[0], u.to[1], u.to[2])) hits.push(u.id);
+          }
           for (const l of activeStrat.lineups) {
             if (inBox(l.to[0], l.to[1], l.to[2])) hits.push(l.id);
           }
@@ -1261,9 +1557,21 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           inter.mode === 'rotate-actor' ||
           inter.mode === 'drag-waypoint' ||
           inter.mode === 'drag-util-handle' ||
-          inter.mode === 'drag-lineup-handle') &&
+          inter.mode === 'drag-lineup-handle' ||
+          inter.mode === 'drag-drawing') &&
         dragStartDocRef.current
       ) {
+        if (inter.mode === 'drag-waypoint' && inter.actorId && inter.waypointIdx !== undefined) {
+          const moveDist = Math.hypot(screenX - (inter.downX ?? screenX), screenY - (inter.downY ?? screenY));
+          if (moveDist < 4) {
+            const actor = useStudioStore.getState().strats.find((st) => st.id === activeStrat?.id)?.actors.find((a) => a.id === inter.actorId);
+            const kf = actor?.keyframes[inter.waypointIdx];
+            if (kf) {
+              stratTimeRef.current = kf.t;
+              onStratTimeUi(kf.t);
+            }
+          }
+        }
         commitStratSnapshot(dragStartDocRef.current);
         dragStartDocRef.current = null;
       } else if (inter.mode === 'draw-pen' || inter.mode === 'draw-line') {
@@ -1291,6 +1599,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         const to: [number, number, number] = [inter.currentWorld.x, inter.currentWorld.y, inter.currentWorld.z];
         if (Math.hypot(to[0] - from[0], to[1] - from[1]) > 15) {
           if (stratTool === 'utility') {
+            const newUtilId = `u-${Date.now()}`;
             const dur =
               activeUtilityType === 'smoke'
                 ? 18
@@ -1302,7 +1611,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               utilities: [
                 ...prev.utilities,
                 {
-                  id: `u-${Date.now()}`,
+                  id: newUtilId,
                   type: activeUtilityType,
                   actorId: selectedActorId || prev.actors[0]?.id || 't1',
                   tThrow: Math.round(stratTimeRef.current * 10) / 10,
@@ -1311,9 +1620,11 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                   from,
                   to,
                   label: `${activeUtilityType.toUpperCase()} @ ${stratTimeRef.current.toFixed(1)}s`,
+                  throwType: 'jumpthrow',
                 },
               ],
             }));
+            setSelectedUtilityId(newUtilId);
           } else if (stratTool === 'lineup') {
             const newId = `l-${Date.now()}`;
             updateActiveStrat((prev) => ({
@@ -1387,33 +1698,125 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
       mode === 'strat' && stratViewMode === 'edit' && activeStrat && selectedActorId && !isDraggingCanvas
         ? activeStrat.actors.find((a) => a.id === selectedActorId)
         : null;
+    const selectedWaypoint =
+      selectedActor &&
+      selectedWaypointIdx !== null &&
+      selectedWaypointIdx >= 0 &&
+      selectedWaypointIdx < selectedActor.keyframes.length
+        ? selectedActor.keyframes[selectedWaypointIdx]
+        : null;
     const selectedActorEval = selectedActor
       ? evaluateActorAtTime(selectedActor, stratCurrentTime, { map: mapMeta, autoNav, smoothPaths })
       : null;
     let floatingToolbarPos: { x: number; y: number } | null = null;
-    if (selectedActorEval) {
+    if (selectedActorEval && !selectedWaypoint) {
       const st = worldToStage(selectedActorEval.x, selectedActorEval.y, selectedActorEval.z, mapMeta, floorMode);
       const [sx, sy] = stageToScreenPos(st.sx, st.sy);
       floatingToolbarPos = {
-        x: Math.min(Math.max(120, sx), Math.max(120, sizeRef.current.w - 120)),
+        x: Math.min(Math.max(135, sx), Math.max(135, sizeRef.current.w - 135)),
         y: Math.min(Math.max(46, sy - 30), Math.max(46, sizeRef.current.h - 44)),
       };
     }
 
-    // Hover/Click Lineup Detail Popover Card positioning (Edit & Present modes)
+    let wpToolbarPos: { x: number; y: number } | null = null;
+    if (selectedWaypoint) {
+      const st = worldToStage(selectedWaypoint.x, selectedWaypoint.y, selectedWaypoint.z, mapMeta, floorMode);
+      const [sx, sy] = stageToScreenPos(st.sx, st.sy);
+      wpToolbarPos = {
+        x: Math.min(Math.max(150, sx), Math.max(150, sizeRef.current.w - 150)),
+        y: Math.min(Math.max(50, sy - 34), Math.max(50, sizeRef.current.h - 44)),
+      };
+    }
+
+    const selectedUtility =
+      mode === 'strat' && stratViewMode === 'edit' && activeStrat && selectedUtilityId && !isDraggingCanvas
+        ? activeStrat.utilities.find((u) => u.id === selectedUtilityId)
+        : null;
+    let utilToolbarPos: { x: number; y: number } | null = null;
+    if (selectedUtility) {
+      const st = worldToStage(selectedUtility.to[0], selectedUtility.to[1], selectedUtility.to[2], mapMeta, floorMode);
+      const [sx, sy] = stageToScreenPos(st.sx, st.sy);
+      utilToolbarPos = {
+        x: Math.min(Math.max(155, sx), Math.max(155, sizeRef.current.w - 155)),
+        y: Math.min(Math.max(50, sy - 26), Math.max(50, sizeRef.current.h - 44)),
+      };
+    }
+
+    const selectedDrawing =
+      mode === 'strat' && stratViewMode === 'edit' && activeStrat && selectedDrawingId && !isDraggingCanvas
+        ? activeStrat.drawings.find((d) => d.id === selectedDrawingId)
+        : null;
+    let drawingToolbarPos: { x: number; y: number } | null = null;
+    if (selectedDrawing) {
+      const zRef = selectedDrawing.floor === 'lower' && mapMeta.lowerMaxZ !== undefined ? mapMeta.lowerMaxZ - 140 : 0;
+      const anchor =
+        selectedDrawing.kind === 'text'
+          ? [selectedDrawing.x, selectedDrawing.y]
+          : selectedDrawing.points[0] || [0, 0];
+      const st = worldToStage(anchor[0], anchor[1], zRef, mapMeta, floorMode);
+      const [sx, sy] = stageToScreenPos(st.sx, st.sy);
+      drawingToolbarPos = {
+        x: Math.min(Math.max(125, sx), Math.max(125, sizeRef.current.w - 125)),
+        y: Math.min(Math.max(46, sy - 24), Math.max(46, sizeRef.current.h - 44)),
+      };
+    }
+
+    // Hover/Click Lineup or Utility Aim-Point Detail Popover Card positioning
     const activeLineup =
       mode === 'strat' && activeStrat && !isDraggingCanvas
         ? activeStrat.lineups.find((l) => l.id === (selectedLineupId || hoveredLineupId))
         : null;
+    const popoverUtility =
+      !activeLineup && mode === 'strat' && activeStrat && !isDraggingCanvas
+        ? activeStrat.utilities.find(
+            (u) =>
+              (u.note || u.imageUrl || (stratViewMode === 'present' && u.throwType)) &&
+              u.id === (stratViewMode === 'present' ? selectedUtilityId || hoveredUtilityId : hoveredUtilityId)
+          )
+        : null;
     let lineupPopoverPos: { x: number; y: number } | null = null;
-    if (activeLineup) {
-      const st = worldToStage(activeLineup.to[0], activeLineup.to[1], activeLineup.to[2], mapMeta, floorMode);
+    const popTarget = activeLineup ? activeLineup.to : popoverUtility ? popoverUtility.to : null;
+    if (popTarget) {
+      const st = worldToStage(popTarget[0], popTarget[1], popTarget[2], mapMeta, floorMode);
       const [sx, sy] = stageToScreenPos(st.sx, st.sy);
       lineupPopoverPos = {
         x: Math.min(Math.max(135, sx), Math.max(135, sizeRef.current.w - 135)),
-        y: Math.min(Math.max(88, sy + 20), Math.max(88, sizeRef.current.h - 140)),
+        y: Math.min(Math.max(88, sy + 20), Math.max(88, sizeRef.current.h - 150)),
       };
     }
+
+    const focusUtilityAimEditor = () => {
+      setRightPanelOpen(true);
+      window.setTimeout(() => {
+        const el = document.querySelector<HTMLTextAreaElement>('[data-testid="utility-note-input"]');
+        if (el) {
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          el.focus();
+        }
+      }, 90);
+    };
+
+    const finishZonePolygon = () => {
+      const pts = interactionRef.current.points;
+      if (pts.length >= 3) {
+        updateActiveStrat((prev) => ({
+          ...prev,
+          drawings: [
+            ...prev.drawings,
+            {
+              id: `zone-${Date.now()}`,
+              kind: 'zone',
+              color: drawColor,
+              points: pts,
+              floor: interactionRef.current.startWorld?.floor,
+            },
+          ],
+        }));
+      }
+      interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+      previewDrawRef.current = null;
+      setZoneDraftCount(0);
+    };
 
     // Read cameraTick cleanly so overlays reposition smoothly after pan/zoom
     void cameraTick;
@@ -1437,8 +1840,8 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         <canvas
           ref={canvasRef}
           className={`w-full h-full block touch-none overscroll-contain ${
-            spacePressed
-              ? 'cursor-grab'
+            spacePressed || panMode
+              ? isDraggingCanvas ? 'cursor-grabbing' : 'cursor-grab'
               : mode === 'strat' && stratViewMode === 'edit' && stratTool === 'select'
                 ? 'cursor-default'
                 : 'cursor-crosshair'
@@ -1449,24 +1852,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           onPointerCancel={handlePointerCancel}
           onDoubleClick={(e) => {
             if (interactionRef.current.mode === 'zone-poly') {
-              const pts = interactionRef.current.points;
-              if (pts.length >= 3) {
-                updateActiveStrat((prev) => ({
-                  ...prev,
-                  drawings: [
-                    ...prev.drawings,
-                    {
-                      id: `zone-${Date.now()}`,
-                      kind: 'zone',
-                      color: drawColor,
-                      points: pts,
-                      floor: interactionRef.current.startWorld?.floor,
-                    },
-                  ],
-                }));
-              }
-              interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
-              previewDrawRef.current = null;
+              finishZonePolygon();
               return;
             }
             // In Strat Edit mode, double-clicking empty map lays a new waypoint cleanly
@@ -1513,8 +1899,172 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           </div>
         )}
 
+        {/* Active 2D Ruler Exit Banner (Mouse-only) */}
+        {rulerActive && (
+          <div
+            data-testid="ruler-exit-bar"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded border shadow-xl flex items-center gap-2 text-xs"
+            style={{ backgroundColor: 'rgba(11, 14, 19, 0.94)', borderColor: '#38BDF8' }}
+          >
+            <span className="text-[#7DD3FC] font-semibold">测距模式 · 拖拽测量距离与跑动耗时</span>
+            <button
+              type="button"
+              onClick={() => setRulerActive(false)}
+              className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white text-[11px]"
+            >
+              × 退出测距
+            </button>
+          </div>
+        )}
+
+        {/* Active Polygon Zone Finish Bar (Mouse-only) */}
+        {mode === 'strat' && stratViewMode === 'edit' && stratTool === 'zone' && zoneDraftCount > 0 && (
+          <div
+            data-testid="zone-finish-bar"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-2.5 py-1.5 rounded border shadow-xl flex items-center gap-1.5 text-xs"
+            style={{ backgroundColor: 'rgba(11, 14, 19, 0.94)', borderColor: '#F0B232' }}
+          >
+            <span className="text-[#FCD34D] font-semibold">区域描点 ({zoneDraftCount})</span>
+            <button
+              type="button"
+              disabled={zoneDraftCount < 3}
+              onClick={finishZonePolygon}
+              className="px-2 py-0.5 rounded bg-[#F0B232] text-[#0B0E13] font-bold disabled:opacity-40 flex items-center gap-1"
+            >
+              <Check className="w-3 h-3" /> 完成区域
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const pts = interactionRef.current.points.slice(0, -1);
+                interactionRef.current.points = pts;
+                if (pts.length) {
+                  previewDrawRef.current = { kind: 'zone', points: pts, color: drawColor };
+                } else {
+                  interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+                  previewDrawRef.current = null;
+                }
+                setZoneDraftCount(pts.length);
+                invalidate();
+              }}
+              className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200 flex items-center gap-1"
+            >
+              <Undo2 className="w-3 h-3" /> 撤回一点
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+                previewDrawRef.current = null;
+                setZoneDraftCount(0);
+                invalidate();
+              }}
+              className="px-2 py-0.5 rounded bg-white/10 hover:bg-[#E5484D]/30 text-slate-200"
+            >
+              × 取消
+            </button>
+          </div>
+        )}
+
+        {/* Floating Waypoint Micro-Toolbar */}
+        {selectedActor && selectedWaypoint && selectedWaypointIdx !== null && wpToolbarPos && (
+          <div
+            data-testid="waypoint-floating-toolbar"
+            style={{
+              left: wpToolbarPos.x,
+              top: wpToolbarPos.y,
+              backgroundColor: 'rgba(11, 14, 19, 0.94)',
+              borderColor: '#F0B232',
+            }}
+            className="absolute -translate-x-1/2 -translate-y-full z-20 px-1.5 py-1 rounded border shadow-xl flex items-center gap-1 text-[11px] whitespace-nowrap"
+          >
+            <span className="px-1 font-mono-num font-bold text-[#F0B232]">
+              点#{selectedWaypointIdx + 1} · {selectedWaypoint.t.toFixed(1)}s
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const nextT = Math.max(0, Math.round((selectedWaypoint.t - 0.5) * 10) / 10);
+                updateActiveStrat((prev) => ({
+                  ...prev,
+                  actors: prev.actors.map((a) =>
+                    a.id === selectedActor.id
+                      ? { ...a, keyframes: a.keyframes.map((k, i) => (i === selectedWaypointIdx ? { ...k, t: nextT } : k)) }
+                      : a
+                  ),
+                }));
+                onStratTimeUi(nextT);
+              }}
+              className="px-1.5 py-0.5 rounded hover:bg-white/10 text-slate-200 font-mono-num"
+              title="到达时间提前 0.5s"
+            >
+              -0.5s
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const nextT = Math.round((selectedWaypoint.t + 0.5) * 10) / 10;
+                updateActiveStrat((prev) => ({
+                  ...prev,
+                  duration: Math.max(prev.duration, nextT),
+                  actors: prev.actors.map((a) =>
+                    a.id === selectedActor.id
+                      ? { ...a, keyframes: a.keyframes.map((k, i) => (i === selectedWaypointIdx ? { ...k, t: nextT } : k)) }
+                      : a
+                  ),
+                }));
+                onStratTimeUi(nextT);
+              }}
+              className="px-1.5 py-0.5 rounded hover:bg-white/10 text-slate-200 font-mono-num"
+              title="到达时间延后 0.5s"
+            >
+              +0.5s
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                updateActiveStrat((prev) => ({
+                  ...prev,
+                  actors: prev.actors.map((a) =>
+                    a.id === selectedActor.id
+                      ? {
+                          ...a,
+                          keyframes: a.keyframes.map((k, i) =>
+                            i === selectedWaypointIdx ? { ...k, yaw: undefined } : k
+                          ),
+                        }
+                      : a
+                  ),
+                }))
+              }
+              className="p-1 rounded hover:bg-white/10 text-slate-300"
+              title="重置该点朝向为自动沿路线"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              data-testid="waypoint-delete-btn"
+              disabled={selectedActor.keyframes.length <= 1}
+              onClick={deleteSelectedWaypoint}
+              className="px-1.5 py-0.5 rounded hover:bg-[#E5484D]/25 text-[#F87171] disabled:opacity-35 flex items-center gap-0.5"
+              title="只删除该走位点（保留队员）"
+            >
+              <Trash2 className="w-3 h-3" /> 删点
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedWaypointIdx(null)}
+              className="p-0.5 rounded hover:bg-white/10 text-slate-400"
+              title="退出单点选中"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
         {/* Floating Context Micro-Toolbar near selected actor */}
-        {selectedActor && floatingToolbarPos && (
+        {selectedActor && !selectedWaypoint && floatingToolbarPos && (
           <div
             data-testid="floating-context-toolbar"
             style={{
@@ -1523,7 +2073,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               backgroundColor: 'rgba(11, 14, 19, 0.92)',
               borderColor: 'var(--border-strong)',
             }}
-            className="absolute -translate-x-1/2 -translate-y-full z-20 px-1.5 py-1 rounded border shadow-xl flex items-center gap-1 text-[11px]"
+            className="absolute -translate-x-1/2 -translate-y-full z-20 px-1.5 py-1 rounded border shadow-xl flex items-center gap-1 text-[11px] whitespace-nowrap"
           >
             <button
               onClick={() =>
@@ -1556,6 +2106,14 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               #{selectedActor.slot}
             </button>
             <button
+              type="button"
+              onClick={() => setStratTool('waypoint')}
+              className="px-1.5 py-0.5 rounded-xs hover:bg-white/10 text-[#FCD34D] flex items-center gap-0.5"
+              title="点击地图继续给此队员添加走位点"
+            >
+              <Route className="w-3 h-3" /> 走位
+            </button>
+            <button
               onClick={() =>
                 updateActiveStrat((prev) => ({
                   ...prev,
@@ -1579,22 +2137,153 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             <button
               onClick={duplicateSelected}
               className="p-1 rounded hover:bg-white/10 text-slate-300"
-              title="复制所选 (Ctrl+D)"
+              title="复制所选对象"
             >
               <Copy className="w-3 h-3" />
             </button>
             <button
               onClick={batchDeleteSelected}
               className="p-1 rounded hover:bg-[#E5484D]/25 text-[#F87171]"
-              title="删除所选 (Del)"
+              title="删除此队员"
             >
               <Trash2 className="w-3 h-3" />
             </button>
           </div>
         )}
 
-        {/* Hover / Click Lineup Detail Popover Card */}
-        {activeLineup && lineupPopoverPos && (
+        {/* Floating Context Micro-Toolbar for selected utility (Aim-point edit, timing, copy, delete) */}
+        {selectedUtility && utilToolbarPos && (
+          <div
+            data-testid="utility-floating-toolbar"
+            style={{
+              left: utilToolbarPos.x,
+              top: utilToolbarPos.y,
+              backgroundColor: 'rgba(11, 14, 19, 0.94)',
+              borderColor: '#F0B232',
+            }}
+            className="absolute -translate-x-1/2 -translate-y-full z-20 px-1.5 py-1 rounded border shadow-xl flex items-center gap-1 text-[11px] whitespace-nowrap"
+          >
+            <span className="px-1 font-mono-num font-bold text-[#FCD34D]">
+              {selectedUtility.tThrow.toFixed(1)}s
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const nextT = Math.max(0, Math.round((selectedUtility.tThrow - 0.5) * 10) / 10);
+                updateActiveStrat((prev) => ({
+                  ...prev,
+                  utilities: prev.utilities.map((u) =>
+                    u.id === selectedUtility.id ? { ...u, tThrow: nextT } : u
+                  ),
+                }));
+              }}
+              className="px-1 py-0.5 rounded hover:bg-white/10 text-slate-200 font-mono-num"
+              title="出手提前 0.5s"
+            >
+              -0.5
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const nextT = Math.round((selectedUtility.tThrow + 0.5) * 10) / 10;
+                updateActiveStrat((prev) => ({
+                  ...prev,
+                  utilities: prev.utilities.map((u) =>
+                    u.id === selectedUtility.id ? { ...u, tThrow: nextT } : u
+                  ),
+                }));
+              }}
+              className="px-1 py-0.5 rounded hover:bg-white/10 text-slate-200 font-mono-num"
+              title="出手延后 0.5s"
+            >
+              +0.5
+            </button>
+            <button
+              type="button"
+              data-testid="utility-edit-aim-btn"
+              onClick={focusUtilityAimEditor}
+              className="px-1.5 py-0.5 rounded bg-[#F0B232]/20 hover:bg-[#F0B232]/35 text-[#FCD34D] font-semibold flex items-center gap-0.5"
+              title="打开右侧面板添加瞄点说明与截图"
+            >
+              <Crosshair className="w-3 h-3" /> 瞄点
+            </button>
+            <button
+              type="button"
+              onClick={duplicateSelected}
+              className="p-1 rounded hover:bg-white/10 text-slate-300"
+              title="复制道具"
+            >
+              <Copy className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={batchDeleteSelected}
+              className="p-1 rounded hover:bg-[#E5484D]/25 text-[#F87171]"
+              title="删除道具"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
+        {/* Floating Context Micro-Toolbar for selected drawing */}
+        {selectedDrawing && drawingToolbarPos && (
+          <div
+            data-testid="drawing-floating-toolbar"
+            style={{
+              left: drawingToolbarPos.x,
+              top: drawingToolbarPos.y,
+              backgroundColor: 'rgba(11, 14, 19, 0.94)',
+              borderColor: 'var(--border-strong)',
+            }}
+            className="absolute -translate-x-1/2 -translate-y-full z-20 px-1.5 py-1 rounded border shadow-xl flex items-center gap-1 text-[11px]"
+          >
+            {['#F0B232', '#4DA6FF', '#E5484D', '#30A46C', '#E2E8F0'].map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() =>
+                  updateActiveStrat((prev) => ({
+                    ...prev,
+                    drawings: prev.drawings.map((d) =>
+                      d.id === selectedDrawing.id ? { ...d, color: c } : d
+                    ),
+                  }))
+                }
+                className={`w-4 h-4 rounded-full border ${
+                  selectedDrawing.color === c ? 'border-white scale-110' : 'border-transparent'
+                }`}
+                style={{ backgroundColor: c }}
+                title="切换颜色"
+              />
+            ))}
+            <button
+              type="button"
+              onClick={duplicateSelected}
+              className="p-1 rounded hover:bg-white/10 text-slate-300"
+              title="复制标注"
+            >
+              <Copy className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={batchDeleteSelected}
+              className="p-1 rounded hover:bg-[#E5484D]/25 text-[#F87171]"
+              title="删除标注"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
+        {/* Hover / Click Lineup or Utility Aim-Point Detail Popover Card */}
+        {(activeLineup || popoverUtility) && lineupPopoverPos && (() => {
+          const isLineup = Boolean(activeLineup);
+          const title = activeLineup ? activeLineup.title : popoverUtility!.label;
+          const throwType = activeLineup ? activeLineup.throwType : popoverUtility!.throwType;
+          const note = activeLineup ? activeLineup.note : popoverUtility!.note;
+          const imageUrl = activeLineup ? activeLineup.imageUrl : popoverUtility!.imageUrl;
+          return (
           <div
             data-testid="lineup-popover"
             style={{
@@ -1609,56 +2298,151 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <Flame className="w-3.5 h-3.5 text-[#F0B232] shrink-0" />
-                  <span className="text-xs font-bold text-white truncate">{activeLineup.title}</span>
+                  <span className="text-xs font-bold text-white truncate">{title}</span>
                 </div>
-                <span className="inline-block mt-1 px-1.5 py-0.5 rounded-xs bg-[#F0B232]/20 text-[#FCD34D] text-[10px] font-semibold">
-                  {THROW_BADGES[activeLineup.throwType] || activeLineup.throwType}
-                </span>
+                {throwType && (
+                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded-xs bg-[#F0B232]/20 text-[#FCD34D] text-[10px] font-semibold">
+                    {THROW_BADGES[throwType] || throwType}
+                  </span>
+                )}
               </div>
-              {selectedLineupId === activeLineup.id && (
+              {(selectedLineupId === activeLineup?.id || selectedUtilityId === popoverUtility?.id) && (
                 <button
-                  onClick={() => setSelectedLineupId(null)}
+                  onClick={() => {
+                    setSelectedLineupId(null);
+                    setSelectedUtilityId(null);
+                  }}
                   className="p-0.5 rounded hover:bg-white/10 text-slate-400"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-300 leading-relaxed">{activeLineup.note}</p>
-            {activeLineup.imageUrl && onOpenLineupLightbox && (
+            {note && <p className="mt-1.5 text-[11px] text-slate-300 leading-relaxed">{note}</p>}
+            {imageUrl && onOpenLineupLightbox && (
               <img
-                src={activeLineup.imageUrl}
-                alt={activeLineup.title}
-                onClick={() => onOpenLineupLightbox(activeLineup.imageUrl!, activeLineup.title)}
+                src={imageUrl}
+                alt={title}
+                onClick={() => onOpenLineupLightbox(imageUrl, title)}
                 className="mt-2 w-full h-24 object-cover rounded border border-slate-700 cursor-zoom-in"
               />
             )}
+            {stratViewMode === 'edit' && isLineup && activeLineup && (
+              <div className="mt-2 pt-2 border-t border-slate-700/70 flex items-center gap-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLineupId(activeLineup.id);
+                    setRightPanelOpen(true);
+                  }}
+                  className="flex-1 px-2 py-1 rounded bg-[#F0B232]/20 hover:bg-[#F0B232]/30 text-[#FCD34D] font-semibold"
+                >
+                  编辑瞄点
+                </button>
+                <button
+                  type="button"
+                  onClick={() => convertLineupToUtility(activeLineup.id)}
+                  className="px-2 py-1 rounded bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 text-[#7DD3FC]"
+                >
+                  + 动画
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateActiveStrat((prev) => ({
+                      ...prev,
+                      lineups: prev.lineups.filter((l) => l.id !== activeLineup.id),
+                    }));
+                    setSelectedLineupId(null);
+                  }}
+                  className="p-1 rounded hover:bg-[#E5484D]/25 text-[#F87171]"
+                  title="删除瞄点"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
-        )}
+          );
+        })()}
 
-        {/* Bottom-left Tool Status Pill (Strat Edit) + Zoom Controls */}
+        {/* Bottom-left Tool Status Pill (Strat Edit — clickable mouse controls!) */}
         {mode === 'strat' && stratViewMode === 'edit' && (
           <div
             data-testid="active-tool-pill"
-            className="absolute bottom-[calc(var(--zoom-btn)+22px)] left-3 z-10 px-2.5 py-1 rounded border shadow-lg pointer-events-none flex items-center gap-2 text-[11px]"
+            className="absolute bottom-[calc(var(--zoom-btn)+22px)] left-3 z-10 px-2.5 py-1 rounded border shadow-lg pointer-events-auto flex flex-wrap items-center gap-2 text-[11px]"
             style={{
-              backgroundColor: 'rgba(11, 14, 19, 0.9)',
+              backgroundColor: 'rgba(11, 14, 19, 0.92)',
               borderColor: 'var(--border-default)',
             }}
           >
             <span className="font-bold text-[#F0B232]">
-              {TOOL_STATUS_META[stratTool]?.name || stratTool}
+              {panMode ? '抓手平移' : TOOL_STATUS_META[stratTool]?.name || stratTool}
             </span>
-            <kbd className="px-1 py-0.5 rounded bg-white/10 border border-white/20 font-mono-num text-[10px] text-slate-100 leading-none">
-              {TOOL_STATUS_META[stratTool]?.key}
-            </kbd>
-            <span className="hidden sm:inline text-slate-200">
-              {TOOL_STATUS_META[stratTool]?.hint}
+            {!panMode && (
+              <kbd className="hidden md:inline-block px-1 py-0.5 rounded bg-white/10 border border-white/20 font-mono-num text-[10px] text-slate-100 leading-none">
+                {TOOL_STATUS_META[stratTool]?.key}
+              </kbd>
+            )}
+            {stratTool === 'select' && !panMode && (
+              <button
+                type="button"
+                data-testid="multiselect-toggle"
+                aria-pressed={multiSelectMode}
+                onClick={() => setMultiSelectMode((v) => !v)}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                  multiSelectMode
+                    ? 'bg-[#4DA6FF]/25 border-[#4DA6FF] text-[#93C5FD]'
+                    : 'border-white/20 text-slate-200 hover:bg-white/10'
+                }`}
+                title="点击连续加选多个对象（无需按住 Shift）"
+              >
+                {multiSelectMode ? '多选中 ✓' : '多选加选'}
+              </button>
+            )}
+            {(stratTool === 'utility' || stratTool === 'lineup') && onUpdateUtilityType && (
+              <div className="flex items-center gap-1">
+                {([
+                  ['smoke', '烟'],
+                  ['molotov', '火'],
+                  ['flash', '闪'],
+                  ['he', '雷'],
+                ] as const).map(([id, lbl]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onUpdateUtilityType(id)}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      activeUtilityType === id
+                        ? 'bg-[#F0B232] text-[#0B0E13]'
+                        : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(stratTool !== 'select' || panMode) && (
+              <button
+                type="button"
+                data-testid="tool-back-select"
+                onClick={() => {
+                  setPanMode(false);
+                  setStratTool('select');
+                }}
+                className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-100 text-[10px]"
+              >
+                返回选择
+              </button>
+            )}
+            <span className="hidden xl:inline text-slate-300">
+              {panMode ? '拖拽平移地图画布，点击返回选择' : TOOL_STATUS_META[stratTool]?.hint}
             </span>
           </div>
         )}
 
-        {/* Bottom-left Zoom Controls */}
+        {/* Bottom-left Zoom & Hand Pan Controls */}
         <div
           className="absolute bottom-3 left-3 flex items-center gap-0.5 p-1 rounded-md border shadow-xl z-10 studio-sheen"
           style={{
@@ -1666,6 +2450,20 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             borderColor: 'var(--border-strong)',
           }}
         >
+          <button
+            type="button"
+            data-testid="canvas-pan-toggle"
+            aria-pressed={panMode}
+            onClick={() => setPanMode((v) => !v)}
+            className={`w-[var(--zoom-btn)] h-[var(--zoom-btn)] flex items-center justify-center rounded transition-colors ${
+              panMode
+                ? 'bg-[#F0B232] text-[#0B0E13]'
+                : 'hover:bg-[#1E2736] text-slate-200'
+            }`}
+            title="抓手平移画布（无需按住空格）"
+          >
+            <Hand className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
+          </button>
           <button
             onClick={() => {
               const layout = getStageLayout(mapMeta, floorMode);
@@ -1766,17 +2564,32 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               }
               setTextPrompt(null);
             }}
-            style={{ left: textPrompt.sx, top: textPrompt.sy }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-30 flex items-center gap-1 p-1 rounded border bg-[#11161F] border-[#F0B232]"
+            style={{ left: Math.min(Math.max(100, textPrompt.sx), Math.max(100, sizeRef.current.w - 130)), top: Math.min(Math.max(36, textPrompt.sy), Math.max(36, sizeRef.current.h - 36)) }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 z-30 flex items-center gap-1 p-1 rounded border bg-[#11161F] border-[#F0B232] shadow-xl"
           >
             <input
               autoFocus
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
-              onBlur={() => setTextPrompt(null)}
               placeholder="输入标注文字..."
               className="h-6 px-1.5 text-xs bg-transparent text-white outline-none w-36"
             />
+            <button
+              type="submit"
+              data-testid="text-prompt-confirm"
+              className="px-1.5 h-6 rounded bg-[#F0B232] text-[#0B0E13] text-[10px] font-bold"
+              title="确定添加"
+            >
+              ✓
+            </button>
+            <button
+              type="button"
+              onClick={() => setTextPrompt(null)}
+              className="px-1 h-6 rounded hover:bg-white/10 text-slate-300 text-[10px]"
+              title="取消"
+            >
+              ×
+            </button>
           </form>
         )}
 
@@ -1790,10 +2603,59 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               backgroundColor: 'rgba(11, 14, 19, 0.96)',
               borderColor: 'var(--border-strong)',
             }}
-            className="absolute z-40 w-44 rounded border py-1 shadow-2xl text-xs"
+            className="absolute z-40 w-48 rounded border py-1 shadow-2xl text-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            {selectedActorId && (
+            {contextMenu.hitUtilityId && (
+              <>
+                <button
+                  onClick={() => {
+                    setSelectedUtilityId(contextMenu.hitUtilityId!);
+                    focusUtilityAimEditor();
+                    setContextMenu(null);
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[#FCD34D] font-semibold"
+                >
+                  🎯 编辑道具瞄点与截图
+                </button>
+                <button
+                  onClick={() => {
+                    syncUtilityToLineup(contextMenu.hitUtilityId!);
+                    setContextMenu(null);
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-slate-200"
+                >
+                  同步至永久瞄点点位库
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedUtilityId(contextMenu.hitUtilityId!);
+                    batchDeleteSelected();
+                    setContextMenu(null);
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#E5484D]/20 text-[#FCA5A5]"
+                >
+                  删除此动画道具
+                </button>
+                <div className="my-1 h-px bg-[var(--border-subtle)]" />
+              </>
+            )}
+            {contextMenu.hitActorId && contextMenu.hitWaypointIdx !== undefined && (
+              <>
+                <button
+                  onClick={() => {
+                    setSelectedActorId(contextMenu.hitActorId!, contextMenu.hitWaypointIdx!);
+                    deleteSelectedWaypoint();
+                    setContextMenu(null);
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#E5484D]/20 text-[#FCA5A5]"
+                >
+                  删除走位点 #{contextMenu.hitWaypointIdx + 1}
+                </button>
+                <div className="my-1 h-px bg-[var(--border-subtle)]" />
+              </>
+            )}
+            {selectedActorId && !contextMenu.hitUtilityId && (
               <button
                 onClick={() => {
                   appendActorWaypoint(contextMenu.world, contextMenu.hitActorId || selectedActorId);
@@ -1801,7 +2663,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                 }}
                 className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-slate-200"
               >
-                在此处添加路径点
+                在此处添加走位点
               </button>
             )}
             <button
@@ -1821,7 +2683,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             >
               在此添加文字标注
             </button>
-            {selectedActorId && (
+            {(selectedActorId || contextMenu.hitDrawingId) && !contextMenu.hitUtilityId && (
               <>
                 <button
                   onClick={() => {
@@ -1830,7 +2692,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                   }}
                   className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-slate-200"
                 >
-                  复制所选对象 (Ctrl+D)
+                  复制所选对象
                 </button>
                 <button
                   onClick={() => {
@@ -1839,7 +2701,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                   }}
                   className="w-full px-3 py-1.5 text-left hover:bg-[#E5484D]/20 text-[#FCA5A5]"
                 >
-                  删除所选对象 (Del)
+                  删除所选对象
                 </button>
               </>
             )}
@@ -1851,7 +2713,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               }}
               className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[#38BDF8]"
             >
-              {rulerActive ? '关闭 2D 测距尺' : '开启 2D 转点测距尺 (G)'}
+              {rulerActive ? '关闭 2D 测距尺' : '开启 2D 转点测距尺'}
             </button>
             <button
               onClick={() => {
@@ -1863,7 +2725,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               }}
               className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-slate-300"
             >
-              重置画布视角 (R)
+              重置画布视角
             </button>
           </div>
         )}

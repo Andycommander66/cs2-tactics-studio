@@ -57,7 +57,7 @@ export function App() {
   const selectedRoundIdx = useStudioStore((s) => s.selectedRoundIdx);
   const replayCurrentTick = useStudioStore((s) => s.replayCurrentTick);
   const setReplayCurrentTick = useStudioStore((s) => s.setReplayCurrentTick);
-  const addOrActivateDemo = useStudioStore((s) => s.addOrActivateDemo);
+  const importCustomDemo = useStudioStore((s) => s.importCustomDemo);
   const setParseProgress = useStudioStore((s) => s.setParseProgress);
   const parseProgress = useStudioStore((s) => s.parseProgress);
 
@@ -110,8 +110,9 @@ export function App() {
   const activeRound = activeDemo?.rounds[selectedRoundIdx];
   const activeStrat = strats.find((s) => s.id === activeStratId);
 
-  // Initialize MkDocs Bridge (static demos in STATIC_DEMO_CATALOG now load strictly on-demand via selectDemo)
+  // Initialize MkDocs Bridge & hydrate persisted uploaded demos from IndexedDB
   useEffect(() => {
+    void useStudioStore.getState().hydrateCustomDemos();
     return initMkDocsBridge();
   }, []);
 
@@ -165,7 +166,7 @@ export function App() {
           const demo = await parseDemWithWorker(file, file.name, (percent, stage) => {
             setParseProgress({ active: true, percent, stage });
           });
-          addOrActivateDemo(demo);
+          importCustomDemo(demo, file.name);
           setParseProgress({ active: false, percent: 100, stage: '' });
         } else if (lower.endsWith('.gz')) {
           setParseProgress({ active: true, percent: 50, stage: '解压轻量复盘...' });
@@ -174,13 +175,13 @@ export function App() {
           if (!parsed || !Array.isArray(parsed.rounds)) {
             throw new Error('压缩 JSON 结构无效，缺少 rounds 字段');
           }
-          addOrActivateDemo(validateReplay(parsed));
+          importCustomDemo(validateReplay(parsed), file.name);
           setParseProgress({ active: false, percent: 100, stage: '' });
         } else if (lower.endsWith('.json')) {
           const text = await file.text();
           const parsed = JSON.parse(text);
           if (parsed && Array.isArray(parsed.rounds)) {
-            addOrActivateDemo(validateReplay(parsed));
+            importCustomDemo(validateReplay(parsed), file.name);
           } else if (parsed && Array.isArray(parsed.actors)) {
             addOrActivateStrat(validateStratDocument(parsed));
           } else {
@@ -198,7 +199,7 @@ export function App() {
         });
       }
     },
-    [addOrActivateDemo, addOrActivateStrat, setParseProgress]
+    [importCustomDemo, addOrActivateStrat, setParseProgress]
   );
 
   // Global keyboard shortcuts (silenced cleanly inside editable controls)
@@ -460,6 +461,7 @@ export function App() {
             activeRound={activeRound}
             activeStrat={activeStrat}
             activeUtilityType={activeUtilityType}
+            onUpdateUtilityType={setActiveUtilityType}
             onReplayTickUi={setReplayCurrentTick}
             onStratTimeUi={setStratCurrentTime}
             onDropFiles={handleImportFiles}
