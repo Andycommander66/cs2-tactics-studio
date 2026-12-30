@@ -1,0 +1,1295 @@
+/* ============================================================================
+ * CS2 Tactical Studio — Homepage
+ * Dark command-deck hero (interactive dot grid + 3D diorama), editorial tool
+ * cards and the 9-map rail. Everything is scoped under .cs2-home / .cs2-hero so
+ * documentation pages, the playbook hub and the workbench keep their styles.
+ * ========================================================================== */
+
+/* ---------- Page shell: the landing page uses the full viewport width ---------- */
+.md-main__inner:has(.cs2-home) {
+  max-width: none;
+  margin-top: 0;
+}
+.md-content__inner:has(.cs2-home) {
+  margin: 0;
+  padding-top: 0;
+}
+.md-content__inner:has(.cs2-home)::before,
+.md-content__inner:has(.cs2-home) > :is(.md-tags, .md-content__button) {
+  display: none;
+}
+
+.cs2-home {
+  --home-max: 84rem;
+  --home-pad: clamp(1rem, 3.4vw, 2.75rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --mono: var(--md-code-font);
+  --display: 'Plus Jakarta Sans', 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', sans-serif;
+  color: var(--cs2-ink);
+}
+
+/* ---------- Hero tokens: warm alabaster in the light scheme, obsidian in the dark one ---------- */
+.cs2-home,
+[data-md-color-scheme='default'] .cs2-home {
+  --h-bg: #f6f4ef;
+  --h-bg-2: #fdfcfa;
+  --h-ink: #171614;
+  --h-ink-2: #5c5952;
+  --h-ink-3: #8a857b;
+  --h-line: rgba(23, 22, 20, 0.1);
+  --h-line-2: rgba(23, 22, 20, 0.2);
+  --h-accent: #c94a29;
+  --h-accent-2: #e39a1c;
+  --h-soft: rgba(23, 22, 20, 0.035);
+  --h-soft-2: rgba(23, 22, 20, 0.07);
+  --h-grid: rgba(23, 22, 20, 0.07);
+  --h-floor: rgba(201, 74, 41, 0.1);
+  --h-bar: rgba(253, 252, 250, 0.92);
+  --h-bar-shadow: 0 18px 40px -20px rgba(23, 22, 20, 0.28);
+  --h-accent-shadow: rgba(201, 74, 41, 0.55);
+}
+[data-md-color-scheme='slate'] .cs2-home {
+  --h-bg: #141312;
+  --h-bg-2: #1c1b19;
+  --h-ink: #f4f1ea;
+  --h-ink-2: #b9b4a8;
+  --h-ink-3: #857f75;
+  --h-line: rgba(244, 241, 234, 0.1);
+  --h-line-2: rgba(244, 241, 234, 0.2);
+  --h-accent: #e0613f;
+  --h-accent-2: #f0b232;
+  --h-soft: rgba(244, 241, 234, 0.045);
+  --h-soft-2: rgba(244, 241, 234, 0.08);
+  --h-grid: rgba(244, 241, 234, 0.075);
+  --h-floor: rgba(255, 172, 112, 0.2);
+  --h-bar: rgba(28, 27, 25, 0.86);
+  --h-bar-shadow: 0 20px 44px -20px rgba(0, 0, 0, 0.9);
+  --h-accent-shadow: rgba(224, 97, 63, 0.7);
+}
+
+.cs2-home .cs2-section {
+  max-width: var(--home-max);
+  margin-inline: auto;
+  padding-inline: var(--home-pad);
+}
+
+/* ============================================================================
+ * Hero
+ * ========================================================================== */
+.cs2-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: clamp(560px, calc(100svh - 6.4rem), 920px);
+  background: var(--h-bg);
+  color: var(--h-ink);
+  border-bottom: 1px solid var(--h-line);
+}
+[data-md-color-scheme='default'] .cs2-hero {
+  background: linear-gradient(180deg, var(--h-bg-2) 0%, var(--h-bg) 64%);
+}
+.cs2-hero__grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
+}
+.cs2-hero__glow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(640px circle at var(--mx, 72%) var(--my, 46%), color-mix(in srgb, var(--h-accent) 11%, transparent), transparent 64%),
+    radial-gradient(ellipse 46% 42% at 73% 58%, color-mix(in srgb, var(--h-accent-2) 9%, transparent), transparent 72%);
+}
+.cs2-hero__inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: var(--home-max);
+  margin-inline: auto;
+  padding: clamp(2.2rem, 5.2vh, 4.2rem) var(--home-pad) clamp(3rem, 6vh, 4.6rem);
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.22fr);
+  gap: clamp(1.4rem, 3vw, 3.2rem);
+  align-items: center;
+}
+
+/* Eyebrow with three signal bars */
+.cs2-hero .studio-eyeline {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--h-accent);
+  font: 700 0.66rem/1.4 var(--mono);
+  letter-spacing: 0.18em;
+}
+.cs2-hero .studio-eyeline i,
+.cs2-hero .studio-eyeline i::before,
+.cs2-hero .studio-eyeline i::after {
+  display: block;
+  width: 0.2rem;
+  height: 0.72rem;
+  background: currentColor;
+}
+.cs2-hero .studio-eyeline i {
+  position: relative;
+  margin-inline: 0.4rem;
+  transform: skew(-21deg);
+}
+.cs2-hero .studio-eyeline i::before,
+.cs2-hero .studio-eyeline i::after {
+  position: absolute;
+  content: '';
+}
+.cs2-hero .studio-eyeline i::before {
+  left: -0.36rem;
+  opacity: 0.45;
+}
+.cs2-hero .studio-eyeline i::after {
+  left: 0.36rem;
+}
+.cs2-home.is-in .cs2-hero .studio-eyeline i,
+.cs2-home.is-in .cs2-hero .studio-eyeline i::before,
+.cs2-home.is-in .cs2-hero .studio-eyeline i::after {
+  animation: cs2-eyeline-tick 3.4s var(--ease-io) infinite;
+}
+.cs2-home.is-in .cs2-hero .studio-eyeline i::before {
+  animation-delay: 0.16s;
+}
+.cs2-home.is-in .cs2-hero .studio-eyeline i::after {
+  animation-delay: 0.32s;
+}
+@keyframes cs2-eyeline-tick {
+  0%, 62%, 100% { opacity: 0.38; }
+  14% { opacity: 1; }
+}
+
+/* Headline */
+.md-typeset .cs2-hero .cs2-hero-title {
+  margin: 1.05rem 0 1.15rem !important;
+  font-family: var(--display) !important;
+  font-size: clamp(2.45rem, 5.25vw, 4.75rem) !important;
+  line-height: 1.08 !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.045em !important;
+  color: var(--h-ink) !important;
+  text-wrap: balance;
+}
+.cs2-hero-title__mark {
+  color: var(--h-accent);
+}
+.cs2-hero-title .cs2-ch {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* Rolling keyword line */
+.md-typeset .cs2-hero .cs2-hero-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.95rem;
+  font-size: clamp(1.08rem, 1.65vw, 1.5rem);
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 1.4;
+  color: var(--h-ink);
+}
+.cs2-roll {
+  position: relative;
+  display: inline-grid;
+  height: 1.4em;
+  overflow: hidden;
+  color: var(--h-accent);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+}
+.cs2-roll__list {
+  display: grid;
+  grid-auto-rows: 1.4em;
+  transform: translateY(calc(var(--roll-i, 0) * -1.4em));
+  transition: transform 0.72s var(--ease-out);
+}
+.cs2-roll__list > span {
+  height: 1.4em;
+  line-height: 1.4em;
+  padding-inline: 0.12em;
+  white-space: nowrap;
+}
+.cs2-roll::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.08em;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.55;
+  transform-origin: left;
+  animation: cs2-roll-line 2.8s var(--ease-io) infinite;
+}
+@keyframes cs2-roll-line {
+  0% { transform: scaleX(0); transform-origin: left; }
+  46% { transform: scaleX(1); transform-origin: left; }
+  54% { transform: scaleX(1); transform-origin: right; }
+  100% { transform: scaleX(0); transform-origin: right; }
+}
+
+/* Lead */
+.md-typeset .cs2-hero .cs2-hero-lead {
+  margin: 0;
+  max-width: 27rem;
+  font-size: 0.93rem;
+  line-height: 1.85;
+  color: var(--h-ink-2);
+  text-wrap: balance;
+}
+
+/* Actions */
+.cs2-hero .landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 1.9rem;
+}
+.md-typeset .cs2-hero .landing-actions a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.95rem;
+  padding: 0 1.4rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-soft);
+  color: var(--h-ink);
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: none;
+  overflow: hidden;
+  will-change: transform;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.3s ease,
+    transform 0.4s var(--ease-out);
+}
+.md-typeset .cs2-hero .landing-actions a svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  transition: transform 0.35s var(--ease-out);
+}
+.md-typeset .cs2-hero .landing-actions a:hover {
+  border-color: var(--h-accent);
+  background: var(--h-soft-2);
+}
+.md-typeset .cs2-hero .landing-actions a:hover svg {
+  transform: translateX(3px);
+}
+.md-typeset .cs2-hero .landing-actions .studio-solid {
+  background: var(--h-accent);
+  border-color: transparent;
+  color: #fff;
+  box-shadow:
+    0 14px 34px -12px var(--h-accent-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.md-typeset .cs2-hero .landing-actions .studio-solid:hover {
+  background: color-mix(in srgb, var(--h-accent) 88%, #fff);
+  box-shadow:
+    0 18px 40px -12px var(--h-accent-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.md-typeset .cs2-hero .landing-actions .studio-solid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.34) 50%, transparent 62%);
+  transform: translateX(-120%);
+  animation: cs2-sheen 5.6s var(--ease-io) 1.4s infinite;
+  pointer-events: none;
+}
+@keyframes cs2-sheen {
+  0%, 62% { transform: translateX(-120%); }
+  86%, 100% { transform: translateX(120%); }
+}
+
+/* Coordinate ruler along the bottom edge: the marker follows the pointer */
+.cs2-hero__ruler {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  height: 1.35rem;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, var(--h-line-2) 0 1px, transparent 1px 30px) left bottom / 100% 0.5rem no-repeat,
+    repeating-linear-gradient(90deg, var(--h-line) 0 1px, transparent 1px 6px) left bottom / 100% 0.24rem no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+}
+.cs2-hero__marker {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1.35rem;
+  background: var(--h-accent);
+  transform: translate3d(var(--mark, 40vw), 0, 0);
+  will-change: transform;
+}
+.cs2-hero__marker span {
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.72rem;
+  font: 600 0.56rem/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--h-accent);
+  white-space: nowrap;
+}
+.cs2-hero__marker::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--h-accent);
+  box-shadow: 0 0 0 0 rgba(224, 97, 63, 0.5);
+  animation: cs2-marker-pulse 2.4s ease-out infinite;
+}
+@keyframes cs2-marker-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(224, 97, 63, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 9px rgba(224, 97, 63, 0); }
+}
+
+/* ============================================================================
+ * 3D stage
+ * ========================================================================== */
+.cs2-hero .landing-visual {
+  --deck: 4.7rem;
+  --sky: 1.7rem;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: clamp(430px, 41vw, 640px);
+  user-select: none;
+  color: var(--h-ink);
+  font-size: 0.67rem;
+}
+.cs2-hero .landing-visual::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 var(--deck);
+  z-index: -2;
+  background:
+    linear-gradient(var(--h-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--h-grid) 1px, transparent 1px);
+  background-size: 60px 60px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 54%, #000 18%, transparent 80%);
+  mask-image: radial-gradient(ellipse 72% 70% at 50% 54%, #000 18%, transparent 80%);
+}
+.cs2-hero .landing-visual::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 var(--deck);
+  z-index: -1;
+  background: radial-gradient(ellipse 50% 24% at 50% 77%, var(--h-floor), transparent 82%);
+}
+.cs2-hero .landing-visual canvas,
+.cs2-hero .scene-poster {
+  position: absolute;
+  inset: 0 0 var(--deck);
+  width: 100%;
+  height: calc(100% - var(--deck));
+}
+.cs2-hero .landing-visual canvas {
+  top: var(--sky);
+  height: calc(100% - var(--sky) - var(--deck));
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+.cs2-hero .landing-visual canvas.turning {
+  cursor: grabbing;
+}
+.cs2-hero .landing-visual :is(button, canvas, a):focus-visible {
+  outline: 2px solid var(--h-accent);
+  outline-offset: 3px;
+}
+.cs2-hero .landing-visual:not([data-view='model']) :is(.scene-controls, .scene-label) {
+  display: none;
+}
+.cs2-hero .landing-visual[data-view='model'] .scene-poster {
+  display: none;
+}
+.cs2-hero .landing-visual:not([data-view='model']) canvas {
+  visibility: hidden;
+}
+.cs2-hero .landing-visual .cs2-hero-3d-media {
+  background-image: url('../assets/hero-3d-light.webp');
+  background-size: 94% auto;
+  background-position: center;
+  background-repeat: no-repeat;
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 68%, transparent 112%);
+  mask-image: radial-gradient(ellipse closest-side, #000 68%, transparent 112%);
+}
+[data-md-color-scheme='slate'] .cs2-hero .landing-visual .cs2-hero-3d-media {
+  background-image: url('../assets/hero-3d-dark.webp');
+}
+.cs2-hero .scene-poster span {
+  display: block;
+  margin-top: 0.8rem;
+  text-align: center;
+  color: var(--h-accent);
+}
+.cs2-hero .scene-label,
+.cs2-hero .scene-cameras,
+.cs2-hero .scene-caption,
+.cs2-hero .scene-bar,
+.cs2-hero .scene-description {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.cs2-hero .scene-label {
+  top: 0.1rem;
+  left: 0.1rem;
+  font-weight: 670;
+  pointer-events: none;
+}
+.cs2-hero .scene-label b {
+  font: 700 0.61rem/1.45 var(--mono);
+  color: var(--h-accent);
+  padding: 0.085rem 0.3rem;
+  background: color-mix(in srgb, var(--h-accent) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--h-accent) 32%, transparent);
+  border-radius: 0.25rem;
+}
+.cs2-hero .scene-label span,
+.cs2-hero .scene-caption,
+.cs2-hero .scene-description {
+  color: var(--h-ink-3);
+  font-weight: 500;
+}
+.cs2-hero .scene-cameras {
+  top: 0;
+  right: 0;
+}
+.cs2-hero .scene-caption {
+  right: 0.1rem;
+  bottom: calc(var(--deck) + 0.3rem);
+  pointer-events: none;
+  font-size: 0.62rem;
+}
+.cs2-hero .scene-caption svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.cs2-hero .scene-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  min-height: 1.95rem;
+  min-width: 1.95rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--h-ink-2);
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.cs2-hero .scene-cameras button {
+  padding: 0;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line);
+}
+.cs2-hero .scene-controls button:hover {
+  color: var(--h-accent);
+  background: var(--h-soft-2);
+}
+.cs2-hero .scene-bar {
+  left: 50%;
+  bottom: 1.6rem;
+  transform: translateX(-50%);
+  gap: 0.2rem;
+  padding: 0.3rem;
+  white-space: nowrap;
+  background: var(--h-bar);
+  border: 1px solid var(--h-line);
+  border-radius: 0.9rem;
+  box-shadow: var(--h-bar-shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.cs2-hero .scene-bar::after {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--h-accent), var(--h-accent-2));
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+.cs2-hero .scene-bar button span {
+  font: 500 0.56rem/1 var(--mono);
+  opacity: 0.7;
+}
+.cs2-hero .scene-controls button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--h-accent) 17%, transparent);
+  color: var(--h-accent);
+}
+.cs2-hero .scene-bar button[data-view='play'] {
+  background: var(--h-accent);
+  color: #fff;
+  padding: 0;
+}
+.cs2-hero .scene-bar button[data-view='play']:hover {
+  background: color-mix(in srgb, var(--h-accent) 88%, #fff);
+  color: #fff;
+}
+.cs2-hero .scene-description {
+  left: 0;
+  bottom: 0.15rem;
+  width: 100%;
+  justify-content: center;
+  font-size: 0.67rem;
+}
+/* Loading shimmer shown until the WebGL module paints its first frame */
+.cs2-hero .landing-visual.is-loading::after {
+  background:
+    radial-gradient(ellipse 46% 30% at 50% 62%, var(--h-soft-2), transparent 70%);
+  animation: cs2-stage-breathe 1.6s ease-in-out infinite;
+}
+@keyframes cs2-stage-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+/* ============================================================================
+ * Hero entrance choreography
+ * ========================================================================== */
+html.cs2-home-boot .cs2-home [data-in] {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+}
+html.cs2-home-boot .cs2-home.is-in [data-in] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.85s var(--ease-out) var(--d, 0ms),
+    transform 0.95s var(--ease-out) var(--d, 0ms);
+}
+html.cs2-home-boot .cs2-home .cs2-hero-title .cs2-ch {
+  opacity: 0;
+  transform: translate3d(0, 0.62em, 0);
+}
+html.cs2-home-boot .cs2-home.is-in .cs2-hero-title .cs2-ch {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.5s ease var(--cd, 0ms),
+    transform 0.9s var(--ease-out) var(--cd, 0ms);
+}
+/* once the entrance has finished, the glyphs are driven by the pointer alone */
+html .cs2-home.is-settled .cs2-hero-title .cs2-ch {
+  transition: none;
+}
+html.cs2-home-boot .cs2-home .cs2-hero__grid,
+html.cs2-home-boot .cs2-home .cs2-hero__ruler {
+  opacity: 0;
+}
+html.cs2-home-boot .cs2-home.is-in :is(.cs2-hero__grid, .cs2-hero__ruler) {
+  opacity: 1;
+  transition: opacity 1.2s ease 0.1s;
+}
+html.cs2-home-boot .cs2-home .landing-visual {
+  opacity: 0;
+  transform: translate3d(0, 34px, 0) scale(0.965);
+}
+html.cs2-home-boot .cs2-home.is-in .landing-visual {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.9s ease 0.28s,
+    transform 1.15s var(--ease-out) 0.28s;
+}
+
+/* ============================================================================
+ * Keyword marquee
+ * ========================================================================== */
+.cs2-home .cs2-marquee {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  padding: 0.85rem 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--cs2-border);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+.cs2-home .cs2-marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 1.6rem;
+  animation: cs2-marquee-scroll 42s linear infinite;
+}
+.cs2-home .cs2-marquee:hover .cs2-marquee-track {
+  animation-play-state: paused;
+}
+.cs2-home .cs2-marquee-group {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  flex-shrink: 0;
+}
+.cs2-home .cs2-marquee-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  font: 600 0.7rem/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cs2-ink-2);
+  white-space: nowrap;
+}
+.cs2-home .cs2-marquee-item::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cs2-accent);
+}
+.cs2-home .cs2-marquee-group > .cs2-marquee-item:last-child::after {
+  display: none;
+}
+
+/* ============================================================================
+ * Section headings
+ * ========================================================================== */
+.cs2-home .launch-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: clamp(2.6rem, 5.5vw, 4.4rem);
+  padding-bottom: 1.05rem;
+}
+.md-typeset .cs2-home .launch-heading h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--display);
+  font-size: clamp(1.2rem, 1.9vw, 1.55rem);
+  font-weight: 740;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  color: var(--cs2-ink);
+}
+.cs2-home .cs2-sec-idx {
+  font: 600 0.68rem/1 var(--mono);
+  letter-spacing: 0.1em;
+  color: var(--cs2-accent);
+}
+.md-typeset .cs2-home .launch-heading a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--cs2-ink-2);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+.md-typeset .cs2-home .launch-heading a:hover {
+  color: var(--cs2-accent);
+}
+.cs2-home .launch-heading svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  transition: transform 0.3s var(--ease-out);
+}
+.cs2-home .launch-heading a:hover svg:last-child {
+  transform: translateX(3px);
+}
+
+/* ============================================================================
+ * Tool cards
+ * ========================================================================== */
+.cs2-home .launch-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.95rem;
+}
+.md-typeset .cs2-home .launch-item {
+  --mx: 50%;
+  --my: 50%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --glow: 0;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  min-height: 6.9rem;
+  padding: 1.2rem 1.3rem;
+  border: 1px solid var(--cs2-border);
+  border-radius: 1.05rem;
+  background: var(--cs2-surface);
+  color: var(--cs2-ink);
+  text-decoration: none;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition:
+    transform 0.45s var(--ease-out),
+    border-color 0.25s ease,
+    box-shadow 0.45s ease;
+  will-change: transform;
+}
+.md-typeset .cs2-home .launch-item:hover,
+.md-typeset .cs2-home .launch-item.is-ping {
+  border-color: var(--cs2-accent-border);
+  box-shadow: var(--cs2-shadow-sm);
+}
+/* pointer spotlight */
+.cs2-home .launch-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--glow);
+  background: radial-gradient(260px circle at var(--mx) var(--my), rgba(201, 74, 41, 0.13), transparent 68%);
+  transition: opacity 0.35s ease;
+}
+/* glowing border that follows the pointer */
+.cs2-home .launch-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: var(--glow);
+  background: radial-gradient(200px circle at var(--mx) var(--my), var(--cs2-accent), transparent 70%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: opacity 0.35s ease;
+}
+/* idle sweep */
+.cs2-home .launch-item .cs2-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 34%, color-mix(in srgb, var(--cs2-accent) 13%, transparent) 50%, transparent 66%);
+  transform: translateX(-110%);
+  opacity: 0;
+}
+.cs2-home .launch-item.is-ping .cs2-fx {
+  animation: cs2-card-sweep 1.35s var(--ease-out);
+}
+@keyframes cs2-card-sweep {
+  0% { transform: translateX(-110%); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateX(110%); opacity: 0; }
+}
+.cs2-home .launch-item > i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.9rem;
+  color: var(--cs2-accent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  transition:
+    color 0.3s ease,
+    background-color 0.3s ease,
+    transform 0.5s var(--ease-out);
+}
+.cs2-home .launch-item > i svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.cs2-home .launch-item:is([data-entry='book'], [data-entry='scout']) > i {
+  color: var(--studio-blue, var(--cs2-steel));
+}
+.cs2-home .launch-item:is([data-entry='pen'], [data-entry='demo']) > i {
+  color: var(--studio-aqua, #087869);
+}
+.cs2-home .launch-item:hover > i,
+.cs2-home .launch-item.is-ping > i {
+  color: var(--cs2-accent-ink);
+  background: var(--cs2-accent);
+  transform: translateY(-2px) rotate(-4deg);
+}
+.cs2-home .launch-item > i svg :is(path, circle, rect) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.cs2-home .launch-item:hover > i svg :is(path, circle, rect),
+.cs2-home .launch-item.is-ping > i svg :is(path, circle, rect) {
+  animation: cs2-icon-draw 0.85s var(--ease-out) both;
+}
+@keyframes cs2-icon-draw {
+  0% { stroke-dashoffset: 1; }
+  100% { stroke-dashoffset: 0; }
+}
+.cs2-home .launch-item strong,
+.cs2-home .launch-item small {
+  display: block;
+}
+.cs2-home .launch-item strong {
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: color 0.2s ease;
+}
+.md-typeset .cs2-home .launch-item small {
+  margin-top: 0.22rem;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  color: var(--cs2-ink-2);
+  opacity: 1;
+}
+.cs2-home .launch-item:hover strong,
+.cs2-home .launch-item.is-ping strong {
+  color: var(--cs2-accent);
+}
+.cs2-home .launch-item em {
+  position: absolute;
+  top: 0.85rem;
+  right: 1.05rem;
+  font: 600 0.58rem/1 var(--mono);
+  font-style: normal;
+  letter-spacing: 0.12em;
+  color: var(--cs2-ink-muted);
+  transition: color 0.2s ease;
+}
+.cs2-home .launch-item:hover em,
+.cs2-home .launch-item.is-ping em {
+  color: var(--cs2-accent);
+}
+.cs2-home .launch-item > svg {
+  position: relative;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--cs2-ink-muted);
+  transition:
+    transform 0.35s var(--ease-out),
+    color 0.2s ease;
+}
+.cs2-home .launch-item:hover > svg,
+.cs2-home .launch-item.is-ping > svg {
+  color: var(--cs2-accent);
+  transform: translateX(4px);
+}
+.cs2-home .launch-item:focus-visible,
+.cs2-home .cs2-hcard:focus-visible {
+  outline: 2px solid var(--cs2-accent);
+  outline-offset: 3px;
+}
+
+/* ============================================================================
+ * 9-map rail
+ * ========================================================================== */
+.cs2-home .cs2-hscroll-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: -0.35rem;
+  padding-bottom: 0.5rem;
+}
+.cs2-home .cs2-hscroll-hint {
+  font-size: 0.78rem;
+  color: var(--cs2-ink-2);
+}
+.cs2-home .cs2-hscroll-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.cs2-home .cs2-hscroll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--cs2-border-strong);
+  background: var(--cs2-surface);
+  color: var(--cs2-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.3s var(--ease-out);
+}
+.cs2-home .cs2-hscroll-btn:hover {
+  border-color: var(--cs2-accent);
+  color: var(--cs2-accent);
+  transform: translateY(-1px);
+}
+.cs2-home .cs2-hscroll-track {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  padding: 0.35rem 0.1rem 1rem;
+  cursor: grab;
+  scrollbar-width: none;
+  scroll-snap-type: none;
+}
+.cs2-home .cs2-hscroll-track::-webkit-scrollbar {
+  display: none;
+}
+.cs2-home .cs2-hscroll-track.is-dragging {
+  cursor: grabbing;
+}
+.cs2-home .cs2-hcard {
+  --mx: 50%;
+  --my: 50%;
+  --glow: 0;
+  --px: 0px;
+  --py: 0px;
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 clamp(220px, 21vw, 285px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--cs2-border);
+  border-radius: 1.05rem;
+  background: var(--cs2-surface);
+  text-decoration: none !important;
+  transition:
+    transform 0.45s var(--ease-out),
+    border-color 0.25s ease,
+    box-shadow 0.45s ease;
+}
+.cs2-home .cs2-hcard:hover {
+  transform: translateY(-4px);
+  border-color: var(--cs2-accent-border);
+  box-shadow: var(--cs2-shadow);
+}
+.cs2-home .cs2-hcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: var(--glow);
+  background: radial-gradient(240px circle at var(--mx) var(--my), var(--cs2-accent), transparent 70%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: opacity 0.35s ease;
+}
+.cs2-home .cs2-hcard-media {
+  position: relative;
+  height: clamp(132px, 13.5vw, 176px);
+  overflow: hidden;
+  background: #141312;
+  border-bottom: 1px solid var(--cs2-border);
+}
+.cs2-home .cs2-hcard-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.08) translate3d(var(--px), var(--py), 0);
+  transition: transform 0.6s var(--ease-out);
+}
+.cs2-home .cs2-hcard.is-hover .cs2-hcard-media img {
+  transition: none;
+}
+.cs2-home .cs2-hcard:hover .cs2-hcard-media img,
+.cs2-home .cs2-hcard.is-ping .cs2-hcard-media img {
+  transform: scale(1.14) translate3d(var(--px), var(--py), 0);
+}
+/* radar scan line */
+.cs2-home .cs2-hcard-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 0%, transparent 42%, rgba(224, 97, 63, 0.42) 50%, transparent 58%, transparent 100%);
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+.cs2-home .cs2-hcard:hover .cs2-hcard-media::after {
+  animation: cs2-scan 1.5s linear infinite;
+}
+.cs2-home .cs2-hcard.is-ping .cs2-hcard-media::after {
+  animation: cs2-scan 1.5s linear 1;
+}
+@keyframes cs2-scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+.cs2-home .cs2-hcard-idx {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.7rem;
+  z-index: 1;
+  padding: 0.16rem 0.42rem;
+  border-radius: 0.35rem;
+  background: rgba(20, 19, 18, 0.78);
+  border: 1px solid rgba(244, 241, 234, 0.2);
+  color: #f4f1ea;
+  font: 600 0.58rem/1.3 var(--mono);
+  letter-spacing: 0.08em;
+}
+.cs2-home .cs2-hcard-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.8rem 0.95rem;
+}
+.cs2-home .cs2-hcard-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.cs2-home .cs2-hcard-icon {
+  width: 26px;
+  height: 26px;
+  padding: 2px;
+  border-radius: 6px;
+  background: #171614;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.cs2-home .cs2-hcard-title {
+  font-family: var(--display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--cs2-ink);
+}
+.cs2-home .cs2-hcard-sub {
+  font-size: 0.68rem;
+  color: var(--cs2-ink-muted);
+}
+.cs2-home .cs2-hcard-arrow {
+  display: inline-block;
+  font: 600 0.86rem/1 var(--mono);
+  color: var(--cs2-accent);
+  transition: transform 0.35s var(--ease-out);
+}
+.cs2-home .cs2-hcard:hover .cs2-hcard-arrow {
+  transform: translate(3px, -3px);
+}
+.cs2-home .cs2-hscroll-bar {
+  height: 2px;
+  margin-bottom: 0.4rem;
+  border-radius: 999px;
+  background: var(--cs2-border);
+  overflow: hidden;
+}
+.cs2-home .cs2-hscroll-bar-fill {
+  width: 25%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cs2-accent);
+  transition: width 0.12s ease-out;
+}
+
+/* ============================================================================
+ * Status line
+ * ========================================================================== */
+.cs2-home .cs2-status {
+  max-width: var(--home-max);
+  margin: clamp(2rem, 4vw, 3rem) auto clamp(1.6rem, 3vw, 2.4rem);
+  padding-inline: var(--home-pad);
+}
+.cs2-home .cs2-uptime-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--cs2-border);
+  background: var(--cs2-surface);
+  font: 500 0.72rem/1 var(--mono);
+  color: var(--cs2-ink-2);
+}
+.cs2-home .cs2-uptime-bar strong {
+  font-weight: 600;
+  color: var(--cs2-ink);
+  font-variant-numeric: tabular-nums;
+}
+.cs2-home .cs2-uptime-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3f7358;
+  box-shadow: 0 0 0 0 rgba(63, 115, 88, 0.55);
+  animation: cs2-uptime-pulse 2.4s ease-out infinite;
+}
+@keyframes cs2-uptime-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(63, 115, 88, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 8px rgba(63, 115, 88, 0); }
+}
+
+/* ============================================================================
+ * Responsive
+ * ========================================================================== */
+@media (max-width: 1180px) {
+  .cs2-home .launch-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cs2-hero__inner {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  }
+  .cs2-hero .landing-visual {
+    height: clamp(400px, 46vw, 560px);
+  }
+}
+@media (max-width: 970px) {
+  .cs2-hero {
+    min-height: 0;
+  }
+  .cs2-hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.6rem;
+    padding-bottom: 3.4rem;
+  }
+  .cs2-hero .landing-visual {
+    height: clamp(360px, 62vw, 500px);
+    --sky: 2.3rem;
+  }
+  .cs2-hero .landing-actions a {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 700px) {
+  .cs2-hero__inner {
+    padding-top: 1.5rem;
+    gap: 1.1rem;
+  }
+  .md-typeset .cs2-hero .cs2-hero-title {
+    margin: 0.7rem 0 0.8rem !important;
+    font-size: clamp(2.05rem, 9.4vw, 2.9rem) !important;
+  }
+  .md-typeset .cs2-hero .cs2-hero-lead {
+    font-size: 0.82rem;
+    line-height: 1.7;
+  }
+  .cs2-hero .landing-actions {
+    margin-top: 1.25rem;
+    gap: 0.5rem;
+  }
+  .md-typeset .cs2-hero .landing-actions a {
+    flex: 1 1 auto;
+    height: 2.7rem;
+    padding: 0 0.7rem;
+    font-size: 0.78rem;
+  }
+  .cs2-hero .landing-visual {
+    height: clamp(330px, 84vw, 440px);
+    --deck: 4.9rem;
+  }
+  .cs2-hero .scene-bar {
+    width: min(100%, 23rem);
+  }
+  .cs2-hero .scene-bar button[data-phase] {
+    flex: 1;
+    padding-inline: 0.25rem;
+  }
+  .cs2-hero .scene-caption {
+    display: none;
+  }
+  .cs2-home .launch-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .md-typeset .cs2-home .launch-item {
+    min-height: 5.2rem;
+    padding: 0.95rem 1rem;
+  }
+  .cs2-home .launch-item > i {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+  }
+  .cs2-home .cs2-hcard {
+    flex: 0 0 216px;
+  }
+  .cs2-home .launch-heading {
+    margin-top: 2.1rem;
+  }
+}
+
+/* ============================================================================
+ * Reduced motion: show the finished composition, skip every loop
+ * ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html.cs2-home-boot .cs2-home [data-in],
+  html.cs2-home-boot .cs2-home .cs2-hero-title .cs2-ch,
+  html.cs2-home-boot .cs2-home :is(.cs2-hero__grid, .cs2-hero__ruler, .landing-visual) {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .cs2-home :is(.cs2-marquee-track, .cs2-roll::after, .cs2-uptime-dot, .cs2-hero__marker::before),
+  .cs2-home .studio-eyeline :is(i, i::before, i::after),
+  .md-typeset .cs2-home .landing-actions .studio-solid::after {
+    animation: none !important;
+  }
+  .cs2-home .cs2-marquee-track {
+    transform: none;
+  }
+  .md-typeset .cs2-home .launch-item,
+  .cs2-home .cs2-hcard {
+    transform: none !important;
+    transition: border-color 0.2s ease !important;
+  }
+  .cs2-home .launch-item .cs2-fx,
+  .cs2-home .launch-item::before,
+  .cs2-home .launch-item::after,
+  .cs2-home .cs2-hcard::after,
+  .cs2-home .cs2-hcard-media::after {
+    display: none;
+  }
+}

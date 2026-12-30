@@ -1,56 +1,304 @@
 {% extends "base.html" %}
+{% set is_home = page and (page.is_homepage or page.url == 'en/') %}
 
 {% block extrahead %}
   {{ super() }}
   <link rel="stylesheet" href="{{ 'stylesheets/studio-shell.css' | url }}">
+  {% if is_home %}
+  <link rel="stylesheet" href="{{ 'stylesheets/cs2-home.css' | url }}">
+  <link rel="modulepreload" href="{{ 'apps/cs2-tactics/diorama.js' | url }}">
+  <script defer src="{{ 'javascripts/cs2-home.js' | url }}"></script>
+  {% endif %}
   <script>
     (function () {
       var d = document.documentElement;
+      var home = {{ 'true' if is_home else 'false' }};
+      var isTop = false;
       d.dataset.cs2Lang = /^\/en(\/|$)/.test(window.location.pathname) ? 'en' : 'zh';
       try {
-        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (window.self === window.top && !reduced && !window.sessionStorage.getItem('cs2_boot_seen')) {
+        isTop = window.self === window.top;
+        if (!isTop) return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var store = window.sessionStorage;
+        var nav = JSON.parse(store.getItem('cs2_nav') || 'null');
+        store.removeItem('cs2_nav');
+        if (nav && Date.now() - nav.t < 9000) d.classList.add('cs2-arrive');
+        if (home) d.classList.add('cs2-home-boot');
+        if (!store.getItem('cs2_boot_seen')) {
           d.classList.add('cs2-boot-active');
+          store.setItem('cs2_boot_seen', '1');
+          // tint the page canvas with the saved scheme before the body is parsed
+          var dark = false;
+          try {
+            var pal = JSON.parse(window.localStorage.getItem('__palette') || 'null');
+            dark = !!(pal && pal.color && pal.color.scheme === 'slate');
+          } catch (e) {}
+          d.style.backgroundColor = dark ? '#141312' : '#f6f4ef';
         }
       } catch (e) {}
     })();
   </script>
   <style>
-    #cs2-boot-splash { display: none; }
-    html.cs2-boot-active #cs2-boot-splash {
-      display: flex;
+    /* Curtain palette: paper in the light scheme, obsidian in the dark one. */
+    body {
+      --cs2-tr-bg: #f6f4ef;
+      --cs2-tr-ink: #171614;
+      --cs2-tr-ink-soft: rgba(23, 22, 20, 0.88);
+      --cs2-tr-grid: rgba(23, 22, 20, 0.05);
+      --cs2-tr-track: rgba(23, 22, 20, 0.14);
+      --cs2-tr-accent: #c94a29;
+    }
+    body[data-md-color-scheme='slate'] {
+      --cs2-tr-bg: #141312;
+      --cs2-tr-ink: #f4f1ea;
+      --cs2-tr-ink-soft: rgba(244, 241, 234, 0.88);
+      --cs2-tr-grid: rgba(244, 241, 234, 0.05);
+      --cs2-tr-track: rgba(244, 241, 234, 0.14);
+      --cs2-tr-accent: #e0613f;
+    }
+    /* Page transition layer: boot splash, leave cover and arrival reveal share one curtain. */
+    #cs2-transition {
       position: fixed;
       inset: 0;
-      z-index: 10050;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      background: #141312;
-      color: #f2efe9;
-      clip-path: inset(0 0 0 0);
-      opacity: 1;
-      transition: clip-path 0.44s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.34s ease;
-    }
-    html.cs2-boot-active #cs2-boot-splash.is-leaving {
-      clip-path: inset(0 0 100% 0);
-      opacity: 0;
+      z-index: 10060;
+      overflow: hidden;
+      visibility: hidden;
       pointer-events: none;
     }
+    html.cs2-leave #cs2-transition,
+    html.cs2-arrive #cs2-transition,
+    html.cs2-boot-active #cs2-transition,
+    html.cs2-boot-leaving #cs2-transition { visibility: visible; }
+    html.cs2-leave #cs2-transition { pointer-events: auto; }
+    #cs2-transition .cs2-tr-panel { position: absolute; inset: 0; background: var(--cs2-tr-bg); }
+    #cs2-transition .cs2-tr-panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(var(--cs2-tr-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--cs2-tr-grid) 1px, transparent 1px);
+      background-size: 48px 48px;
+      -webkit-mask-image: radial-gradient(ellipse 58% 58% at 50% 50%, #000 0%, transparent 80%);
+      mask-image: radial-gradient(ellipse 58% 58% at 50% 50%, #000 0%, transparent 80%);
+    }
+    #cs2-transition .cs2-tr-edge {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--cs2-tr-accent), #f0b232);
+      transform: translateY(100vh);
+    }
+    #cs2-transition .cs2-tr-core {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.1rem;
+      color: var(--cs2-tr-ink);
+      opacity: 0;
+    }
+    #cs2-transition .cs2-tr-mark { width: 5.6rem; height: 5.6rem; overflow: visible; }
+    #cs2-transition .cs2-tr-diamond { stroke: var(--cs2-tr-ink); stroke-opacity: 0.34; }
+    #cs2-transition .cs2-tr-chevron { stroke: var(--cs2-tr-ink); }
+    #cs2-transition .cs2-tr-dot { fill: var(--cs2-tr-accent); }
+    #cs2-transition .cs2-tr-word {
+      padding-left: 0.36em;
+      font: 700 0.74rem/1 var(--md-code-font, monospace);
+      letter-spacing: 0.36em;
+      color: var(--cs2-tr-ink-soft);
+      white-space: nowrap;
+    }
+    #cs2-transition .cs2-tr-bar {
+      width: 9.5rem;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--cs2-tr-track);
+      overflow: hidden;
+    }
+    #cs2-transition .cs2-tr-bar i {
+      display: block;
+      height: 100%;
+      background: var(--cs2-tr-accent);
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+
+    /* first visit: the mark draws itself while the page warms up */
+    html.cs2-boot-active #cs2-transition .cs2-tr-core { opacity: 1; }
+    html.cs2-boot-active #cs2-transition .cs2-tr-diamond {
+      stroke-dasharray: 120;
+      stroke-dashoffset: 120;
+      animation: cs2-tr-draw 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
+    }
+    html.cs2-boot-active #cs2-transition .cs2-tr-chevron {
+      stroke-dasharray: 60;
+      stroke-dashoffset: 60;
+      animation: cs2-tr-draw 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
+    }
+    html.cs2-boot-active #cs2-transition .cs2-tr-dot {
+      transform-origin: 24px 14.5px;
+      animation: cs2-tr-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
+    }
+    html.cs2-boot-active #cs2-transition .cs2-tr-word {
+      animation: cs2-tr-word 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+    }
+    html.cs2-boot-active #cs2-transition .cs2-tr-bar i {
+      animation: cs2-tr-fill 0.9s cubic-bezier(0.3, 0.1, 0.2, 1) 0.1s both;
+    }
+    html.cs2-boot-active #cs2-transition .cs2-tr-panel::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cs2-tr-accent) 85%, transparent), transparent);
+      animation: cs2-tr-sweep 1.15s cubic-bezier(0.45, 0, 0.2, 1) 0.12s both;
+    }
+
+    /* leaving: the curtain rises from the bottom edge */
+    html.cs2-leave #cs2-transition .cs2-tr-panel { animation: cs2-tr-cover 0.26s cubic-bezier(0.7, 0, 0.2, 1) both; }
+    html.cs2-leave #cs2-transition .cs2-tr-edge { animation: cs2-tr-edge 0.26s cubic-bezier(0.7, 0, 0.2, 1) both; }
+    html.cs2-leave #cs2-transition .cs2-tr-core { animation: cs2-tr-core-in 0.2s ease 0.08s both; }
+    html.cs2-leave #cs2-transition .cs2-tr-bar i { animation: cs2-tr-indeterminate 0.5s ease-in-out infinite; }
+
+    /* arriving (or the boot splash leaving): the curtain lifts away */
+    html.cs2-arrive #cs2-transition .cs2-tr-panel,
+    html.cs2-boot-leaving #cs2-transition .cs2-tr-panel { animation: cs2-tr-uncover 0.6s cubic-bezier(0.7, 0, 0.2, 1) both; }
+    html.cs2-arrive #cs2-transition .cs2-tr-edge,
+    html.cs2-boot-leaving #cs2-transition .cs2-tr-edge { animation: cs2-tr-edge 0.6s cubic-bezier(0.7, 0, 0.2, 1) both; }
+    html.cs2-arrive #cs2-transition .cs2-tr-core,
+    html.cs2-boot-leaving #cs2-transition .cs2-tr-core { animation: cs2-tr-core-out 0.2s ease both; }
+
+    /* page content settles in after the reveal (the homepage runs its own choreography) */
+    html.cs2-arrive .md-main { animation: cs2-page-in 0.62s cubic-bezier(0.2, 0.7, 0.2, 1) 0.14s both; }
+    html.cs2-home-boot .md-main { animation: none; }
+
+    @keyframes cs2-tr-draw { to { stroke-dashoffset: 0; } }
+    @keyframes cs2-tr-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @keyframes cs2-tr-word { from { opacity: 0; letter-spacing: 0.72em; } to { opacity: 1; letter-spacing: 0.36em; } }
+    @keyframes cs2-tr-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes cs2-tr-indeterminate {
+      0% { transform: translateX(-100%) scaleX(0.4); }
+      50% { transform: translateX(0) scaleX(0.6); }
+      100% { transform: translateX(100%) scaleX(0.4); }
+    }
+    @keyframes cs2-tr-sweep {
+      from { transform: translateY(0); opacity: 0; }
+      12% { opacity: 1; }
+      88% { opacity: 1; }
+      to { transform: translateY(100vh); opacity: 0; }
+    }
+    @keyframes cs2-tr-cover { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+    @keyframes cs2-tr-uncover { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
+    @keyframes cs2-tr-edge { from { transform: translateY(100vh); } to { transform: translateY(-2px); } }
+    @keyframes cs2-tr-core-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes cs2-tr-core-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-6px); } }
+    @keyframes cs2-page-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   </style>
 {% endblock %}
 
 {% block header %}
-  <div id="cs2-boot-splash" aria-hidden="true">
-    <div class="cs2-boot-inner">
-      <svg class="cs2-boot-mark" width="54" height="54" viewBox="0 0 48 48" fill="none">
-        <path class="cs2-boot-diamond" d="M24 5L43 24L24 43L5 24Z" stroke="#f2efe9" stroke-opacity="0.34" stroke-width="1.6" />
-        <path class="cs2-boot-chevron" d="M14.5 31L24 14.5L33.5 31" stroke="#f2efe9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-        <circle class="cs2-boot-dot" cx="24" cy="14.5" r="3" fill="#e0613f" />
+  <div id="cs2-transition" aria-hidden="true">
+    <div class="cs2-tr-panel"></div>
+    <div class="cs2-tr-edge"></div>
+    <div class="cs2-tr-core">
+      <svg class="cs2-tr-mark" viewBox="0 0 48 48" fill="none">
+        <path class="cs2-tr-diamond" d="M24 5L43 24L24 43L5 24Z" stroke-width="1.6" />
+        <path class="cs2-tr-chevron" d="M14.5 31L24 14.5L33.5 31" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        <circle class="cs2-tr-dot" cx="24" cy="14.5" r="3" />
       </svg>
-      <div class="cs2-boot-title">CS2 TACTICAL STUDIO</div>
-      <div class="cs2-boot-bar"><span></span></div>
+      <div class="cs2-tr-word">CS2 TACTICAL STUDIO</div>
+      <div class="cs2-tr-bar"><i></i></div>
     </div>
   </div>
-  <div id="cs2-route-loader" aria-hidden="true"></div>
+  <script>
+    (function () {
+      var d = document.documentElement;
+      var booted = d.classList.contains('cs2-boot-active');
+      var arrived = d.classList.contains('cs2-arrive');
+      var fired = false;
+      var whenReady = function () {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
+        else ready();
+      };
+      function ready() {
+        if (fired) return;
+        fired = true;
+        window.dispatchEvent(new CustomEvent('cs2:ready'));
+      }
+      function leaveBoot() {
+        if (!d.classList.contains('cs2-boot-active')) return;
+        d.classList.remove('cs2-boot-active');
+        d.style.backgroundColor = '';
+        d.classList.add('cs2-boot-leaving');
+        window.setTimeout(function () {
+          d.classList.remove('cs2-boot-leaving');
+        }, 720);
+      }
+      if (booted) {
+        // keep the splash on screen long enough for the mark to draw itself (~0.9s)
+        var t0 = window.performance && performance.now ? performance.now() : Date.now();
+        var elapsed = function () {
+          return (window.performance && performance.now ? performance.now() : Date.now()) - t0;
+        };
+        var go = function () {
+          window.setTimeout(function () {
+            leaveBoot();
+            window.setTimeout(ready, 120);
+          }, Math.max(0, 900 - elapsed()));
+        };
+        if (document.readyState === 'complete') go();
+        else window.addEventListener('load', go, { once: true });
+        window.setTimeout(function () {
+          leaveBoot();
+          ready();
+        }, 1800);
+      } else {
+        if (arrived) window.setTimeout(function () { d.classList.remove('cs2-arrive'); }, 800);
+        whenReady();
+      }
+      window.setTimeout(function () { d.classList.remove('cs2-home-boot'); }, 3600);
+
+      /* Same-origin navigation: cover the screen, then hand over to the next page. */
+      var leaving = false;
+      document.addEventListener('click', function (e) {
+        if (leaving || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (window.self !== window.top) return;
+        var node = e.target;
+        var a = node && node.closest ? node.closest('a[href]') : null;
+        if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+        if (a.closest('.md-select') || a.closest('[data-no-transition]')) return;
+        var href = a.getAttribute('href') || '';
+        if (!href || /^(#|mailto:|tel:|javascript:)/i.test(href)) return;
+        var url;
+        try { url = new URL(a.href, window.location.href); } catch (err) { return; }
+        if (url.origin !== window.location.origin) return;
+        if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+        // file links (downloads, static assets) must not be covered by the curtain
+        var last = url.pathname.split('/').pop();
+        if (/\.[a-z0-9]{2,8}$/i.test(last) && !/\.html?$/i.test(last)) return;
+        e.preventDefault();
+        leaving = true;
+        try { window.sessionStorage.setItem('cs2_nav', JSON.stringify({ t: Date.now() })); } catch (err) {}
+        d.classList.add('cs2-leave');
+        window.setTimeout(function () { window.location.href = url.href; }, 230);
+        window.setTimeout(function () {
+          leaving = false;
+          d.classList.remove('cs2-leave');
+        }, 1700);
+      }, true);
+      window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        leaving = false;
+        d.classList.remove('cs2-leave');
+      });
+    })();
+  </script>
   {{ super() }}
 {% endblock %}

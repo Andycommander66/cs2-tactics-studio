@@ -1380,15 +1380,11 @@ body.cs2-scrolled .md-header {
     transition: none !important;
   }
   .cs2-marquee-track,
-  .cs2-boot-bar > span,
   .cs2-frame-ring {
     animation: none !important;
   }
   .cs2-hero-3d-stage {
     transform: none !important;
-  }
-  #cs2-boot-splash {
-    display: none !important;
   }
 }
 
@@ -1479,89 +1475,6 @@ html.cs2-lang-switching .md-main {
   border-radius: 999px;
   background: var(--cs2-accent);
   flex-shrink: 0;
-}
-
-/* ---------- First-Visit Launch Splash Animations ---------- */
-.cs2-boot-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.85rem;
-}
-.cs2-boot-diamond {
-  stroke-dasharray: 120;
-  stroke-dashoffset: 120;
-  animation: cs2-boot-stroke 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.cs2-boot-chevron {
-  stroke-dasharray: 56;
-  stroke-dashoffset: 56;
-  animation: cs2-boot-stroke 0.52s 0.14s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.cs2-boot-dot {
-  transform-origin: 24px 14.5px;
-  animation: cs2-boot-pop 0.36s 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.cs2-boot-title {
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  color: rgba(242, 239, 233, 0.9);
-  animation: cs2-boot-fade 0.42s 0.18s ease both;
-}
-.cs2-boot-bar {
-  width: 148px;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(242, 239, 233, 0.14);
-  overflow: hidden;
-}
-.cs2-boot-bar > span {
-  display: block;
-  width: 55%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, #e0613f, #f2efe9);
-  animation: cs2-boot-sweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-@keyframes cs2-boot-stroke {
-  to { stroke-dashoffset: 0; }
-}
-@keyframes cs2-boot-pop {
-  0% { transform: scale(0); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
-}
-@keyframes cs2-boot-fade {
-  0% { opacity: 0; transform: translateY(6px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-@keyframes cs2-boot-sweep {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(220%); }
-}
-
-/* ---------- Slim Top Route Loader Bar ---------- */
-#cs2-route-loader {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 2.5px;
-  width: 100%;
-  z-index: 9998;
-  pointer-events: none;
-  transform-origin: left center;
-  transform: scaleX(0);
-  opacity: 0;
-  background: linear-gradient(90deg, var(--cs2-accent), #f0b232);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
-}
-#cs2-route-loader.is-loading {
-  opacity: 1;
-  transform: scaleX(0.68);
-}
-#cs2-route-loader.is-done {
-  opacity: 0;
-  transform: scaleX(1);
 }
 
 /* ---------- Mobile & Narrow-Screen Refinements (<= 640px) ---------- */

@@ -137,6 +137,18 @@ export function mount(stage: HTMLElement, en: boolean) {
   let reframe = true;
   let from: number | null = null;
   let drag: { id: number; x: number; y: number; az: number; el: number } | null = null;
+  // Idle behaviour: the round loops on its own, the camera leans toward the
+  // pointer and sways gently once the pointer has been still for a moment.
+  let auto = !reduced.matches;
+  let holdUntil = 0;
+  let lastInteract = -1e9;
+  let hovering = false;
+  const lean = { x: 0, y: 0, tx: 0, ty: 0, stamp: -1e9 };
+
+  function touch() {
+    auto = false;
+    lastInteract = performance.now();
+  }
 
   function showTime(value: number) {
     time = clamp(value, 0, duration);
@@ -147,6 +159,7 @@ export function mount(stage: HTMLElement, en: boolean) {
       current = index;
       phases.forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === current)));
       detail.textContent = steps[index][1];
+      stage.dataset.phase = String(index);
     }
     stage.style.setProperty('--progress', (time / duration) * 100 + '%');
   }
@@ -158,6 +171,7 @@ export function mount(stage: HTMLElement, en: boolean) {
     play.title = run ? tr('暂停', 'Pause') : tr('播放战术', 'Play tactic');
     play.setAttribute('aria-label', play.title);
     play.setAttribute('aria-pressed', String(run));
+    stage.dataset.playing = String(run);
     if (run) requestDraw();
   }
 
@@ -173,14 +187,49 @@ export function mount(stage: HTMLElement, en: boolean) {
       }
     }
     if (playing) {
-      showTime(time + (last ? Math.min(0.08, (now - last) / 1000) : 0));
-      last = now;
-      if (time >= duration) setPlaying(false);
+      if (time < duration) {
+        showTime(time + (last ? Math.min(0.08, (now - last) / 1000) : 0));
+        last = now;
+        if (time >= duration) holdUntil = now + 1500;
+      } else if (auto) {
+        // hold the final frame for a beat, then replay the round
+        last = now;
+        if (now >= holdUntil) showTime(0);
+      } else {
+        setPlaying(false);
+      }
+    } else if (!reduced.matches && !hovering && !drag && from === null && now - lastInteract > 12000) {
+      // nobody has touched the stage for a while: bring the loop back
+      auto = true;
+      started = true;
+      showTime(0);
+      setPlaying(true);
     }
     if (reframe || from !== null) fitModel();
+
+    // Camera lean: eased toward the pointer, relaxing into a slow sway when idle.
+    const idle = now - lean.stamp > 2400;
+    const targetX = idle ? 0 : lean.tx;
+    const targetY = idle ? 0 : lean.ty;
+    const gap = Math.abs(lean.x - targetX) + Math.abs(lean.y - targetY);
+    lean.x += (targetX - lean.x) * 0.055;
+    lean.y += (targetY - lean.y) * 0.055;
+    const settling = Math.abs(lean.x - targetX) + Math.abs(lean.y - targetY) > 0.0015;
+    if (!drag) {
+      const yaw = angle - lean.x * 0.3 + (idle ? Math.sin(now / 3300) * 0.045 : 0);
+      const pitch = clamp(elevation + lean.y * 0.17, 0.29, Math.PI / 2 - 0.001);
+      const h = Math.sin(pitch),
+        r = Math.cos(pitch);
+      camera.position.set(23 * r * Math.sin(yaw), 23 * h, 23 * r * Math.cos(yaw));
+      camera.lookAt(0, 0, 0);
+      if (gap > 0.0015) {
+        sun.position.set(-5 - lean.x * 2.4, 10, 4 + lean.y * 1.8);
+        renderer.shadowMap.needsUpdate = true;
+      }
+    }
     renderer.render(scene, camera);
     if (stage.dataset.view !== 'model') stage.dataset.view = 'model';
-    if (playing || from !== null) requestDraw();
+    if (playing || from !== null || settling || idle) requestDraw();
   }
   // Fit projected geometry instead of an axis-aligned box. The high dome and
   // the low front corner are at different depths as the camera orbits.
@@ -224,7 +273,7 @@ export function mount(stage: HTMLElement, en: boolean) {
     }
   }
   function lighting() {
-    const night = document.body.dataset.mdColorScheme === 'slate';
+    const night = (stage.dataset.tone || (document.body.dataset.mdColorScheme === 'slate' ? 'night' : 'day')) === 'night';
     fill.color.set(night ? 0x9ebfff : 0xfff8f1);
     fill.groundColor.set(night ? 0xca9487 : 0xffd8b3);
     fill.intensity = night ? 1.28 : 1.82;
@@ -236,6 +285,7 @@ export function mount(stage: HTMLElement, en: boolean) {
     requestDraw();
   }
   function view(a: number, e: number) {
+    touch();
     from = null;
     reframe = true;
     angle = a;
@@ -244,6 +294,7 @@ export function mount(stage: HTMLElement, en: boolean) {
     requestDraw();
   }
   function toggle() {
+    touch();
     if (!started || time >= duration) showTime(0);
     started = true;
     setPlaying(!playing);
@@ -259,6 +310,7 @@ export function mount(stage: HTMLElement, en: boolean) {
     btn.addEventListener(
       'click',
       () => {
+        touch();
         setPlaying(false);
         started = true;
         showTime(steps[i][2]);
@@ -327,6 +379,23 @@ export function mount(stage: HTMLElement, en: boolean) {
     opts,
   );
 
+  // Pointer lean: the camera follows the cursor anywhere on the page.
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType === 'touch') return;
+      const box = stage.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      lean.tx = clamp((e.clientX - box.left) / box.width - 0.5, -0.5, 0.5);
+      lean.ty = clamp((e.clientY - box.top) / box.height - 0.5, -0.5, 0.5);
+      lean.stamp = performance.now();
+      requestDraw();
+    },
+    { passive: true, signal: abort.signal },
+  );
+  stage.addEventListener('pointerenter', () => (hovering = true), opts);
+  stage.addEventListener('pointerleave', () => (hovering = false), opts);
+
   function suspend() {
     cancelAnimationFrame(frame);
     frame = last = 0;
@@ -361,8 +430,13 @@ export function mount(stage: HTMLElement, en: boolean) {
   stage.append(canvas, controls);
   above.setAttribute('aria-pressed', 'false');
   setPlaying(false);
-  if (!reduced.matches) from = performance.now();
   showTime(time);
+  if (!reduced.matches) {
+    from = performance.now();
+    showTime(0);
+    started = true;
+    setPlaying(true);
+  }
   lighting();
   fit();
   sizes.observe(canvas);
@@ -391,5 +465,7 @@ export function mount(stage: HTMLElement, en: boolean) {
     canvas.remove();
     controls.remove();
     stage.removeAttribute('data-view');
+    stage.removeAttribute('data-playing');
+    stage.removeAttribute('data-phase');
   };
 }
