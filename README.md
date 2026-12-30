@@ -23,7 +23,8 @@
   - 完整还原玩家视野、血量/护甲/武器/道具状态、击杀提示（含爆头/穿烟/盲狙/盲杀）、回合连播、0.25x–4x 倍速、第一视角跟随、三模式热力图与测距尺。
   - 精准呈现烟雾弹扩散、**手雷炸烟开孔**、**燃烧瓶沿地面蔓延**与**烟雾灭火**，并支持 Nuke / Vertigo / Train **上下双层视图切换**（并排 / 叠层 / 仅上层 / 仅下层）。
 - **动态战术板（Strat Board & Animator）**：
-  - 支持 1–5 号位同步走位、沿地图走廊自动绕开墙体寻路与一键时间校准。
+  - 支持从 CT / T / 双方出生点或空白地图创建新板（`?builder=manual`），也支持通过「Demo 制板」（`?builder=demo` 或 `tools/create-round-board.mjs`）生成双边时间同步复盘板、关联回合证据并从任意时刻「从此刻推演」另存独立练习分支。
+  - 支持 1–5 号位同步走位、沿地图走廊自动绕开墙体寻路与一键时间校准；提供我的战术板管理库（`?tool=boards`）与新手交互教程（`?tool=guide`）。
   - 按 `1–4` 直接从站位拖向落点生成实时投掷轨迹与生效效果，支持分阶段时间轴编排、瞄点说明卡、画笔/箭头/控图区域绘制以及 PNG / WebM 视频导出。
 - **内置类 Word Markdown 战术笔记工作台（Notes Studio）**：
   - 基于 Tiptap v3 + Turndown 构建 **Typora / Word 风格所见即所得直接编辑体验**，支持大纲树实时跳转、粗斜/高亮/代码/可勾选待办清单、动态表格增删行列、提示框与源码双栏对照。
@@ -33,10 +34,10 @@
   - 同时支持 **Docker / 服务端实时写入（`ENABLE_NOTES_SYNC_API=1` 自动激活 `/api/notes` 更新 `docs/cs2/` 并重建 MkDocs）** 与 **GitHub Pages 纯静态浏览器本地同步**，全站支持 **简体中文 / English (`/en/`)** 与工作台右上角 `中/EN` 实时切换，自动同步 MkDocs 亮色 / 暗色主题。
 - **全端响应与移动端触控优化**：
   - 全面适配手机（390px）与平板触控交互：侧栏自动切换为不挤占雷达的遮罩抽屉、双指捏合缩放与双指平移画布、Pointer Events 触控进度条、顶部极简模式切换与 `⋯` 全功能溢出菜单，并内置 **9/9 全图动态战术模板** 与 **全 9 张匿名实战录像（各 8–10 回合，已剥离 Steam64 ID）+ 双语深度战术本**（含 1–5 号位分工、标准道具坐标及真实回合证据表）。
-- **零外部 CDN · 首屏按需分包 · 中英全文检索**：
-  - 彻底移除 Google Fonts 与 MathJax 等外部 CDN 依赖；首页 3D 视觉资产采用 WebP（~16 KB）按亮暗主题加载；核心工作台入口拆离富文本与解析器（入口 JS gzip 仅 `~107 KB`），并按需拉取示例录像；内置 `jieba` 中文分词支持中英文即时检索（如 `荒漠迷城`、`列车停放站`、`mirage`）。
+- **零外部 CDN · 3D 自适应首页 · 首屏按需分包 · 中英全文检索**：
+  - 彻底移除 Google Fonts 与 MathJax 等外部 CDN 依赖；首页升级为自适应明暗双主题与 Three.js 交互式 3D B 点快攻模型（独立按需打包 `diorama.js`，支持无 WebGL 回退图、首访开屏动画与切页幕布转场），顶栏精简为 5 项直达入口（主页 / 战术库 / 工作台 / 标签 / 数据与API）；工作台入口拆离富文本与解析器（入口 JS gzip 仅 `~127 KB`），并按需拉取示例录像；`i18n_site.py` 自动为自定义 JS/CSS 与 `diorama.js` 追加内容哈希 `?v=`；内置 `jieba` 中文分词支持中英文即时检索（如 `荒漠迷城`、`列车停放站`、`mirage`）。
 - **独立顶层 `数据与API` 文档与全平台 AI Agent Skill 集成（`cs2-tactics-analyst`）**：
-  - 用 `cs2-matchboards` 制作五人复盘，核验实投证据、口令、标签和公网渲染。 [SKILL.md](./.agents/skills/cs2-matchboards/SKILL.md)
+  - 用 `cs2-matchboards` 与 `cs2-tactics-analyst` 制作五人复盘（基于 `tools/create-round-board.mjs` 与 `validate-strat.mjs --teaching`），核验双边证据、实投道具、口令、标签和公网渲染。 [SKILL.md](./.agents/skills/cs2-matchboards/SKILL.md)
   - 站点新增独立顶层导航页签 **`数据与API`**（[`api/index.md`](./mkdocs-material/data/docs/api/index.md) · [`AI Skill 集成指南`](./mkdocs-material/data/docs/api/skills.md) | 英文版 [`en/api/`](./mkdocs-material/data/docs/en/api/index.md)），完整公开 `.cstec.json`、`.strat.json` 坐标协议、Notes Sync REST API 与 MIT 许可说明，并与 `CS2` 战术本清晰分离；
   - 仓库内置跨平台 **`cs2-tactics-analyst` Agent Skill**，由单源 `.agents/skills/cs2-tactics-analyst/` 经 `npm run sync:skills` 自动同步至全部主流 AI 编程工具，开箱支持 `.dem` 脱敏分析、`.strat.json` 越界校验与一键发布战术笔记本：
     - **Antigravity / OpenAI Codex / Gemini CLI / OpenCode**：[`.agents/skills/cs2-tactics-analyst/SKILL.md`](./.agents/skills/cs2-tactics-analyst/SKILL.md) & [`AGENTS.md`](./AGENTS.md)
@@ -184,6 +185,6 @@ npm run sync:mkdocs # 同步静态资源与笔记索引清单到 MkDocs
 npm run sync:skills # 将 .agents/skills/ 同步至 Claude Code / Cursor / Windsurf / Copilot / Roo / Cline / skills/
 ```
 
-启动本地 MkDocs 站点后，运行 `node tools/verify-studio.mjs` 验证新增功能，运行 `node tools/e2e-verify.mjs` 完成全站回归。两个脚本默认访问 `http://127.0.0.1:8000`，可以用 `BASE_URL` 调整。
+启动本地 MkDocs 站点后，运行 `node tools/verify-studio.mjs` 验证 Scout / 道具库 / 折叠嵌入，运行 `node tools/e2e-workspace.mjs` 验证 3D 首页 / 新手教程 / 战术板库 / 笔记同步流程，运行 `node tools/e2e-verify.mjs` 完成全站回归。三个脚本默认访问 `http://127.0.0.1:8000`，可以用 `BASE_URL` 调整。
 
 更多生产运维、HTTPS 反代、systemd 与 Windows 部署步骤请阅读 **[DEPLOYMENT.md](./DEPLOYMENT.md)**。
