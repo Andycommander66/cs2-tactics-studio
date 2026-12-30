@@ -69,7 +69,8 @@
     function release(el) {
       var item = frames.find(function (f) { return f.container === el; });
       if (!item || document.fullscreenElement === el || item.iframe.dataset.keepAlive) return;
-      if (el.dataset.present !== '1' || el.dataset.mode !== 'strat' || !el.dataset.src) return;
+      // A template or a hash-backed board can resume just like a URL-backed round.
+      if (el.dataset.present !== '1' || el.dataset.mode !== 'strat') return;
       if (!item.iframe.contentDocument || item.iframe.contentDocument.querySelector('dialog[open]')) return;
       // Snapshot synchronously so the next mount resumes at the same playhead.
       item.iframe.dispatchEvent(new Event('cs2-snapshot'));

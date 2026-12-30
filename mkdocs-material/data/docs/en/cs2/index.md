@@ -5,21 +5,14 @@ tags:
 comments: false
 ---
 
-<div class="cs2-hero-wrap cs2-hero-wrap--compact cs2-reveal">
-<span class="cs2-hero-eyebrow"><span class="cs2-eyebrow-dot" aria-hidden="true"></span>CS2 Map Playbooks &amp; Notes</span>
-<h1 class="cs2-hero-title">CS2 <span class="cs2-title-accent">Playbooks</span> &amp; Replay Archive</h1>
-<p class="cs2-hero-desc">
-Curated round breakdowns and execute playbooks for CS2 competitive maps. Every guide embeds an interactive 2D radar synced with your site theme and wheel-zoom lock.
-</p>
-<div class="cs2-hero-actions">
-<a class="cs2-btn-primary" href="tactics/">Launch Workbench →</a>
-<a class="cs2-btn-secondary" href="tactics/?mode=strat">Open Strat Board</a>
-<a class="cs2-btn-secondary" href="editor/">Write Playbook Note</a>
-<a class="cs2-btn-secondary" href="../api/">API &amp; Schema</a>
-</div>
+<div class="library-intro">
+<div><div class="studio-eyeline"><i></i>PLAYBOOKS</div>
+<h1>Playbooks</h1>
+<p>Choose a map or position. Open a playbook to watch the rounds and practice the setup.</p></div>
+<div class="landing-actions"><a class="studio-solid" href="editor/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 4l3 3m-9 9-4 1 1-4L18.5 2.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2z"/></svg>Manage notes</a><a href="tactics/?mode=strat&amp;tool=boards"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="14" r="1.5"/><path d="M9.5 14h2a2 2 0 0 0 2-2v-2a1 1 0 0 1 1-1H18m-2-2 2 2-2 2"/></svg>My boards</a></div>
 </div>
 
-## Featured Map Playbooks
+## Map playbooks
 
 <div class="cs2-map-grid">
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 0ms" href="dust2/">
@@ -186,27 +179,3 @@ Curated round breakdowns and execute playbooks for CS2 competitive maps. Every g
 </div>
 
 <div id="cs2-synced-notes-root"></div>
-
-## Direct Map Workbench Gallery
-
-<div class="cs2-hscroll-wrap cs2-reveal">
-<div class="cs2-hscroll-header">
-<span class="cs2-hscroll-hint">Scroll or drag horizontally; click any map to open its Strat Board</span>
-<div class="cs2-hscroll-nav">
-<button type="button" class="cs2-hscroll-btn" data-hscroll="prev" aria-label="Scroll left">‹</button>
-<button type="button" class="cs2-hscroll-btn" data-hscroll="next" aria-label="Scroll right">›</button>
-</div>
-</div>
-<div class="cs2-hscroll-track">
-<a class="cs2-hcard" href="tactics/?map=de_mirage&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_mirage_vector.png" alt="Mirage" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_mirage.png" alt="" /><div><div class="cs2-hcard-title">Mirage</div><div class="cs2-hcard-sub">Active Pool</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_dust2&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_dust2_vector.png" alt="Dust2" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_dust2.png" alt="" /><div><div class="cs2-hcard-title">Dust II</div><div class="cs2-hcard-sub">Active Pool</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_inferno&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_inferno_vector.png" alt="Inferno" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_inferno.png" alt="" /><div><div class="cs2-hcard-title">Inferno</div><div class="cs2-hcard-sub">Active Pool</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_nuke&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_nuke_vector.png" alt="Nuke" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_nuke.png" alt="" /><div><div class="cs2-hcard-title">Nuke</div><div class="cs2-hcard-sub">Dual Layer</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_ancient&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_ancient_vector.png" alt="Ancient" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_ancient.png" alt="" /><div><div class="cs2-hcard-title">Ancient</div><div class="cs2-hcard-sub">Active Pool</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_anubis&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_anubis_vector.png" alt="Anubis" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_anubis.png" alt="" /><div><div class="cs2-hcard-title">Anubis</div><div class="cs2-hcard-sub">Active Pool</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_train&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_train_vector.png" alt="Train" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_train.png" alt="" /><div><div class="cs2-hcard-title">Train</div><div class="cs2-hcard-sub">Classic / Revamp</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_overpass&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_overpass_vector.png" alt="Overpass" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_overpass.png" alt="" /><div><div class="cs2-hcard-title">Overpass</div><div class="cs2-hcard-sub">Tactical Pool</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_vertigo&amp;mode=strat"><div class="cs2-hcard-media"><img src="../../apps/cs2-tactics/maps/vector/de_vertigo_vector.png" alt="Vertigo" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../../apps/cs2-tactics/maps/icons/de_vertigo.png" alt="" /><div><div class="cs2-hcard-title">Vertigo</div><div class="cs2-hcard-sub">Dual Layer</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-</div>
-<div class="cs2-hscroll-bar"><div class="cs2-hscroll-bar-fill"></div></div>
-</div>

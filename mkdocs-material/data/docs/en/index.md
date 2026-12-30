@@ -9,118 +9,34 @@ hide:
 comments: false
 ---
 
-<div class="cs2-hero-wrap cs2-reveal">
-<div class="cs2-hero-grid">
-<div class="cs2-hero-copy">
-<span class="cs2-hero-eyebrow"><span class="cs2-eyebrow-dot" aria-hidden="true"></span>CS2 2D Replay &amp; Strat Studio</span>
-<h1 class="cs2-hero-title">Precision <span class="cs2-title-accent">CS2 Replay</span> &amp; Tactical Animator</h1>
-<p class="cs2-hero-lead">
-Open CS2 <code>.dem</code> match demos and animate executes directly in the browser. Inspect grenade arcs, HE smoke-breaks, molotov spreading, and timed 5-player movement with clean visual clarity.
-</p>
-<div class="cs2-hero-actions">
-<a class="cs2-btn-primary" href="cs2/tactics/">Launch Workbench →</a>
-<a class="cs2-btn-secondary" href="cs2/">Browse Playbooks</a>
-<a class="cs2-btn-secondary" href="cs2/editor/">Notes Studio</a>
+<section class="studio-landing">
+<div class="landing-intro">
+<div class="studio-eyeline"><i></i>TACTICAL STUDIO</div>
+<h1 class="cs2-hero-title"><span>CS2</span> Tactics</h1>
+<p>Replay a round, draw your rotations and build a playbook your team can practice together.</p>
+<div class="landing-actions"><a class="studio-solid" href="cs2/tactics/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg>Workspace</a><a href="cs2/tactics/?tool=guide"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6m4-2v7"/></svg>Quick tour</a></div>
 </div>
+<div class="landing-visual" data-diorama="../apps/cs2-tactics/diorama.js" role="region" aria-label="3D example of a B execute">
+<a class="scene-poster" href="cs2/tactics/?mode=strat&amp;map=de_dust2"><div class="cs2-hero-3d-media" aria-hidden="true"></div><span>Try the Dust II board →</span></a>
+<div class="scene-label"><b>3D</b> B site execute <span> / Demo</span></div>
 </div>
-<div class="cs2-hero-3d-stage" aria-label="CS2 tactical architectural diorama">
-<div class="cs2-hero-3d-media" role="img" aria-label="Minimalist 3D tactical map terrain model"></div>
-<span class="cs2-hero-3d-caption">2D Replay · Strat Board</span>
-</div>
-</div>
+</section>
+
+<div class="launch-heading"><h2>Quick access</h2><a href="cs2/tactics/?mode=strat&amp;tool=boards"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>My boards<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+<div class="launch-list">
+<a href="cs2/" class="launch-item" data-entry="book"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C8 3 5 3 2 4v15c3-1 6-1 10 1 4-2 7-2 10-1V4c-3-1-6-1-10 2v14"/></svg></i><span><strong>Browse playbooks</strong><small>Find plays by map and position</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/tactics/?mode=strat&amp;builder=manual" class="launch-item" data-entry="board"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="14" r="1.5"/><path d="M9.5 14h2a2 2 0 0 0 2-2v-2a1 1 0 0 1 1-1H18m-2-2 2 2-2 2"/></svg></i><span><strong>New board</strong><small>Start at spawn or on a blank map</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/tactics/?mode=strat&amp;builder=demo" class="launch-item" data-entry="demo"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10l-1-4 17.5-4 1 4zM6 5l3 3m4-5 3 4m-6 6 5 2.5-5 2.5z"/></svg></i><span><strong>Board from demo</strong><small>Break down a round from both sides</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/editor/" class="launch-item" data-entry="pen"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 4l3 3m-9 9-4 1 1-4L18.5 2.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2z"/></svg></i><span><strong>Tactical notes</strong><small>Write, edit and embed rounds</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/tactics/?mode=strat&amp;tool=lineups" class="launch-item" data-entry="nades"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19C8-2 18 2 19 13m-3-2 3 3 2-4M4 21h2m9-2h7m-4-2v4"/><circle cx="10" cy="6" r="2" fill="currentColor"/></svg></i><span><strong>Lineups</strong><small>Look up throws for every grenade</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/tactics/?tool=scout" class="launch-item" data-entry="scout"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M17 12a5 5 0 1 1-5-5m0 5 8-8"/><circle cx="12" cy="12" r="1"/></svg></i><span><strong>Round comparison</strong><small>Compare openers with Scout</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
 </div>
 
-<div class="cs2-marquee" aria-label="Core feature highlights">
-<div class="cs2-marquee-track">
-<div class="cs2-marquee-group">
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>Browser-Native .dem Parsing</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>Official Radar &amp; Vector Switching</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>HE Smoke Breaks · Molotov Spread · Smoke Extinguish</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>Corridor-Aware Pathfinding Routes</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>9 Active &amp; Classic Maps · Phased Timeline</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>WYSIWYG Markdown Notes &amp; Built-In Image Bed</span>
-</div>
-<div class="cs2-marquee-group" aria-hidden="true">
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>Browser-Native .dem Parsing</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>Official Radar &amp; Vector Switching</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>HE Smoke Breaks · Molotov Spread · Smoke Extinguish</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>Corridor-Aware Pathfinding Routes</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>9 Active &amp; Classic Maps · Phased Timeline</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>WYSIWYG Markdown Notes &amp; Built-In Image Bed</span>
-</div>
-</div>
-</div>
-
-<span class="cs2-kicker">Quick Start</span>
-
-## Three Steps to Get Started
-
-<div class="cs2-steps-grid">
-<article class="cs2-step-card cs2-reveal" style="--reveal-delay: 0ms">
-<div class="cs2-step-illust" aria-hidden="true">
-<svg width="160" height="84" viewBox="0 0 160 84" fill="none">
-<rect x="22" y="14" width="116" height="56" rx="8" stroke="currentColor" stroke-opacity="0.24" stroke-width="1.5" stroke-dasharray="4 3"/>
-<path d="M80 26V50M80 26L71 35M80 26L89 35" stroke="#C94A29" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="52" y="54" width="56" height="6" rx="3" fill="currentColor" fill-opacity="0.18"/>
-</svg>
-</div>
-<span class="cs2-step-num">Step 1 · Load Match</span>
-<h3 class="cs2-step-title">Pick Built-In Matches or Drop a .dem</h3>
-<p class="cs2-step-desc">Real CS2 demos on Dust2, Mirage, Nuke, and Inferno come ready to play; drag any local <code>.dem</code> file directly onto the canvas.</p>
-<a class="cs2-step-link" href="cs2/tactics/">Open Replay Mode →</a>
-</article>
-
-<article class="cs2-step-card cs2-reveal" style="--reveal-delay: 70ms">
-<div class="cs2-step-illust" aria-hidden="true">
-<svg width="160" height="84" viewBox="0 0 160 84" fill="none">
-<circle cx="48" cy="48" r="14" stroke="currentColor" stroke-opacity="0.3" stroke-width="1.6"/>
-<circle cx="112" cy="34" r="10" fill="#C94A29" fill-opacity="0.16" stroke="#C94A29" stroke-width="1.8"/>
-<path d="M48 48C66 20 92 20 112 34" stroke="#2F5D8C" stroke-width="1.8" stroke-linecap="round"/>
-<circle cx="48" cy="48" r="3.5" fill="currentColor"/>
-</svg>
-</div>
-<span class="cs2-step-num">Step 2 · Analyze Rounds</span>
-<h3 class="cs2-step-title">Focused Wheel Zoom &amp; Utility Audit</h3>
-<p class="cs2-step-desc">Mouse-wheel zooming locks smoothly to the radar without scrolling the page; click players to follow FOV or press <code>M</code> for vector mode.</p>
-<a class="cs2-step-link" href="cs2/">Explore Map Playbooks →</a>
-</article>
-
-<article class="cs2-step-card cs2-reveal" style="--reveal-delay: 140ms">
-<div class="cs2-step-illust" aria-hidden="true">
-<svg width="160" height="84" viewBox="0 0 160 84" fill="none">
-<path d="M26 62H64L84 30H132" stroke="currentColor" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="26" cy="62" r="4" fill="#2F5D8C"/>
-<circle cx="84" cy="30" r="4" fill="currentColor"/>
-<circle cx="132" cy="30" r="5" fill="#C94A29"/>
-</svg>
-</div>
-<span class="cs2-step-num">Step 3 · Choreograph &amp; Document</span>
-<h3 class="cs2-step-title">Route Players, Throw Nades, Sync Notes</h3>
-<p class="cs2-step-desc">Switch to Strat Board, press <code>W</code> for corridor routes, drag <code>1–4</code> for utility, and publish live into built-in Markdown notes.</p>
-<a class="cs2-step-link" href="cs2/editor/">Open Notes Studio →</a>
-</article>
-</div>
-
-<span class="cs2-kicker">Shortcuts</span>
-
-## Core Keyboard Shortcuts
-
-<div class="cs2-shortcut-strip cs2-reveal">
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">Wheel</kbd><span>Focused radar zoom</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">Space</kbd><span>Play / Pause</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">M</kbd><span>Radar / Vector view</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">1 - 4</kbd><span>Drag-throw Smoke/Molo/Flash/HE</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">W</kbd><span>Plot corridor pathing</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">R / 0</kbd><span>Reset viewport camera</span></div>
-</div>
-
-<span class="cs2-kicker">Map Pool · 9 Maps</span>
-
-## Jump Straight Into a Map
+<div class="launch-heading"><h2>Practice by map</h2></div>
 
 <div class="cs2-hscroll-wrap cs2-reveal">
 <div class="cs2-hscroll-header">
-<span class="cs2-hscroll-hint">Drag horizontally or use arrows; click any map card to open its Strat Board</span>
+<span class="cs2-hscroll-hint">Pick a map to open its board.</span>
 <div class="cs2-hscroll-nav">
 <button type="button" class="cs2-hscroll-btn" data-hscroll="prev" aria-label="Scroll maps left">‹</button>
 <button type="button" class="cs2-hscroll-btn" data-hscroll="next" aria-label="Scroll maps right">›</button>

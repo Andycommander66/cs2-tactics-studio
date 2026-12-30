@@ -15,7 +15,7 @@ export const LOCAL_NOTES_KEY = 'cs2_tactics_custom_notes_v1';
 export const HIDDEN_NOTES_KEY = 'cs2_tactics_hidden_notes_v1';
 export const NOTES_CHANNEL_NAME = 'cs2-tactics-notes-sync';
 export const SYNC_TOKEN_STORAGE_KEY = 'cs2_notes_sync_token';
-export const RESERVED_NOTE_SLUGS = new Set(['index', 'tactics', 'editor']);
+export const RESERVED_NOTE_SLUGS = new Set(['index', 'tactics', 'editor', 'api-and-schema']);
 
 const ALLOWED_EMBED_ATTRS = [
   'class',
@@ -211,7 +211,52 @@ export function extractNoteSummary(raw: string): string {
   return 'CS2 实战复盘与道具战术笔记';
 }
 
-export function buildNoteTemplate(kind: 'blank' | 'exec' | 'defense' | 'review', map: NoteMapFilter): string {
+export function buildNoteTemplate(kind: 'blank' | 'exec' | 'defense' | 'review', map: NoteMapFilter, lang: 'zh' | 'en' = 'zh'): string {
+  if (kind === 'blank') return '';
+  if (lang === 'en') {
+    const name = map === 'general' ? 'CS2' : CS_MAPS[map].name;
+    const templates = {
+      exec: `# ${name} execute
+
+## Roles and timing
+
+| Player | Role | Utility | Task |
+| --- | --- | --- | --- |
+| 1 | Entry | Flash | Clear the first angle |
+| 2 | Support | Smoke | Cover the cross and trade |
+| 3 | Utility | Smoke | Block the rotation |
+| 4 | Bomb carrier | HE | Check the flank and plant |
+| 5 | Lurk | Decoy | Delay the retake |
+
+## Walkthrough
+
+Insert your current board here.
+`,
+      defense: `# ${name} defense
+
+## Opening setup
+
+- **A site** — Set a crossfire and agree on a fallback.
+- **Mid** — Time the first smoke and call for rotations.
+- **B site** — Plan the delay and a safe exit.
+
+## Retake
+
+1. Clear close angles and swing on the flash.
+2. Keep a smoke for the defuse and cover the planter's position.
+`,
+      review: `# ${name} match review
+
+## Key round
+
+- **What happened?** Describe the timing, spacing and utility.
+- **Next attempt** Specify one change and how to test it.
+
+Insert the current replay round here.
+`,
+    };
+    return templates[kind];
+  }
   const mapName = map === 'general' ? '通用地图' : `${CS_MAPS[map].name} · ${CS_MAPS[map].zhName}`;
   if (kind === 'exec') {
     return `# ${mapName} 爆弹执行笔记\n\n!!! tip "战术目标"\n    明确首要夺控区域与同步道具落地时机。\n\n## 一、号位与道具分工\n\n| 号位 | 初始位置 | 核心道具 | 进点职责 |\n| --- | --- | --- | --- |\n| 1 号位 | 第一身位 | 瞬爆闪 / 燃烧瓶 | 突破手拉枪抢占关键掩体 |\n| 2 号位 | 辅助位 | 核心封烟 | 投掷过点隔离烟并补枪 |\n| 3 号位 | 道具位 | 后点遮断烟 | 保证烟墙无漏缝后再跟进 |\n| 4 号位 | 断后/架枪 | 防前压手雷 | 防守反清并携带 C4 进包点 |\n| 5 号位 | 自由人 | 佯攻道具 | 牵制转点兵力、切断回防 |\n\n## 二、动态演示沙盘\n\n（点击上方「插入当前战术板」可直接把沙盘动画嵌入此处）\n`;
@@ -222,7 +267,7 @@ export function buildNoteTemplate(kind: 'blank' | 'exec' | 'defense' | 'review',
   if (kind === 'review') {
     return `# ${mapName} 实战复盘记录\n\n## 一、关键回合拆解\n\n- **问题定位**：记录关键回合的站位脱节或道具失误\n- **改进方案**：对比正确站位与交火时间点\n\n（点击上方「插入当前复盘回合」可直接挂载对应 2D 录像）\n`;
   }
-  return `# ${mapName} 战术笔记\n\n在此撰写你的地图攻略、道具站位与复盘要点，可随时插入当前战术板或复盘回合。\n`;
+  return '';
 }
 
 function preprocessAdmonitions(md: string): string {
@@ -313,12 +358,13 @@ export function readLocalNotes(): TacticalNoteDoc[] {
   }
 }
 
-export function writeLocalNotes(notes: TacticalNoteDoc[]): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+export function writeLocalNotes(notes: TacticalNoteDoc[]): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(LOCAL_NOTES_KEY, JSON.stringify(notes));
+    return true;
   } catch {
-    // ignore quota error
+    return false;
   }
 }
 
@@ -416,7 +462,26 @@ function getMkDocsAssetsBase(): string {
   return '/assets';
 }
 
-export async function loadAllNotes(): Promise<{ notes: TacticalNoteDoc[]; serverOnline: boolean }> {
+const REMOVED_NOTES_KEY = 'cs2_removed_templates_v1';
+
+function removedTemplates(): Set<string> {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(REMOVED_NOTES_KEY) || '[]');
+    return new Set(Array.isArray(list) ? list : []);
+  } catch { return new Set(); }
+}
+
+export function setTemplateRemoved(slug: string, removed: boolean): boolean {
+  const ids = removedTemplates();
+  if (removed) ids.add(slug);
+  else if (!ids.delete(slug)) return true;
+  try {
+    window.localStorage.setItem(REMOVED_NOTES_KEY, JSON.stringify([...ids]));
+    return true;
+  } catch { return false; }
+}
+
+export async function loadAllNotes() {
   const bySlug = new Map<string, TacticalNoteDoc>();
   let serverOnline = false;
 
@@ -485,16 +550,21 @@ export async function loadAllNotes(): Promise<{ notes: TacticalNoteDoc[]; server
     }
   }
 
+  const templates = serverOnline ? [] : [...bySlug.values()];
+  const removed = removedTemplates();
   // 3. Merge browser-local notes (in static mode local overrides builtin; in server mode only add unsynced drafts)
   const localHiddenMap = readLocalHiddenMap();
   for (const loc of readLocalNotes()) {
     const existing = bySlug.get(loc.slug);
+    // A previously synced mirror is not an unsaved draft. Do not resurrect it
+    // after another client deletes the note on the server.
+    if (loc.source === 'server' && serverOnline) continue;
     if (!existing || existing.source === 'builtin') {
       const parsedHidden = parseFrontmatter(loc.content || '', loc.slug).hidden;
       bySlug.set(loc.slug, {
         ...loc,
         hidden: typeof loc.hidden === 'boolean' ? loc.hidden : parsedHidden,
-        source: existing && serverOnline ? existing.source : 'local',
+        source: loc.source === 'server' ? 'server' : 'local',
       });
     }
   }
@@ -511,18 +581,24 @@ export async function loadAllNotes(): Promise<{ notes: TacticalNoteDoc[]; server
   const notes = Array.from(bySlug.values()).sort((a, b) =>
     b.updatedAt.localeCompare(a.updatedAt)
   );
-  return { notes, serverOnline };
+  return {
+    notes: notes.filter(n => n.source !== 'builtin' || !removed.has(n.slug)),
+    serverOnline,
+    templates,
+    removed: templates.filter(n => removed.has(n.slug) && bySlug.get(n.slug)?.source === 'builtin'),
+  };
 }
 
 export async function saveAndSyncNote(
   doc: TacticalNoteDoc,
-  options?: { customStrat?: StratDocument | null }
+  options?: { customStrat?: StratDocument | null; localOnly?: boolean }
 ): Promise<{ ok: boolean; syncedTo: 'server' | 'local'; error?: string }> {
   const token = getStoredSyncToken();
   const normalizedSlug = slugifyNoteId(doc.slug);
   const isHidden = Boolean(doc.hidden);
   const normalizedDoc: TacticalNoteDoc = {
     ...doc,
+    source: 'local',
     slug: normalizedSlug,
     hidden: isHidden,
     content: setFrontmatterHidden(doc.content, isHidden),
@@ -532,12 +608,12 @@ export async function saveAndSyncNote(
 
   // Persist local mirror first so UI + static MkDocs hub always stay in sync
   const locals = readLocalNotes().filter((n) => n.slug !== normalizedSlug);
-  writeLocalNotes([normalizedDoc, ...locals]);
+  const stored = writeLocalNotes([normalizedDoc, ...locals]);
+  setTemplateRemoved(normalizedSlug, false);
 
   let syncedTo: 'server' | 'local' = 'local';
   try {
-    const health = await probeSyncServer();
-    if (health.online) {
+    if (!options?.localOnly && (await probeSyncServer()).online) {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['X-Notes-Token'] = token;
 
@@ -564,7 +640,7 @@ export async function saveAndSyncNote(
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      if (!res.ok || data?.ok !== true) {
         return {
           ok: false,
           syncedTo: 'local',
@@ -572,6 +648,8 @@ export async function saveAndSyncNote(
         };
       }
       syncedTo = 'server';
+      writeLocalNotes(readLocalNotes().map(n => n.slug === normalizedSlug && n.updatedAt === normalizedDoc.updatedAt
+        ? { ...n, source: 'server' } : n));
       const hiddenMap = readLocalHiddenMap();
       if (Object.prototype.hasOwnProperty.call(hiddenMap, normalizedSlug)) {
         delete hiddenMap[normalizedSlug];
@@ -583,6 +661,7 @@ export async function saveAndSyncNote(
   }
 
   if (syncedTo === 'local') {
+    if (!stored) return { ok: false, syncedTo, error: '无法写入浏览器存储，请先导出 Markdown 备份。' };
     const hiddenMap = readLocalHiddenMap();
     if (isHidden) hiddenMap[normalizedSlug] = true;
     else delete hiddenMap[normalizedSlug];
@@ -656,34 +735,43 @@ export async function toggleSyncedNoteVisibility(
   return { ok: true, hidden, syncedTo: 'local' };
 }
 
-export async function deleteSyncedNote(slug: string): Promise<{ ok: boolean; error?: string }> {
-  const locals = readLocalNotes().filter((n) => n.slug !== slug);
-  writeLocalNotes(locals);
-  const hiddenMap = readLocalHiddenMap();
-  if (Object.prototype.hasOwnProperty.call(hiddenMap, slug)) {
-    delete hiddenMap[slug];
-    writeLocalHiddenMap(hiddenMap);
+export async function deleteSyncedNote(
+  note: Pick<TacticalNoteDoc, 'slug' | 'source'>, hasTemplate = false, en = false
+): Promise<{ ok: boolean; error?: string }> {
+  const { slug, source } = note;
+  if (RESERVED_NOTE_SLUGS.has(slug) || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) {
+    return { ok: false, error: en ? 'Protected page' : '系统页面不可删除' };
   }
-
-  try {
-    const health = await probeSyncServer();
-    if (health.online) {
-      const headers: Record<string, string> = {};
+  if (source === 'server') {
+    try {
       const token = getStoredSyncToken();
-      if (token) headers['X-Notes-Token'] = token;
-      const res = await fetch(`/api/notes/${encodeURIComponent(slug)}`, {
-        method: 'DELETE',
-        headers,
+      const res = await fetch('/api/notes/' + encodeURIComponent(slug), {
+        method: 'DELETE', headers: token ? { 'X-Notes-Token': token } : {},
       });
-      if (!res.ok && res.status !== 404) {
-        const data = await res.json().catch(() => ({}));
-        return { ok: false, error: data?.error || `HTTP ${res.status}` };
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.ok !== true) {
+        const denied = res.status === 401 || res.status === 403;
+        return { ok: false, error: denied
+          ? (en ? 'Check the sync token in Note settings.' : '请在「笔记设置」中检查同步口令后重试。')
+          : data?.error || (en ? 'Deletion not confirmed. Retry when online.' : '站点未确认删除，请联网后重试。') };
       }
+    } catch {
+      return { ok: false, error: en ? 'Offline. Local copy retained.' : '无法连接站点，已保留本地副本。' };
     }
-  } catch {
-    // offline delete ok
   }
-
+  // Only a static resource needs a browser-side removal marker.
+  const archive = source === 'builtin' || (hasTemplate && source === 'local');
+  const storageError = { ok: false, error: en ? 'Cannot change browser storage.' : '浏览器存储不可写，无法更新本地列表。' };
+  if (archive && !setTemplateRemoved(slug, true)) return storageError;
+  const originals = readLocalNotes();
+  const locals = originals.filter(n => n.slug !== slug);
+  if (locals.length !== originals.length && !writeLocalNotes(locals)) {
+    if (archive) setTemplateRemoved(slug, false);
+    return storageError;
+  }
+  const hiddenMap = readLocalHiddenMap();
+  delete hiddenMap[slug];
+  writeLocalHiddenMap(hiddenMap);
   broadcastNotesUpdate(locals.map(({ content: _c, ...rest }) => rest), slug);
   return { ok: true };
 }

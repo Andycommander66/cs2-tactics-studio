@@ -132,7 +132,7 @@ describe('Map-Aware A* Corridor Pathfinder & Walkability', () => {
 
     store.selectStrat('dust2-b-rush-exec');
     store.recalibrateStratTimings();
-    const rec = useStudioStore.getState().strats.find((s) => s.id === 'dust2-b-rush-exec')!;
+    const rec = useStudioStore.getState().strats.find((s) => s.id === useStudioStore.getState().activeStratId)!;
     expect(rec.actors[0].keyframes[1].t).toBeGreaterThan(0);
 
     store.setAutoNav(false);

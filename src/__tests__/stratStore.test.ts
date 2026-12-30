@@ -52,7 +52,7 @@ describe('Strat Store, Formations, Undo/Redo & Serialization', () => {
 
   it('supports multi-step undo/redo across mutations, commitStratSnapshot, duplicate, and batchDelete', () => {
     const store = useStudioStore.getState();
-    const initialId = store.activeStratId;
+    const initialId = store.createNewStrat('de_mirage').id;
     const getCur = () => useStudioStore.getState().strats.find((s) => s.id === initialId)!;
     const origTitle = getCur().title;
     const origActorCount = getCur().actors.length;

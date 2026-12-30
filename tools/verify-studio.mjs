@@ -21,7 +21,7 @@ try {
     localStorage.setItem('cs2_tactics_hidden_notes_v1', '{"mirage":false}');
   });
   await page.goto('/tag/');
-  await page.locator('.md-tabs__link').filter({hasText:/^\s*CS2\s*$/}).hover();
+  await page.locator('.md-tabs__link').filter({hasText:/^\s*CS2 战术库\s*$/}).hover();
   const cards = page.locator('#cs2-hm-grid a');
   await cards.first().waitFor();
   assert.equal(await cards.count(), 1);
@@ -56,7 +56,7 @@ try {
 
   await page.goto('/cs2/tactics/?mode=strat&map=de_dust2');
   await frame.getByTestId('hub-link').waitFor();
-  if (!(await frame.getByTestId('pro-lineups-btn').count())) await frame.getByTitle('切换左侧面板').click();
+  await frame.getByTestId('pro-lineups-btn').waitFor();
   await frame.getByTestId('pro-lineups-btn').click();
   await frame.getByTestId('catalog-btn').click();
   const catalog = frame.getByTestId('tricks');
@@ -66,7 +66,11 @@ try {
   if (process.env.QA_DIR) await frame.getByTestId('pro-lineups-popover').screenshot({path:process.env.QA_DIR + '/tricks.png'});
   await catalog.getByText(/插入路线/).first().click();
   assert.equal(await catalog.count(),0);
-  console.log('Lineups OK');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('cs2_tactics_custom_strats_v1') || '[]'));
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].map, 'de_dust2');
+  assert.ok(saved[0].utilities.some(item => item.label.toLowerCase().includes('mid')));
+  console.log('Lineups and automatic copy OK');
 
   await page.setViewportSize({width:390,height:844});
   await page.goto('/en/cs2/editor/');
@@ -95,6 +99,11 @@ try {
   await page.locator('summary').first().click();
   await page.frameLocator('iframe').locator('canvas').first().waitFor();
   assert.equal(await page.locator('iframe').count(),1);
+  const reopened = page.frameLocator('iframe');
+  await reopened.getByTestId('view-mode-edit').click();
+  await reopened.getByTestId('strat-toolbar').waitFor();
+  await page.locator('summary').first().click();
+  assert.equal(await page.locator('iframe[data-keep-alive]').count(), 1);
   assert.deepEqual(errors,[]);
   console.log('51 embeds OK');
 } finally {

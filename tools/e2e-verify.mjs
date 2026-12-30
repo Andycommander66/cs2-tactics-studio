@@ -507,14 +507,14 @@ async function run() {
         return !img.complete || img.naturalWidth === 0;
       }).map((img) => img.src),
       hasScrollProg: Boolean(document.getElementById('cs2-scroll-progress')),
-      hasMarquee: Boolean(document.querySelector('.cs2-marquee-item')),
-      stepCards: document.querySelectorAll('.cs2-step-card').length,
+      hasGuide: Boolean(document.querySelector('.studio-landing a[href*="tool=guide"]')),
+      stepCards: document.querySelectorAll('.launch-item').length,
       hCards: document.querySelectorAll('.cs2-hcard').length,
     }));
     console.log('MkDocs Home DOM & motion check:', homeStats);
     assert(homeStats.brokenImgs.length === 0, `Broken images on MkDocs home: ${homeStats.brokenImgs.join(', ')}`);
-    assert(homeStats.hasScrollProg && homeStats.hasMarquee, `Missing motion modules: ${JSON.stringify(homeStats)}`);
-    assert(homeStats.stepCards === 3 && homeStats.hCards === 9, `Unexpected usage/gallery counts: ${JSON.stringify(homeStats)}`);
+    assert(homeStats.hasScrollProg && homeStats.hasGuide, `Missing guided entry: ${JSON.stringify(homeStats)}`);
+    assert(homeStats.stepCards === 6 && homeStats.hCards === 9, `Unexpected usage/gallery counts: ${JSON.stringify(homeStats)}`);
     await mkPage.screenshot({ path: path.join(QA_DIR, '19_mkdocs_home_light.png') });
     console.log('Saved 19_mkdocs_home_light.png');
 
@@ -585,7 +585,14 @@ async function run() {
 
     const sidebarVisible = await mkPage.locator('.md-sidebar--primary').isVisible();
     console.log('/cs2/ primary sidebar visible:', sidebarVisible);
-    assert(sidebarVisible, 'Expected .md-sidebar--primary to be visible on /cs2/ overview');
+    assert(!sidebarVisible && await mkPage.locator('.cs2-library-tools').isVisible(), 'Library uses full width with a visible search toolbar');
+    const search = mkPage.locator('.cs2-library-tools input');
+    await search.fill('Dust');
+    assert(await mkPage.locator('.cs2-map-grid .cs2-map-card:visible').count() === 1, 'Filter should narrow the list');
+    await mkPage.locator('.library-view').click();
+    await mkPage.locator('.library-list .cs2-map-card:visible').first().waitFor();
+    await mkPage.locator('.library-view').click();
+    await search.fill('');
     await mkPage.screenshot({ path: path.join(QA_DIR, '09_mkdocs_cs2_index.png') });
     await mkPage.screenshot({ path: path.join(QA_DIR, '20_mkdocs_cs2_hub_dark.png') });
     console.log('Saved 09_mkdocs_cs2_index.png & 20_mkdocs_cs2_hub_dark.png');
@@ -599,7 +606,7 @@ async function run() {
     await mkPage.waitForTimeout(350);
 
     // Click 全视口工作台 -> /cs2/tactics/
-    const workbenchCardLink = mkPage.locator('a', { hasText: /全视口 2D 工作台|全视口战术工作台|全视口工作台/ }).first();
+    const workbenchCardLink = mkPage.locator('.studio-task a', { hasText: '工作台' }).first();
     await workbenchCardLink.click();
     await mkPage.waitForURL(/\/cs2\/tactics\/?/, { timeout: 10000 });
     assert(await mkPage.locator('#cs2-workbench-nav').count() === 0, 'No duplicate navigation');
@@ -873,7 +880,9 @@ async function run() {
     await edFrame.getByTestId('new-note-btn').click();
     await edFrame.getByTestId('new-note-tpl-exec').click();
     await edFrame.getByTestId('note-title-input').fill('Mirage 实测爆弹战术');
+    await edFrame.getByTestId('note-settings').click();
     await edFrame.getByTestId('note-slug-input').fill('e2e-mirage-b-split');
+    await edFrame.locator('.note-config .btn-primary').click();
     await mkPage.waitForTimeout(250);
 
     // Direct Word-style typing inside WYSIWYG editor
@@ -1038,7 +1047,7 @@ async function run() {
     }));
     console.log('English Home check:', enHomeCheck);
     assert(
-      enHomeCheck.path === '/en/' && enHomeCheck.heroTitle.includes('CS2') && enHomeCheck.footerText.includes('Replay Workbench'),
+      enHomeCheck.path === '/en/' && enHomeCheck.heroTitle.includes('CS2') && enHomeCheck.footerText.includes('Workspace'),
       `English Home verification failed: ${JSON.stringify(enHomeCheck)}`
     );
     await mkPage.screenshot({ path: path.join(QA_DIR, '36_mkdocs_en_home.png') });
@@ -1188,8 +1197,7 @@ async function run() {
     await mkPage.locator('.md-tabs__link', { hasText: 'CS2' }).first().hover();
     await mkPage.waitForTimeout(250);
     const enHubCheck = await mkPage.evaluate(() => {
-      const primaryItems = Array.from(document.querySelectorAll('.md-sidebar--primary a.md-nav__link'))
-        .filter((a) => a.offsetParent !== null)
+      const primaryItems = Array.from(document.querySelectorAll('.studio-task a, .library-intro a'))
         .map((a) => a.textContent.trim());
       const tocLabel = document.querySelector('.md-sidebar--secondary .md-nav__title')?.textContent?.trim() || '';
       const tocLinks = Array.from(document.querySelectorAll('.md-sidebar--secondary .md-nav__link')).map((a) => a.textContent.trim());
@@ -1201,11 +1209,11 @@ async function run() {
     });
     console.log('EN /en/cs2/ sidebars & hover icons:', enHubCheck);
     assert(
-      enHubCheck.primaryItems.includes('Workbench') &&
-        enHubCheck.primaryItems.includes('Dust II Playbook') &&
+      enHubCheck.primaryItems.includes('Workspace') &&
+        enHubCheck.primaryItems.includes('Manage notes') &&
         !enHubCheck.primaryItems.includes('API & Schema') &&
         enHubCheck.tocLabel === 'On this page' &&
-        enHubCheck.tocLinks.length >= 2 &&
+        enHubCheck.tocLinks.includes('Map playbooks') &&
         enHubCheck.menuBrokenImgs === 0,
       `EN /en/cs2/ sidebar/hover check failed: ${JSON.stringify(enHubCheck)}`
     );
@@ -1262,7 +1270,7 @@ async function run() {
     assert(enSearchHits >= 1, 'Expected English search hits for mirage');
     await mkPage.keyboard.press('Escape');
 
-    // robots.txt (200), nonexistent 404, 4-tab API separation, & 9/9 playbooks
+    // robots.txt (200), nonexistent 404, workspace and API separation, & 9/9 playbooks
     const robotsRes = await mkContext.request.get(`${BASE_URL}/robots.txt`);
     assert(robotsRes.status() === 200, `Expected /robots.txt 200, got ${robotsRes.status()}`);
     const robotsText = await robotsRes.text();
@@ -1271,13 +1279,13 @@ async function run() {
     assert(notFoundRes.status() === 404, `Expected /no-such-page-404/ to return 404, got ${notFoundRes.status()}`);
 
     await mkPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
-    const zhTop4Tabs = await mkPage.evaluate(() =>
+    const zhTaskTabs = await mkPage.evaluate(() =>
       Array.from(document.querySelectorAll('.md-tabs__link')).map((a) => a.textContent.trim())
     );
-    console.log('ZH Top 4 tabs:', zhTop4Tabs);
+    console.log('ZH workspace navigation:', zhTaskTabs);
     assert(
-      zhTop4Tabs.length === 4 && zhTop4Tabs.includes('数据与API'),
-      `Expected 4 ZH top tabs incl. 数据与API, got ${JSON.stringify(zhTop4Tabs)}`
+      zhTaskTabs.join('|') === '主页|CS2 战术库|工作台|标签|数据与API',
+      `Unexpected ZH workspace navigation, got ${JSON.stringify(zhTaskTabs)}`
     );
 
     const expectedRoutes = [
@@ -1351,7 +1359,7 @@ async function run() {
     await mkPage.goto(`${BASE_URL}/cs2/train/`, { waitUntil: 'load' });
     await mkPage.waitForTimeout(700);
     await mkPage.screenshot({ path: path.join(QA_DIR, '51_train_playbook.png') });
-    console.log('Verified robots.txt, 4-tab API separation, Chinese search, all 9 playbooks, and screenshots 51-54');
+    console.log('Verified robots.txt, workspace and API separation, Chinese search, all 9 playbooks, and screenshots 51-54');
 
     await mkContext.close();
 
@@ -1413,7 +1421,8 @@ async function run() {
       moreRect && moreRect.x >= 0 && moreRect.x + moreRect.width <= 391,
       `Mobile more popover overflows viewport: ${JSON.stringify(moreRect)}`
     );
-    await mPage.getByTestId('mobile-more-btn').click();
+    await mPage.keyboard.press('Escape');
+    await mPage.getByTestId('mobile-more-popover').waitFor({ state:'hidden' });
 
     // Tap CT button on Broadcast HUD -> drawer overlays without squishing canvas
     const canvasBefore = await mPage.locator('canvas').boundingBox();
@@ -1524,15 +1533,15 @@ async function run() {
     // The narrow header uses the primary sidebar even on full-width studio pages.
     await tPage.setViewportSize({ width: 1145, height: 896 });
     await tPage.goto(BASE_URL + '/cs2/tactics/');
-    const toolbar = tPage.frameLocator('#cs2-tactics-workbench-frame').locator('.studio-topbar');
-    await toolbar.locator('.studio-team').first().waitFor();
+    const toolbar = tPage.frameLocator('#cs2-tactics-workbench-frame').locator('.work-head');
+    await toolbar.locator('.work-picker').first().waitFor();
     const layout = await toolbar.evaluate(header => {
-      const source = header.querySelector('.studio-source');
-      const score = header.querySelector('.studio-match').getBoundingClientRect();
-      const actions = header.querySelector('.studio-actions').getBoundingClientRect();
+      const source = header.querySelector('.work-picker');
+      const score = header.querySelector('.work-map').getBoundingClientRect();
+      const actions = header.querySelector('.work-style').getBoundingClientRect();
       return {
-        sourceEnd: source.getBoundingClientRect().left + source.scrollWidth,
-        selectorWidth: source.querySelector('select').offsetWidth,
+        sourceEnd: source.getBoundingClientRect().right,
+        selectorWidth: source.offsetWidth,
         scoreStart: score.left, scoreEnd: score.right, actionsStart: actions.left,
         background: getComputedStyle(header).backgroundImage,
       };

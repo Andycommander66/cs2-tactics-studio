@@ -1,6 +1,7 @@
 (function () {
   var activeCleanup = null;
   var LOCAL_NOTES_KEY = 'cs2_tactics_custom_notes_v1';
+  var REMOVED_NOTES_KEY = 'cs2_removed_templates_v1';
   var HIDDEN_NOTES_KEY = 'cs2_tactics_hidden_notes_v1';
   var NOTES_CHANNEL = 'cs2-tactics-notes-sync';
   var FEATURED_SLUGS = {
@@ -582,6 +583,32 @@
       });
     })();
 
+    // One workspace entry. Board, replay and notes are modes inside that workspace.
+    var workLabel = isEnRoute ? 'Workspace' : '工作台';
+    var libraryLabel = isEnRoute ? 'CS2 Playbooks' : 'CS2 战术库';
+    var rootList = document.querySelector('.md-nav--primary > .md-nav__list');
+    if (rootList) {
+      var topLinks = Array.from(rootList.querySelectorAll(':scope > li > a, :scope > li > .md-nav__container > a'));
+      var libLink = topLinks.find(function (a) { return /\/cs2\/$/.test(resolveHrefPath(a.href)); });
+      var tagsLink = topLinks.find(function (a) { return /\/tag\/$/.test(resolveHrefPath(a.href)); });
+      if (libLink) {
+        var libItem = libLink.closest('li');
+        var oldLabel = libLink.querySelector('.md-ellipsis') || libLink;
+        var oldText = oldLabel.textContent;
+        oldLabel.textContent = libraryLabel;
+        var workItem = document.createElement('li');
+        workItem.className = 'md-nav__item studio-mobile-work';
+        var workLink = document.createElement('a');
+        workLink.href = new URL('tactics/', libLink.href).href;
+        workLink.className = 'md-nav__link';
+        workLink.textContent = workLabel;
+        workItem.appendChild(workLink);
+        if (tagsLink) rootList.insertBefore(libItem, tagsLink.closest('li'));
+        libItem.after(workItem);
+        cleanups.push(function () { workItem.remove(); oldLabel.textContent = oldText; });
+      }
+    }
+
     // Keep full-viewport workbench routes free of article scroll chrome & hover preview
     if (document.getElementById('cs2-tactics-workbench-frame')) {
       document.body.classList.remove('cs2-scrolled');
@@ -591,7 +618,7 @@
       return;
     }
 
-    // 1. Scroll Progress Bar + Sticky Condensing Header + Gentle 3D Hero Parallax
+    // 1. Scroll progress and sticky header
     var prog = document.getElementById('cs2-scroll-progress');
     if (!prog) {
       prog = document.createElement('div');
@@ -599,7 +626,6 @@
       document.body.appendChild(prog);
     }
 
-    var hero3d = document.querySelector('.cs2-hero-3d-stage');
     var scrollRaf = 0;
 
     function updateScrollEffects() {
@@ -611,10 +637,6 @@
       var frac = Math.max(0, Math.min(1, sy / maxScroll));
       prog.style.transform = 'scaleX(' + frac.toFixed(4) + ')';
 
-      if (!prefersReduced && hero3d) {
-        var offset = Math.max(0, Math.min(1, sy / 520));
-        hero3d.style.setProperty('--scroll-p', (-offset * 14).toFixed(2) + 'px');
-      }
     }
 
     function scheduleScroll() {
@@ -631,25 +653,15 @@
       document.body.classList.remove('cs2-scrolled');
     });
 
-    // Subtle Physical Mouse Tilt on 3D Diorama Card
-    if (!prefersReduced && hero3d) {
-      var onTiltMove = function (e) {
-        var r = hero3d.getBoundingClientRect();
-        var nx = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
-        var ny = ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1;
-        hero3d.style.setProperty('--ry', (nx * 4.5).toFixed(2) + 'deg');
-        hero3d.style.setProperty('--rx', (-ny * 4.5).toFixed(2) + 'deg');
-      };
-      var onTiltLeave = function () {
-        hero3d.style.setProperty('--rx', '0deg');
-        hero3d.style.setProperty('--ry', '0deg');
-      };
-      hero3d.addEventListener('pointermove', onTiltMove, { passive: true });
-      hero3d.addEventListener('pointerleave', onTiltLeave);
-      cleanups.push(function () {
-        hero3d.removeEventListener('pointermove', onTiltMove);
-        hero3d.removeEventListener('pointerleave', onTiltLeave);
-      });
+    // Load WebGL only on the landing page. Keep the static poster and deep link
+    // usable if the browser cannot load the module or create a graphics context.
+    var stage = document.querySelector('[data-diorama]');
+    if (stage) {
+      var cancelled = false;
+      cleanups.push(function () { cancelled = true; });
+      import(new URL(stage.dataset.diorama, document.baseURI).href).then(function (scene) {
+        if (!cancelled && stage.isConnected) cleanups.push(scene.mount(stage, isEnRoute));
+      }).catch(function () { stage.dataset.view = 'poster'; });
     }
 
     // 2. Smooth Mask Reveals
@@ -789,6 +801,28 @@
       return new URL(rel, siteRootBase).href;
     };
 
+    // Material provides the document tree. Keep the main actions one click away
+    // and put tags and the reference section after them in the tab order.
+    if (cs2Tab) {
+      var libraryTab = cs2Tab.closest('li');
+      var tabRow = libraryTab.parentElement;
+      var tagTab = tabsLinks.find(function (a) { return /^(标签|Tags)$/.test(a.textContent.trim()); });
+      cs2Tab.textContent = libraryLabel;
+      if (tagTab) tabRow.insertBefore(libraryTab, tagTab.closest('li'));
+      var workspace = document.createElement('li');
+      workspace.className = 'md-tabs__item studio-task';
+      var link = document.createElement('a');
+      link.className = 'md-tabs__link';
+      link.href = resolveCs2('tactics/');
+      link.textContent = workLabel;
+      workspace.appendChild(link);
+      libraryTab.after(workspace);
+      cleanups.push(function () {
+        cs2Tab.textContent = 'CS2';
+        workspace.remove();
+      });
+    }
+
     var DEFAULT_MANIFEST = isEnRoute
       ? [
           { slug: 'dust2', title: 'Dust II Playbook', map: 'de_dust2', summary: '10R 5v5 Replay + B Split Exec', isBuiltin: true },
@@ -872,6 +906,10 @@
         ordered.push(localEntry);
       });
 
+      try {
+        var removed = new Set(JSON.parse(localStorage.getItem(REMOVED_NOTES_KEY) || '[]'));
+        ordered.forEach(function (note) { if (removed.has(note.slug)) note.hidden = true; });
+      } catch (e) {}
       return ordered;
     }
 
@@ -883,6 +921,7 @@
 
     function applySidebarAndHubVisibility() {
       var hiddenSet = {};
+      var published = new Set(manifestCache.map(function (item) { return item.slug; }));
       var hiddenOverrides = readLocalHiddenMap();
       Object.keys(hiddenOverrides).forEach(function (k) {
         if (hiddenOverrides[k]) hiddenSet[k] = true;
@@ -892,7 +931,7 @@
         else if (!hiddenOverrides[n.slug]) delete hiddenSet[n.slug];
       });
 
-      // Hide featured map cards on /cs2/ and /en/cs2/ hub (leave bottom horizontal workbench rail intact)
+      // Featured cards are static HTML, so also remove entries missing from a fresh manifest.
       var syncedRootEl = document.getElementById('cs2-synced-notes-root');
       if (syncedRootEl && syncedRootEl.parentElement) {
         var featuredCards = Array.prototype.slice.call(
@@ -903,7 +942,7 @@
           var href = (card.getAttribute('href') || '').trim();
           var m = href.match(/^([a-z0-9-]+)\/$/);
           if (m) {
-            card.style.display = hiddenSet[m[1]] ? 'none' : '';
+            card.style.display = hiddenSet[m[1]] || (manifestReady && !published.has(m[1])) ? 'none' : '';
           }
         });
       }
@@ -920,7 +959,7 @@
         if (slug === 'tactics' || slug === 'editor') return;
         var li = a.closest ? a.closest('li.md-nav__item') : null;
         if (li) {
-          li.style.display = hiddenSet[slug] ? 'none' : '';
+          li.style.display = hiddenSet[slug] || (manifestReady && !published.has(slug)) ? 'none' : '';
         }
       });
     }
@@ -955,16 +994,7 @@
         '</div>' +
         '<div id="cs2-hm-scroll" class="cs2-hm-scroll">' +
           '<div id="cs2-hm-grid" class="cs2-hm-grid"></div>' +
-        '</div>' +
-        '<div class="cs2-hm-actions">' +
-          '<a class="cs2-hm-cta cs2-hm-cta--primary" href="' + resolveCs2('tactics/') + '">' +
-            (isEnRoute ? '2D Replay →' : '打开 2D 复盘 →') + '</a>' +
-          '<a class="cs2-hm-cta cs2-hm-cta--ghost" href="' + resolveCs2('tactics/?mode=strat') + '">' +
-            (isEnRoute ? 'Strat Board' : '打开战术板') + '</a>' +
-          '<a class="cs2-hm-cta cs2-hm-cta--ghost" href="' + resolveCs2('editor/') + '">' +
-            (isEnRoute ? 'Notes Studio' : '写战术笔记') + '</a>' +
         '</div>';
-
       document.body.appendChild(menuEl);
 
       var countEl = menuEl.querySelector('#cs2-hm-count');
@@ -1139,8 +1169,11 @@
       if (searchInput) searchInput.addEventListener('input', onSearchInput);
       if (pillsEl) pillsEl.addEventListener('click', onPillsClick);
       menuEl.addEventListener('click', onMenuClick);
-      cs2Tab.addEventListener('mouseenter', openMenu);
-      cs2Tab.addEventListener('mouseleave', scheduleClose);
+      var showTimer = 0;
+      function showPreview() { showTimer = window.setTimeout(openMenu, 130); }
+      function leavePreview() { window.clearTimeout(showTimer); scheduleClose(); }
+      cs2Tab.addEventListener('mouseenter', showPreview);
+      cs2Tab.addEventListener('mouseleave', leavePreview);
       menuEl.addEventListener('mouseenter', openMenu);
       menuEl.addEventListener('mouseleave', scheduleClose);
       document.addEventListener('keydown', onEsc);
@@ -1151,8 +1184,9 @@
         if (searchInput) searchInput.removeEventListener('input', onSearchInput);
         if (pillsEl) pillsEl.removeEventListener('click', onPillsClick);
         menuEl.removeEventListener('click', onMenuClick);
-        cs2Tab.removeEventListener('mouseenter', openMenu);
-        cs2Tab.removeEventListener('mouseleave', scheduleClose);
+        window.clearTimeout(showTimer);
+        cs2Tab.removeEventListener('mouseenter', showPreview);
+        cs2Tab.removeEventListener('mouseleave', leavePreview);
         menuEl.removeEventListener('mouseenter', openMenu);
         menuEl.removeEventListener('mouseleave', scheduleClose);
         document.removeEventListener('keydown', onEsc);
@@ -1205,7 +1239,7 @@
 
         syncedRoot.innerHTML =
           '<h2 class="cs2-synced-heading">' +
-          (isEnRoute ? 'Synced Custom Playbooks' : '同步的自定义战术笔记') +
+          (isEnRoute ? 'More playbooks' : '更多战术笔记') +
           '</h2>' +
           '<div class="cs2-map-grid">' + cardsHtml + '</div>';
       };
@@ -1231,6 +1265,27 @@
       var mapChoice = bar.querySelector('select');
       var total = bar.querySelector('output');
       var reset = bar.querySelector('button');
+      var viewToggle = document.createElement('button');
+      viewToggle.type = 'button';
+      viewToggle.className = 'library-view';
+      var compact = false;
+      try { compact = localStorage.getItem('cs2_library_view') === 'list'; } catch (e) {}
+      function applyLayout() {
+        hub.classList.toggle('library-list', compact);
+        viewToggle.textContent = compact ? (isEnRoute ? 'Cards' : '卡片视图') : (isEnRoute ? 'List' : '列表视图');
+      }
+      viewToggle.onclick = function () {
+        compact = !compact;
+        applyLayout();
+        try { localStorage.setItem('cs2_library_view', compact ? 'list' : 'cards'); } catch (e) {}
+      };
+      applyLayout();
+      bar.appendChild(viewToggle);
+      var emptyPanel = document.createElement('div');
+      emptyPanel.className = 'library-empty';
+      emptyPanel.textContent = isEnRoute ? 'Try another map or clear your search.' : '试试更短的关键词，或重置地图筛选。';
+      emptyPanel.hidden = true;
+      bar.after(emptyPanel);
       var lastOptions = '';
       filterHub = function () {
         var bySlug = new Map(getMergedNotes().map(function (n) { return [n.slug, n]; }));
@@ -1271,6 +1326,7 @@
         total.textContent = matches ? matches + (isEnRoute ? ' results' : ' 篇战术') :
           (isEnRoute ? 'No matches' : '未找到匹配战术');
         reset.disabled = !search.value && !mapChoice.value;
+        emptyPanel.hidden = matches > 0 || reset.disabled;
       };
       search.oninput = mapChoice.onchange = filterHub;
       reset.onclick = function () {
@@ -1278,7 +1334,7 @@
         filterHub();
         search.focus();
       };
-      cleanups.push(function () { bar.remove(); });
+      cleanups.push(function () { bar.remove(); emptyPanel.remove(); });
     }
 
     // Fetch latest static manifest asynchronously & listen for real-time sync broadcasts
@@ -1328,7 +1384,7 @@
     }
 
     var onStorage = function (ev) {
-      if (!ev.key || ev.key === LOCAL_NOTES_KEY || ev.key === HIDDEN_NOTES_KEY) refreshAll(false);
+      if (!ev.key || ev.key === LOCAL_NOTES_KEY || ev.key === HIDDEN_NOTES_KEY || ev.key === REMOVED_NOTES_KEY) refreshAll(false);
     };
     var onWindowMsg = function (ev) {
       if (ev.data && ev.data.type === 'cs2-tactics:notes-updated') refreshAll(true);

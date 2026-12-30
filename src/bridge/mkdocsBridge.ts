@@ -55,6 +55,11 @@ export function initMkDocsBridge(): () => void {
     store.setMode(modeParam as StudioMode);
   }
 
+  if (params.get('hub') === '1' && modeParam === 'strat' && !params.has('present')) {
+    store.setLeftPanelOpen(window.innerWidth >= 640);
+    store.setRightPanelOpen(window.innerWidth >= 1024);
+  }
+
   const noteParam = params.get('note');
   if (noteParam) {
     store.setInitialNoteSlug(noteParam);
@@ -162,6 +167,11 @@ export function initMkDocsBridge(): () => void {
   const hashStrat = decodeStratFromHash(window.location.hash);
   if (hashStrat) {
     useStudioStore.getState().addOrActivateStrat(hashStrat, !embed);
+  }
+
+  if (modeParam === 'strat' && !srcParam) {
+    externalId = useStudioStore.getState().activeStratId;
+    externalReady = true;
   }
 
   const tParam = Number(params.get('t'));

@@ -66,7 +66,7 @@ def on_config(config):
     global _HIDDEN_CS2_SLUGS
     docs_dir = Path(config['docs_dir'])
     _ASSET_VERSIONS.clear()
-    for name in ('javascripts/cs2-motion.js', 'javascripts/cs2-tactics-embed.js', 'stylesheets/cs2-site-theme.css'):
+    for name in ('javascripts/cs2-motion.js', 'javascripts/cs2-tactics-embed.js', 'stylesheets/cs2-site-theme.css', 'stylesheets/studio-shell.css', 'apps/cs2-tactics/diorama.js'):
         asset = docs_dir / name
         if asset.is_file():
             _ASSET_VERSIONS[name] = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]

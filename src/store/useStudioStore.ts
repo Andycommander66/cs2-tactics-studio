@@ -65,17 +65,19 @@ function loadInitialStrats(): StratDocument[] {
 }
 
 // Multiple embedded editors share one library. Preserve other boards' newer edits.
-function persistBoard(id: string, doc?: StratDocument): void {
-  if (typeof window === 'undefined' || BUILTIN_STRAT_IDS.has(id)) return;
+function persistBoard(id: string, doc?: StratDocument): boolean {
+  if (typeof window === 'undefined' || BUILTIN_STRAT_IDS.has(id)) return true;
   try {
     const custom: StratDocument[] = JSON.parse(window.localStorage.getItem(CUSTOM_STRATS_STORAGE_KEY) || '[]');
     const index = custom.findIndex((s) => s.id === id);
     if (index >= 0) custom.splice(index, 1, ...(doc ? [doc] : []));
     else if (doc) custom.push(doc);
-    else return;
+    else return true;
     window.localStorage.setItem(CUSTOM_STRATS_STORAGE_KEY, JSON.stringify(custom));
+    return true;
   } catch {
     queueMicrotask(() => window.dispatchEvent(new Event('studio-board-unsaved')));
+    return false;
   }
 }
 
@@ -149,6 +151,10 @@ interface StudioState {
   isRecordingVideo: boolean;
 
   // Notes state
+  notesSidebarTab: 'outline' | 'library';
+  setNotesSidebarTab: (tab: 'outline' | 'library') => void;
+  noteTemplatesOpen: boolean;
+  setNoteTemplatesOpen: (open: boolean) => void;
   initialNoteSlug: string | null;
   initialNoteView: NotesViewMode;
   pendingNoteInsert: PendingNoteInsert | null;
@@ -192,7 +198,8 @@ interface StudioState {
   selectStrat: (stratId: string) => void;
   addOrActivateStrat: (strat: StratDocument, persist?: boolean) => void;
   createNewStrat: (mapId?: MapId, setup?: BoardSetup) => StratDocument;
-  deleteCustomStrat: (stratId: string) => void;
+  renameBoard: (id: string, title: string) => void;
+  deleteCustomStrat: (stratId: string) => boolean;
   insertProLineup: (lineup: StratLineup, asAnimatedUtility?: boolean) => void;
   addStratActor: (side: 'CT' | 'T') => void;
   removeStratActor: (actorId: string) => void;
@@ -220,6 +227,22 @@ interface StudioState {
   setInitialNoteSlug: (slug: string | null) => void;
   setInitialNoteView: (view: NotesViewMode) => void;
   setPendingNoteInsert: (insert: PendingNoteInsert | null) => void;
+}
+
+// First committed edit of a template belongs to the user. A drag preview
+// retains the template ID so pointer capture and the undo snapshot stay valid.
+function forkTemplate(s: StudioState, changed: StratDocument, previous: StratDocument, undoable: boolean) {
+  const template = BUILTIN_STRATS.find(b => b.id === changed.id)!;
+  const id = boardId('copy');
+  const title = changed.title === template.title ? changed.title + (s.lang === 'en' ? ' · Copy' : ' · 副本') : changed.title;
+  const copy = { ...changed, title, id };
+  persistBoard(id, copy);
+  return {
+    activeStratId: id,
+    strats: [...s.strats.map(doc => doc.id === template.id ? template : doc), copy],
+    stratUndoStack: undoable ? [{ ...previous, id, title: previous.title === template.title ? title : previous.title }] : [],
+    stratRedoStack: [],
+  };
 }
 
 export const useStudioStore = create<StudioState>((set, get) => ({
@@ -278,6 +301,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   stratRedoStack: [],
   isRecordingVideo: false,
 
+  notesSidebarTab: 'library',
+  setNotesSidebarTab: (notesSidebarTab) => set({ notesSidebarTab }),
+  noteTemplatesOpen: false,
+  setNoteTemplatesOpen: (noteTemplatesOpen) => set({ noteTemplatesOpen }),
   initialNoteSlug: null,
   initialNoteView: 'wysiwyg',
   pendingNoteInsert: null,
@@ -554,21 +581,38 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     return doc;
   },
 
+  renameBoard: (id, title) => {
+    if (BUILTIN_STRAT_IDS.has(id) || !title.trim()) return;
+    const s = get();
+    if (s.activeStratId === id) {
+      s.updateActiveStrat(doc => ({ ...doc, title }));
+      return;
+    }
+    const target = s.strats.find(doc => doc.id === id);
+    if (!target) return;
+    const next = { ...target, title };
+    if (persistBoard(id, next)) set({ strats: s.strats.map(doc => doc.id === id ? next : doc) });
+  },
+
   deleteCustomStrat: (stratId) => {
-    if (BUILTIN_STRAT_IDS.has(stratId)) return;
-    set((s) => {
-      const nextStrats = s.strats.filter((st) => st.id !== stratId);
-      persistBoard(stratId);
-      const fallback = nextStrats[0];
-      return {
-        strats: nextStrats,
-        activeStratId: s.activeStratId === stratId && fallback ? fallback.id : s.activeStratId,
-        mapId: s.activeStratId === stratId && fallback ? fallback.map : s.mapId,
-        selectedActorId: fallback?.actors[0]?.id || null,
-        selectedLineupId: null,
-        selectedIds: [],
-      };
-    });
+    const s = get();
+    if (BUILTIN_STRAT_IDS.has(stratId) || !s.strats.some(doc => doc.id === stratId)) return false;
+    const strats = s.strats.filter(doc => doc.id !== stratId);
+    if (!strats.length || !persistBoard(stratId)) return false;
+    if (s.activeStratId !== stratId) {
+      set({ strats });
+    } else {
+      const fallback = strats.find(doc => doc.map === s.mapId && !doc.review) ?? strats[0];
+      const first = fallback.actors[0]?.id ?? null;
+      set({
+        strats, activeStratId: fallback.id, mapId: s.mode === 'strat' ? fallback.map : s.mapId,
+        selectedActorId: first, selectedIds: first ? [first] : [], selectedLineupId: null,
+        stratUndoStack: [], stratRedoStack: [], stratCurrentTime: 0, loopPhaseId: null,
+        isPlaying: false, stratViewMode: fallback.review ? 'present' : 'edit',
+        stratTool: 'select', reviewSide: 'both',
+      });
+    }
+    return true;
   },
 
   insertProLineup: (lineup, asAnimatedUtility = false) => {
@@ -694,6 +738,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const cur = s.strats.find((st) => st.id === s.activeStratId);
       if (!cur) return s;
       const next = updater(cur);
+      if (next === cur) return s;
+      if (pushHistory !== 'preview' && BUILTIN_STRAT_IDS.has(cur.id)) {
+        if (JSON.stringify(cur) === JSON.stringify(next)) return s;
+        return forkTemplate(s, next, cur, pushHistory);
+      }
       const strats = s.strats.map((st) => (st.id === s.activeStratId ? next : st));
       if (pushHistory !== 'preview') persistBoard(next.id, next);
       return {
@@ -707,6 +756,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     set((s) => {
       const cur = s.strats.find((st) => st.id === s.activeStratId);
       if (!cur || beforeDoc === cur || beforeDoc.id !== cur.id || JSON.stringify(beforeDoc) === JSON.stringify(cur)) return s;
+      if (BUILTIN_STRAT_IDS.has(cur.id)) return forkTemplate(s, cur, beforeDoc, true);
       persistBoard(cur.id, cur);
       return {
         stratUndoStack: [...s.stratUndoStack.slice(-49), beforeDoc],
@@ -853,6 +903,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const prev = s.stratUndoStack[s.stratUndoStack.length - 1];
       persistBoard(prev.id, prev);
       return {
+        mapId: prev.map,
         strats: s.strats.map((st) => (st.id === s.activeStratId ? prev : st)),
         stratUndoStack: s.stratUndoStack.slice(0, -1),
         stratRedoStack: cur ? [...s.stratRedoStack, cur] : s.stratRedoStack,
@@ -866,6 +917,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const next = s.stratRedoStack[s.stratRedoStack.length - 1];
       persistBoard(next.id, next);
       return {
+        mapId: next.map,
         strats: s.strats.map((st) => (st.id === s.activeStratId ? next : st)),
         stratRedoStack: s.stratRedoStack.slice(0, -1),
         stratUndoStack: cur ? [...s.stratUndoStack, cur] : s.stratUndoStack,

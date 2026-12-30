@@ -464,43 +464,6 @@ body.cs2-scrolled .md-header {
   border-radius: 8px;
 }
 
-.cs2-hm-actions {
-  display: flex;
-  gap: 0.45rem;
-  margin-top: 0.6rem;
-  padding-top: 0.58rem;
-  border-top: 1px solid var(--cs2-border);
-  flex-shrink: 0;
-}
-
-.cs2-hm-cta {
-  flex: 1;
-  text-align: center;
-  padding: 0.44rem 0.55rem;
-  border-radius: 7px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  white-space: nowrap;
-  text-decoration: none !important;
-  transition: opacity 0.15s ease, border-color 0.15s ease;
-}
-
-.cs2-hm-cta--primary {
-  background: var(--cs2-accent);
-  color: var(--cs2-accent-ink) !important;
-}
-
-.cs2-hm-cta--ghost {
-  background: var(--cs2-surface-2);
-  border: 1px solid var(--cs2-border-strong);
-  color: var(--cs2-ink) !important;
-}
-
-.cs2-hm-cta:hover {
-  opacity: 0.92;
-  border-color: var(--cs2-accent);
-}
-
 /* ---------- Clean Editorial Typography & Surfaces ---------- */
 .md-main {
   background-color: var(--cs2-bg);
@@ -692,20 +655,7 @@ body.cs2-scrolled .md-header {
   transform: translateY(-1.5px);
 }
 
-/* Museum-Grade 3D Architectural Diorama Frame (Auto Light/Dark Swap + Subtle 3D Tilt) */
-.cs2-hero-3d-stage {
-  position: relative;
-  border-radius: 16px;
-  overflow: hidden;
-  aspect-ratio: 1 / 1;
-  background: var(--cs2-surface-2);
-  border: 1px solid var(--cs2-border);
-  box-shadow: var(--cs2-shadow);
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--scroll-p, 0px));
-  transition: transform 0.18s ease-out, box-shadow 0.24s ease;
-  will-change: transform;
-}
-
+/* Still image for browsers without WebGL. */
 .cs2-hero-3d-media {
   width: 100%;
   height: 100%;

@@ -42,6 +42,15 @@ export function App() {
   const recorderRef = useRef(new CanvasRecorder());
 
   const mode = useStudioStore((s) => s.mode);
+  const [notesVisited, setNotesVisited] = useState(false);
+  const [dirtyNote, setDirtyNote] = useState(false);
+  useEffect(() => { if (mode === 'notes') setNotesVisited(true); }, [mode]);
+  useEffect(() => {
+    if (!dirtyNote) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirtyNote]);
   const demos = useStudioStore((s) => s.demos);
   const statsOpen = useStudioStore((s) => s.statsDrawerOpen);
   const activeDemoId = useStudioStore((s) => s.activeDemoId);
@@ -210,6 +219,7 @@ export function App() {
       const key = e.key.toLowerCase();
 
       if (s.mode === 'notes') {
+        if (e.key === 'Escape' && s.shortcutsOpen) s.setShortcutsOpen(false);
         if (e.key === '?') s.setShortcutsOpen(!s.shortcutsOpen);
         return;
       }
@@ -245,7 +255,7 @@ export function App() {
         return;
       }
 
-      if (e.key === 'Tab' && s.mode === 'replay') {
+      if (e.key === 'Tab' && s.mode === 'replay' && !(e.target as HTMLElement)?.closest('button,a,[tabindex]')) {
         e.preventDefault();
         s.setStatsDrawerOpen(!s.statsDrawerOpen);
         return;
@@ -270,6 +280,7 @@ export function App() {
         }
       }
 
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && s.mode === 'strat' && s.stratViewMode === 'edit') {
         e.preventDefault();
         s.batchDeleteSelected();
@@ -378,7 +389,7 @@ export function App() {
 
   return (
     <div className="h-dvh w-screen overflow-hidden flex flex-col">
-      <TopBar onImportFiles={handleImportFiles} onNewBoard={() => setBuilder('manual')} />
+      <TopBar onImportFiles={handleImportFiles} onNewBoard={setBuilder} />
       {builder && <Suspense fallback={null}>
         <BoardBuilder initial={builder} onClose={() => setBuilder(null)} />
       </Suspense>}
@@ -389,7 +400,9 @@ export function App() {
         <button type="button" aria-label="Close" onClick={() => setUnsaved(false)}><X size={15}/></button>
       </div>}
       {/* Main Workspace */}
-      {mode === 'notes' ? (
+      {/* Tiptap tears down its editor when effects disconnect. Keep the same document,
+          selection and undo stack alive across workspace switches after the first visit. */}
+      {(notesVisited || mode === 'notes') && <div className="flex-1 min-h-0 min-w-0" style={{ display: mode === 'notes' ? 'flex' : 'none' }}>
         <Suspense
           fallback={
             <div className="flex-1 flex items-center justify-center text-xs text-[var(--text-muted)]">
@@ -397,9 +410,10 @@ export function App() {
             </div>
           }
         >
-          <NotesStudio />
+          <NotesStudio onDirty={setDirtyNote} />
         </Suspense>
-      ) : (
+      </div>}
+      {mode !== 'notes' && (
       <div className={'flex-1 min-h-0 flex overflow-hidden relative' + (mode === 'strat' && activeStrat?.review ? ' review-layout' : '')}>
         {/* Drawer Backdrop on Compact / Tablet */}
         {isTabletOrSmaller &&

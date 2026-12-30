@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import { copyBoard, BoardDelete } from './BoardLibrary';
+import React, { useRef, useState } from 'react';
 import { Clock, Copy, ImagePlus, Plus, Repeat, RotateCcw, Trash2, X } from 'lucide-react';
 import { BUILTIN_STRAT_IDS, useStudioStore } from '../store/useStudioStore';
 import type { StratDocument, ThrowTechnique } from '../types/strat';
@@ -37,7 +38,8 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
   const loopPhaseId = useStudioStore((s) => s.loopPhaseId);
   const setLoopPhaseId = useStudioStore((s) => s.setLoopPhaseId);
   const updateActiveStrat = useStudioStore((s) => s.updateActiveStrat);
-  const deleteCustomStrat = useStudioStore((s) => s.deleteCustomStrat);
+  const [deleting, setDeleting] = useState(false);
+  const en = useStudioStore(s => s.lang === 'en');
   const autoNav = useStudioStore((s) => s.autoNav);
   const setAutoNav = useStudioStore((s) => s.setAutoNav);
   const smoothPaths = useStudioStore((s) => s.smoothPaths);
@@ -95,6 +97,11 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
           </button>
         </div>
       )}
+      {deleting && <BoardDelete board={strat} close={() => setDeleting(false)} />}
+      {!isCustomStrat && <div className="template-notice">
+        <span>{en ? 'Template · auto-copy on edit' : '编辑范本自动生成副本'}</span>
+        <button onClick={() => copyBoard(strat, en)} data-testid="save-board-copy"><Copy size={13}/>{en ? 'Save copy' : '立即复制'}</button>
+      </div>}
       {/* Strat Document Meta & Smooth Splines */}
       <section className="p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-col gap-1.5">
         <div className="flex items-center gap-1.5">
@@ -108,9 +115,9 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
           />
           {isCustomStrat && (
             <button
-              onClick={() => deleteCustomStrat(strat.id)}
+              data-testid="active-board-delete" onClick={() => setDeleting(true)}
               className="p-1.5 rounded border border-[var(--danger)]/40 text-[var(--danger)] hover:bg-[var(--danger-dim)]"
-              title="删除此自定义战术"
+              title={en ? "Delete this board" : "删除此自定义战术"}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

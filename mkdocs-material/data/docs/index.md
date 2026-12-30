@@ -9,118 +9,34 @@ hide:
 comments: false
 ---
 
-<div class="cs2-hero-wrap cs2-reveal">
-<div class="cs2-hero-grid">
-<div class="cs2-hero-copy">
-<span class="cs2-hero-eyebrow"><span class="cs2-eyebrow-dot" aria-hidden="true"></span>CS2 战术复盘与沙盘</span>
-<h1 class="cs2-hero-title">极简精确的 <span class="cs2-title-accent">CS2 复盘</span>与战术推演工作台</h1>
-<p class="cs2-hero-lead">
-浏览器直接打开 <code>.dem</code> 录像与动态战术沙盘。清晰还原道具抛物线、手雷炸烟、燃烧蔓延与队员走位，让每一回合战术细节一目了然。
-</p>
-<div class="cs2-hero-actions">
-<a class="cs2-btn-primary" href="cs2/tactics/">进入工作台 →</a>
-<a class="cs2-btn-secondary" href="cs2/">查看地图战术本</a>
-<a class="cs2-btn-secondary" href="cs2/editor/">写战术笔记</a>
+<section class="studio-landing">
+<div class="landing-intro">
+<div class="studio-eyeline"><i></i>TACTICAL STUDIO</div>
+<h1 class="cs2-hero-title"><span>CS2</span> 战术工作台</h1>
+<p>看懂每一次转点，设计每一轮配合。<br>复盘对局、编排走位，把战术写进团队手册。</p>
+<div class="landing-actions"><a class="studio-solid" href="cs2/tactics/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg>进入工作台</a><a href="cs2/tactics/?tool=guide"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6m4-2v7"/></svg>新手教程</a></div>
 </div>
+<div class="landing-visual" data-diorama="apps/cs2-tactics/diorama.js" role="region" aria-label="3D 战术示意 · B 点快攻">
+<a class="scene-poster" href="cs2/tactics/?mode=strat&amp;map=de_dust2"><div class="cs2-hero-3d-media" aria-hidden="true"></div><span>体验 Dust II 战术板 →</span></a>
+<div class="scene-label"><b>3D</b> B 点快攻 <span> / 示意</span></div>
 </div>
-<div class="cs2-hero-3d-stage" aria-label="CS2 建筑立体战术模型插图">
-<div class="cs2-hero-3d-media" role="img" aria-label="极简立体战术地形模型"></div>
-<span class="cs2-hero-3d-caption">2D 复盘 · 战术沙盘</span>
-</div>
-</div>
+</section>
+
+<div class="launch-heading"><h2>常用工具</h2><a href="cs2/tactics/?mode=strat&amp;tool=boards"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>我的战术板<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+<div class="launch-list">
+<a href="cs2/" class="launch-item" data-entry="book"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C8 3 5 3 2 4v15c3-1 6-1 10 1 4-2 7-2 10-1V4c-3-1-6-1-10 2v14"/></svg></i><span><strong>浏览战术库</strong><small>按地图或点位查找战术</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/tactics/?mode=strat&amp;builder=manual" class="launch-item" data-entry="board"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="14" r="1.5"/><path d="M9.5 14h2a2 2 0 0 0 2-2v-2a1 1 0 0 1 1-1H18m-2-2 2 2-2 2"/></svg></i><span><strong>新建战术板</strong><small>从出生点或空白开始</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/tactics/?mode=strat&amp;builder=demo" class="launch-item" data-entry="demo"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10l-1-4 17.5-4 1 4zM6 5l3 3m4-5 3 4m-6 6 5 2.5-5 2.5z"/></svg></i><span><strong>Demo 制板</strong><small>拆解双方的实战决策</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/editor/" class="launch-item" data-entry="pen"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 4l3 3m-9 9-4 1 1-4L18.5 2.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2z"/></svg></i><span><strong>战术笔记</strong><small>编辑笔记，插入战术板</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/tactics/?mode=strat&amp;tool=lineups" class="launch-item" data-entry="nades"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19C8-2 18 2 19 13m-3-2 3 3 2-4M4 21h2m9-2h7m-4-2v4"/><circle cx="10" cy="6" r="2" fill="currentColor"/></svg></i><span><strong>道具库</strong><small>查找烟闪火雷的投法</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="cs2/tactics/?tool=scout" class="launch-item" data-entry="scout"><i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M17 12a5 5 0 1 1-5-5m0 5 8-8"/><circle cx="12" cy="12" r="1"/></svg></i><span><strong>多回合对照</strong><small>用 Scout 比较转点路线</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
 </div>
 
-<div class="cs2-marquee" aria-label="核心特性概览">
-<div class="cs2-marquee-track">
-<div class="cs2-marquee-group">
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>浏览器直接打开 .dem 录像</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>实景雷达与极简底图切换</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>手雷炸烟 · 火焰蔓延 · 烟雾灭火</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>沿地图通道自动规划走位</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>9 张地图与分阶段时间轴</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>内置 Markdown 战术笔记实时联动</span>
-</div>
-<div class="cs2-marquee-group" aria-hidden="true">
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>浏览器直接打开 .dem 录像</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>实景雷达与极简底图切换</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>手雷炸烟 · 火焰蔓延 · 烟雾灭火</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>沿地图通道自动规划走位</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>9 张地图与分阶段时间轴</span>
-<span class="cs2-marquee-item"><span class="cs2-marquee-dot"></span>内置 Markdown 战术笔记实时联动</span>
-</div>
-</div>
-</div>
-
-<span class="cs2-kicker">上手指南</span>
-
-## 三步开始使用
-
-<div class="cs2-steps-grid">
-<article class="cs2-step-card cs2-reveal" style="--reveal-delay: 0ms">
-<div class="cs2-step-illust" aria-hidden="true">
-<svg width="160" height="84" viewBox="0 0 160 84" fill="none">
-<rect x="22" y="14" width="116" height="56" rx="8" stroke="currentColor" stroke-opacity="0.24" stroke-width="1.5" stroke-dasharray="4 3"/>
-<path d="M80 26V50M80 26L71 35M80 26L89 35" stroke="#C94A29" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="52" y="54" width="56" height="6" rx="3" fill="currentColor" fill-opacity="0.18"/>
-</svg>
-</div>
-<span class="cs2-step-num">第一步 · 导入录像</span>
-<h3 class="cs2-step-title">选内置录像，或拖入本地 .dem</h3>
-<p class="cs2-step-desc">工作台内置 Dust2 / Mirage / Nuke / Inferno 等实战录像；也可把本地 <code>.dem</code> 拖进画布直接播放。</p>
-<a class="cs2-step-link" href="cs2/tactics/">打开复盘模式 →</a>
-</article>
-
-<article class="cs2-step-card cs2-reveal" style="--reveal-delay: 70ms">
-<div class="cs2-step-illust" aria-hidden="true">
-<svg width="160" height="84" viewBox="0 0 160 84" fill="none">
-<circle cx="48" cy="48" r="14" stroke="currentColor" stroke-opacity="0.3" stroke-width="1.6"/>
-<circle cx="112" cy="34" r="10" fill="#C94A29" fill-opacity="0.16" stroke="#C94A29" stroke-width="1.8"/>
-<path d="M48 48C66 20 92 20 112 34" stroke="#2F5D8C" stroke-width="1.8" stroke-linecap="round"/>
-<circle cx="48" cy="48" r="3.5" fill="currentColor"/>
-</svg>
-</div>
-<span class="cs2-step-num">第二步 · 复盘分析</span>
-<h3 class="cs2-step-title">滚轮专注缩放，拆解交火与道具</h3>
-<p class="cs2-step-desc">滚轮缩放地图不带动页面滚动；点击队员即可锁定视角，按 <code>M</code> 键切换极简地图，看清道具轨迹与烟火交锋。</p>
-<a class="cs2-step-link" href="cs2/">按地图查阅战术 →</a>
-</article>
-
-<article class="cs2-step-card cs2-reveal" style="--reveal-delay: 140ms">
-<div class="cs2-step-illust" aria-hidden="true">
-<svg width="160" height="84" viewBox="0 0 160 84" fill="none">
-<path d="M26 62H64L84 30H132" stroke="currentColor" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="26" cy="62" r="4" fill="#2F5D8C"/>
-<circle cx="84" cy="30" r="4" fill="currentColor"/>
-<circle cx="132" cy="30" r="5" fill="#C94A29"/>
-</svg>
-</div>
-<span class="cs2-step-num">第三步 · 编排与记录</span>
-<h3 class="cs2-step-title">画走位、丢道具，同步写入笔记</h3>
-<p class="cs2-step-desc">切到「战术板」，按 <code>W</code> 沿通道画走位，按 <code>1–4</code> 拖放道具，还能一键插入内置 Markdown 战术笔记保存。</p>
-<a class="cs2-step-link" href="cs2/editor/">进入笔记编辑器 →</a>
-</article>
-</div>
-
-<span class="cs2-kicker">常用快捷键</span>
-
-## 高频操作快捷键
-
-<div class="cs2-shortcut-strip cs2-reveal">
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">滚轮</kbd><span>专注缩放地图</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">Space</kbd><span>播放 / 暂停</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">M</kbd><span>切换实景 / 极简地图</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">1 - 4</kbd><span>烟 / 火 / 闪 / 雷一拖投掷</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">W</kbd><span>点击画队员走位路线</span></div>
-<div class="cs2-kbd-item"><kbd class="cs2-kbd-cap">R / 0</kbd><span>一键复位地图视角</span></div>
-</div>
-
-<span class="cs2-kicker">全图池 · 9 张地图</span>
-
-## 选择地图直接开局
+<div class="launch-heading"><h2>按地图练习</h2></div>
 
 <div class="cs2-hscroll-wrap cs2-reveal">
 <div class="cs2-hscroll-header">
-<span class="cs2-hscroll-hint">左右拖拽或点击箭头切换，点击任意地图卡片直接进入对应沙盘</span>
+<span class="cs2-hscroll-hint">选择一张地图，直接打开战术板。</span>
 <div class="cs2-hscroll-nav">
 <button type="button" class="cs2-hscroll-btn" data-hscroll="prev" aria-label="向左浏览地图">‹</button>
 <button type="button" class="cs2-hscroll-btn" data-hscroll="next" aria-label="向右浏览地图">›</button>

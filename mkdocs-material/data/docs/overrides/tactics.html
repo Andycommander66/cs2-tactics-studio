@@ -8,6 +8,8 @@
       overflow: hidden !important;
       height: 100%;
     }
+    /* The workbench owns its task navigation. Keep only the site's masthead. */
+    .md-tabs { display: none !important; }
     .md-main {
       flex: 1 1 auto;
       display: flex;
@@ -15,7 +17,7 @@
       min-height: 0;
       overflow: hidden;
     }
-    .md-main__inner {
+    .md-main > .md-main__inner.md-grid {
       flex: 1;
       max-width: 100%;
       width: 100%;
@@ -40,9 +42,10 @@
       flex-direction: column;
       min-height: 0;
     }
-    .md-content__inner {
+    .md-content .md-content__inner.md-typeset {
       flex: 1;
-      margin: 0;
+      margin: 0 !important;
+      margin-inline: 0 !important;
       padding: 0;
       display: flex;
       flex-direction: column;
@@ -55,7 +58,7 @@
       position: relative;
       width: 100%;
       flex: 1 1 auto;
-      min-height: 400px;
+      min-height: 0;
       overflow: hidden;
       background: #111110;
     }
@@ -80,7 +83,7 @@
     </div>
     <iframe
       id="cs2-tactics-workbench-frame"
-      src="{{ app_url }}?hub=1&mode={{ initial_mode }}{% if is_en %}&lang=en{% endif %}"
+      data-studio-url="{{ app_url }}?hub=1&mode={{ initial_mode }}{% if is_en %}&lang=en{% endif %}"
       allow="fullscreen"
       loading="eager"
       title="CS2 Tactical Studio"
@@ -100,24 +103,22 @@
       // Forward URL search parameters (map, mode, strat, demo, round, style, note, view, lang) into workbench iframe
       try {
         var pageParams = new URLSearchParams(window.location.search);
-        var forwardKeys = ['map', 'mode', 'builder', 'strat', 'demo', 'round', 'style', 'note', 'view', 'present', 'src', 't', 'lang'];
-        var targetUrl = new URL(frame.getAttribute('src'), window.location.origin);
-        var changed = false;
+        var forwardKeys = ['map', 'mode', 'builder', 'tool', 'strat', 'demo', 'round', 'style', 'note', 'view', 'present', 'src', 't', 'lang'];
+        var targetUrl = new URL(frame.dataset.studioUrl, window.location.origin);
         for (var fi = 0; fi < forwardKeys.length; fi++) {
           var fk = forwardKeys[fi];
           var fv = pageParams.get(fk);
           if (fv) {
             targetUrl.searchParams.set(fk, fv);
-            changed = true;
           }
         }
-        if (changed) frame.src = targetUrl.pathname + targetUrl.search;
-      } catch (e) {}
+        frame.src = targetUrl.pathname + targetUrl.search;
+      } catch (e) { frame.src = frame.dataset.studioUrl; }
 
       function fitHeight() {
         var top = wrap.getBoundingClientRect().top;
         var vpH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-        var minH = window.innerWidth <= 640 ? 320 : 400;
+        var minH = 0;
         var h = Math.max(minH, Math.floor(vpH - top));
         wrap.style.height = h + 'px';
       }

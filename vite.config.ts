@@ -15,8 +15,13 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
     rollupOptions: {
+      input: { index: 'index.html', diorama: 'src/landing/diorama.ts' },
+      preserveEntrySignatures: 'exports-only',
       output: {
+        // MkDocs versions this entry by content hash, independently of the workbench.
+        entryFileNames: chunk => chunk.name === 'diorama' ? 'diorama.js' : 'assets/[name]-[hash].js',
         manualChunks(id) {
+          if (id.endsWith('/three/build/three.core.js')) return 'scene-core';
           if (id.includes('@tiptap/') || id.includes('prosemirror')) return 'tiptap';
           if (
             id.includes('/marked/') ||

@@ -5,21 +5,14 @@ tags:
 comments: false
 ---
 
-<div class="cs2-hero-wrap cs2-hero-wrap--compact cs2-reveal">
-<span class="cs2-hero-eyebrow"><span class="cs2-eyebrow-dot" aria-hidden="true"></span>CS2 地图战术笔记</span>
-<h1 class="cs2-hero-title">CS2 <span class="cs2-title-accent">地图战术本</span>与复盘库</h1>
-<p class="cs2-hero-desc">
-精选主力地图的实战回合复盘与爆弹协同手册。每篇攻略均内嵌可交互 2D 沙盘，支持滚轮独立缩放与明暗主题同步。
-</p>
-<div class="cs2-hero-actions">
-<a class="cs2-btn-primary" href="tactics/">启动全视口工作台 →</a>
-<a class="cs2-btn-secondary" href="tactics/?mode=strat">打开战术板</a>
-<a class="cs2-btn-secondary" href="editor/">写战术笔记</a>
-<a class="cs2-btn-secondary" href="../api/">数据与 API 文档</a>
-</div>
+<div class="library-intro">
+<div><div class="studio-eyeline"><i></i>PLAYBOOKS</div>
+<h1>战术库</h1>
+<p>选择地图或搜索点位，打开笔记就能播放对应的实战回合和战术演示。</p></div>
+<div class="landing-actions"><a class="studio-solid" href="editor/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 4l3 3m-9 9-4 1 1-4L18.5 2.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2z"/></svg>管理笔记</a><a href="tactics/?mode=strat&amp;tool=boards"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="14" r="1.5"/><path d="M9.5 14h2a2 2 0 0 0 2-2v-2a1 1 0 0 1 1-1H18m-2-2 2 2-2 2"/></svg>我的战术板</a></div>
 </div>
 
-## 精选地图战术本
+## 地图战术本
 
 <div class="cs2-map-grid">
 <a class="cs2-map-card cs2-reveal" style="--reveal-delay: 0ms" href="dust2/">
@@ -186,27 +179,3 @@ comments: false
 </div>
 
 <div id="cs2-synced-notes-root"></div>
-
-## 全 9 图工作台直达画廊
-
-<div class="cs2-hscroll-wrap cs2-reveal">
-<div class="cs2-hscroll-header">
-<span class="cs2-hscroll-hint">横向拖拽或点击箭头切换，点击直接打开对应地图战术板</span>
-<div class="cs2-hscroll-nav">
-<button type="button" class="cs2-hscroll-btn" data-hscroll="prev" aria-label="向左滚动地图">‹</button>
-<button type="button" class="cs2-hscroll-btn" data-hscroll="next" aria-label="向右滚动地图">›</button>
-</div>
-</div>
-<div class="cs2-hscroll-track">
-<a class="cs2-hcard" href="tactics/?map=de_mirage&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_mirage_vector.png" alt="Mirage" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_mirage.png" alt="" /><div><div class="cs2-hcard-title">Mirage</div><div class="cs2-hcard-sub">荒漠迷城</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_dust2&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_dust2_vector.png" alt="Dust2" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_dust2.png" alt="" /><div><div class="cs2-hcard-title">Dust II</div><div class="cs2-hcard-sub">沙城 II</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_inferno&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_inferno_vector.png" alt="Inferno" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_inferno.png" alt="" /><div><div class="cs2-hcard-title">Inferno</div><div class="cs2-hcard-sub">炼狱小镇</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_nuke&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_nuke_vector.png" alt="Nuke" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_nuke.png" alt="" /><div><div class="cs2-hcard-title">Nuke</div><div class="cs2-hcard-sub">核子危机</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_ancient&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_ancient_vector.png" alt="Ancient" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_ancient.png" alt="" /><div><div class="cs2-hcard-title">Ancient</div><div class="cs2-hcard-sub">远古遗迹</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_anubis&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_anubis_vector.png" alt="Anubis" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_anubis.png" alt="" /><div><div class="cs2-hcard-title">Anubis</div><div class="cs2-hcard-sub">阿努比斯</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_train&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_train_vector.png" alt="Train" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_train.png" alt="" /><div><div class="cs2-hcard-title">Train</div><div class="cs2-hcard-sub">列车停放站</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_overpass&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_overpass_vector.png" alt="Overpass" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_overpass.png" alt="" /><div><div class="cs2-hcard-title">Overpass</div><div class="cs2-hcard-sub">死亡游乐园</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-<a class="cs2-hcard" href="tactics/?map=de_vertigo&amp;mode=strat"><div class="cs2-hcard-media"><img src="../apps/cs2-tactics/maps/vector/de_vertigo_vector.png" alt="Vertigo" /></div><div class="cs2-hcard-body"><div class="cs2-hcard-left"><img class="cs2-hcard-icon" src="../apps/cs2-tactics/maps/icons/de_vertigo.png" alt="" /><div><div class="cs2-hcard-title">Vertigo</div><div class="cs2-hcard-sub">陨命大厦</div></div></div><span class="cs2-hcard-arrow">↗</span></div></a>
-</div>
-<div class="cs2-hscroll-bar"><div class="cs2-hscroll-bar-fill"></div></div>
-</div>

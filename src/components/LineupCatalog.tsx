@@ -44,7 +44,7 @@ function toLineup(row: Entry, note: string): StratLineup {
   };
 }
 
-export function LineupCatalog({ mapId, close }: { mapId: MapId; close: () => void }) {
+export function LineupCatalog({ mapId, close, readOnly }: { mapId: MapId; close: () => void; readOnly?: boolean }) {
   const en = useStudioStore(s => s.lang === 'en');
   const insert = useStudioStore(s => s.insertProLineup);
   const [data, setData] = useState<Entry[]>([]);
@@ -105,9 +105,9 @@ export function LineupCatalog({ mapId, close }: { mapId: MapId; close: () => voi
           setInsertable(e.target.checked);
           if (e.target.checked) setMap(mapId.slice(3));
         }} />
-        {en ? 'Only routes for this board' : '仅看可插入当前战术板的路线'}
+        {readOnly ? (en ? 'Mapped routes on this map' : '仅看当前地图有坐标的路线') : (en ? 'Only routes for this board' : '仅看可插入当前战术板的路线')}
       </label>
-      <p className="text-[11px] text-[var(--text-secondary)]">{en
+      <p className="text-[11px] text-[var(--text-secondary)]">{readOnly ? (en ? 'Open an editable board to add routes.' : '切到战术板编排模式即可插入路线。') : en
         ? 'Insert on the matching map. Routes are approximate. Check aim and timing at source.'
         : '当前地图可插入有坐标的路线。轨迹为二维示意，瞄点与时机请核对原教学。'}</p>
       {results.slice(0, limit).map(row => {
@@ -119,7 +119,7 @@ export function LineupCatalog({ mapId, close }: { mapId: MapId; close: () => voi
             <strong>{row.from} → {row.to}</strong>
             <p className="my-1 text-[11px] text-[var(--text-secondary)]">{note.replaceAll('_', ' ')}</p>
             <div className="flex items-center gap-1 flex-wrap text-[11px]">
-              {row.xy && 'de_' + m === mapId && <button className={ctl} onClick={() => {
+              {!readOnly && row.xy && 'de_' + m === mapId && <button className={ctl} onClick={() => {
                 insert(toLineup(row, note), true); close();
               }}>{en ? '+ Route' : '+ 插入路线'}</button>}
               {row.pos && <button className={ctl} onClick={async () => {

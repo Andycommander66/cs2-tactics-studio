@@ -28,6 +28,8 @@ export const ShortcutsModal: React.FC = () => {
         ['Ctrl+D', 'Strat board: Duplicate selected items'],
         ['M (or Replay V)', 'Toggle Official Radar / Tactical Vector style'],
         ['L / C / F / H', 'Multi-level view / Callouts lang / FOV cones / Heatmap'],
+        ['Ctrl / ⌘ K', 'Find tools and open the tour'],
+        ['Ctrl / ⌘ S', 'Save the current note'],
         ['?', 'Toggle keyboard shortcuts dialog'],
       ]
     : [
@@ -45,6 +47,8 @@ export const ShortcutsModal: React.FC = () => {
         ['Ctrl+D', '战术板：复制所选对象'],
         ['M (或复盘 V)', '切换 实景雷达 / 极简平面地图'],
         ['L / C / F / H', '多层视图 / 报点语言 / 视野锥 / 三模式热力图'],
+        ['Ctrl / ⌘ K', '查找工具或打开新手教程'],
+        ['Ctrl / ⌘ S', '保存当前笔记'],
         ['?', '打开 / 关闭快捷键面板'],
       ];
 

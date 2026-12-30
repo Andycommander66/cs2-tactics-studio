@@ -1,72 +1,45 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  BarChart3,
-  BookOpen,
-  Crosshair,
-  Radar,
-  Clapperboard,
-  Waypoints,
-  Eye,
-  Flame,
-  FolderOpen,
-  HelpCircle,
-  Layers,
-  Map as MapIcon,
-  Maximize2,
-  Minimize2,
-  Moon,
-  MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
-  Plus,
-  Ruler,
-  Share2,
-  Sun,
-  Tag,
-  TrendingUp,
+  ArrowLeft, BarChart3, BookOpen, Clapperboard, Eye, FilePlus2, Flame, FolderOpen, GraduationCap,
+  Keyboard, Layers, Library, Maximize2, Minimize2, Moon, PanelLeft, PanelRight, Plus,
+  Radar, Ruler, Search, Share2, SlidersHorizontal, Sun, Tag, TrendingUp, Waypoints, Crosshair,
+  type LucideIcon,
 } from 'lucide-react';
 import { CS_MAPS, MAP_LIST } from '../data/maps';
-import { useStudioStore } from '../store/useStudioStore';
+import { BUILTIN_STRAT_IDS, useStudioStore, type StudioMode } from '../store/useStudioStore';
 import { requestHostFullscreen } from '../bridge/mkdocsBridge';
 import type { MapId } from '../types/map';
 import { TacticalTooltip } from './TacticalTooltip';
 import { STATIC_DEMO_CATALOG } from '../data/demoCatalog';
-import {
-  buildReplayEmbedMarkdown,
-  buildStratEmbedMarkdown,
-} from '../utils/embedSnippet';
-import { BUILTIN_STRAT_IDS } from '../store/useStudioStore';
+import { buildReplayEmbedMarkdown, buildStratEmbedMarkdown } from '../utils/embedSnippet';
 import { tStudio } from '../i18n/studioI18n';
-import { useViewport } from '../hooks/useViewport';
+import { BoardLibrary } from './BoardLibrary';
+import { StudioDialog } from './StudioDialog';
+import { StudioGuide } from './StudioGuide';
+import { LineupCatalog } from './LineupCatalog';
 
 interface TopBarProps {
-  onNewBoard: () => void;
+  onNewBoard: (start: 'manual' | 'demo') => void;
   onImportFiles: (files: FileList | File[]) => void;
 }
 
 const Scout = React.lazy(() => import('./Scout'));
-const fromHub = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hub') === '1';
+const query = new URLSearchParams(typeof window !== 'undefined' ? location.search : '');
+const fromHub = query.get('hub') === '1';
+const initialTool = query.get('tool');
+type Panel = 'guide' | 'scout' | 'lineups' | 'boards' | 'tools' | 'layers' | null;
+interface Command {
+  icon: LucideIcon; label: string; run: () => void; words?: string; pressed?: boolean; shortcut?: string;
+}
+const modes = [
+  ['replay', Clapperboard, 'modeReplay'], ['strat', Waypoints, 'modeStrat'], ['notes', BookOpen, 'modeNotes'],
+] as const;
 
-export const TopBar: React.FC<TopBarProps> = ({ onImportFiles, onNewBoard }) => {
+export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: TopBarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const moreRef = useRef<HTMLDivElement>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const { isCompact, isTabletOrSmaller } = useViewport();
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onDocDown = (e: PointerEvent) => {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
-        setMoreOpen(false);
-      }
-    };
-    window.addEventListener('pointerdown', onDocDown);
-    return () => window.removeEventListener('pointerdown', onDocDown);
-  }, [moreOpen]);
-
-  const [scoutOpen, setScoutOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>(
+    initialTool === 'scout' || initialTool === 'guide' || initialTool === 'lineups' || initialTool === 'boards' ? initialTool : null);
+  const [search, setSearch] = useState('');
   const mode = useStudioStore((s) => s.mode);
   const setMode = useStudioStore((s) => s.setMode);
   const theme = useStudioStore((s) => s.theme);
@@ -113,7 +86,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles, onNewBoard }) => 
   const setShortcutsOpen = useStudioStore((s) => s.setShortcutsOpen);
   const setExportModalOpen = useStudioStore((s) => s.setExportModalOpen);
   const setPendingNoteInsert = useStudioStore((s) => s.setPendingNoteInsert);
-  const stratCurrentTime = useStudioStore((s) => s.stratCurrentTime);
+
 
   const activeDemo = demos.find((d) => d.id === activeDemoId);
   const activeRound = activeDemo?.rounds[selectedRoundIdx];
@@ -130,892 +103,236 @@ export const TopBar: React.FC<TopBarProps> = ({ onImportFiles, onNewBoard }) => 
       ? { bilingual: 'Bilingual', en: 'EN Calls', zh: 'ZH Calls', off: 'No Calls' }
       : { bilingual: '双语报点', en: 'EN 报点', zh: '中文报点', off: '隐藏报点' };
 
-  // Fullscreen can still be a narrow tablet or a split-screen window.
-  const fsTextClass = 'hidden 2xl:inline';
 
-  return (
-    <header
-      className="studio-topbar shrink-0 flex items-center justify-between gap-1 xl:gap-1.5 px-1 sm:px-1.5 xl:px-2.5 border-b z-30 overflow-visible studio-sheen relative"
-      style={{
-        backgroundColor: 'var(--bg-panel)',
-        borderColor: 'var(--border-default)',
-      }}
-    >
-      {/* Left: Brand + Mode + Source Selector */}
-      <div className="studio-source flex items-center gap-1 xl:gap-1.5">
-        {!(mode === 'strat' && stratViewMode === 'present') && <button
-          onClick={() => {
-            const next = !leftPanelOpen;
-            setLeftPanelOpen(next);
-            if (next && isCompact) setRightPanelOpen(false);
-          }}
-          className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1 xl:px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] shrink-0"
-          title={lang === 'en' ? 'Toggle Left Panel' : '切换左侧面板'}
-        >
-          {leftPanelOpen ? (
-            <PanelLeftClose className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-          ) : (
-            <PanelLeftOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-          )}
-        </button>}
+  const en = lang === 'en';
+  const tr = (zh: string, english: string) => en ? english : zh;
+  const replay = mode === 'replay';
+  const notes = mode === 'notes';
+  const editable = mode === 'strat' && !activeStrat?.review;
+  const present = mode === 'strat' && stratViewMode === 'present';
+  const open = (next: Panel) => {
+    setSearch('');
+    setPanel(next);
+    if (next) useStudioStore.getState().setIsPlaying(false);
+  };
+  const close = () => open(null);
+  const changeMode = (target: StudioMode) => {
+    if (target === mode) return;
+    setMode(target);
+    setLeftPanelOpen(window.innerWidth >= 1024 || (target === 'strat' && window.innerWidth >= 640));
+    setRightPanelOpen(window.innerWidth >= 1024 || (target === 'strat' && !!activeStrat?.review));
+  };
+  const writeToNote = () => {
+    const { stratCurrentTime } = useStudioStore.getState();
+    if (mode === 'strat' && activeStrat) {
+      setPendingNoteInsert({
+        markdown: buildStratEmbedMarkdown(
+          activeStrat,
+          mapStyle,
+          stratCurrentTime,
+          !BUILTIN_STRAT_IDS.has(activeStrat.id)
+        ),
+        titleHint: activeStrat.title,
+        map: activeStrat.map,
+        customStrat: !BUILTIN_STRAT_IDS.has(activeStrat.id) ? activeStrat : undefined,
+      });
+    } else if (mode === 'replay' && activeDemo && activeRound) {
+      setPendingNoteInsert({
+        markdown: buildReplayEmbedMarkdown(activeDemo, activeRound.number, mapStyle),
+        titleHint: `${activeDemo.title} R${activeRound.number}`,
+        map: activeDemo.meta.map,
+      });
+    }
+    setMode('notes');
 
-        {fromHub ? (
-          <a href={lang === 'en' ? '/en/cs2/' : '/cs2/'} target="_top"
-            className="shrink-0 px-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            data-testid="hub-link">
-            ← CS2<span className="hidden sm:inline">{lang === 'en' ? ' Hub' : ' 总览'}</span>
-          </a>
-        ) : (
-          <div className={`${isFullscreen ? 'flex' : 'hidden 2xl:flex'} items-center gap-1.5 pr-2 border-r border-[var(--border-subtle)] shrink-0 whitespace-nowrap`}>
-            <div className="w-2 h-2 rounded-xs bg-[#F0B232]" />
-            <span className="font-display text-xs font-bold tracking-wider uppercase text-[var(--text-primary)]">
-              CS2 TAC
-            </span>
-          </div>
-        )}
+    setLeftPanelOpen(window.innerWidth >= 1024);
+  };
+  const toggleLeft = () => {
+    if (notes) useStudioStore.getState().setNotesSidebarTab('library');
+    setLeftPanelOpen(!leftPanelOpen);
+    if (!leftPanelOpen && window.innerWidth < 1024) setRightPanelOpen(false);
+  };
+  const toggleRight = () => {
+    setRightPanelOpen(!rightPanelOpen);
+    if (!rightPanelOpen && window.innerWidth < 1024) setLeftPanelOpen(false);
+  };
+  useEffect(() => {
+    const handle = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return;
+      if (document.querySelector('dialog[open]') && panel !== 'tools') return;
+      e.preventDefault();
+      open(panel === 'tools' ? null : 'tools');
+    };
+    window.addEventListener('keydown', handle);
+    return () => window.removeEventListener('keydown', handle);
+  }, [panel]);
 
-        {/* Mode Tabs — ALWAYS visible across all viewports including 390px mobile */}
-        <div
-          className="studio-modes flex items-center p-0.5 rounded border shrink-0 whitespace-nowrap"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        >
-          <button
-            aria-pressed={mode === 'replay'}
-            onClick={() => setMode('replay')}
-            className={`h-[calc(var(--ctl-h)-4px)] px-1.5 sm:px-2.5 rounded-xs text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
-              mode === 'replay'
-                ? 'bg-[#4DA6FF] text-[#0B0E13]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Clapperboard size={14} aria-hidden="true" className="hidden min-[1600px]:inline-block mr-1" />{tStudio(lang, 'modeReplay')}
-          </button>
-          <button
-            aria-pressed={mode === 'strat'}
-            onClick={() => {
-              setMode('strat');
-              if (window.innerWidth >= 1024 && useStudioStore.getState().stratViewMode === 'edit') {
-                setLeftPanelOpen(true);
-              }
-            }}
-            className={`h-[calc(var(--ctl-h)-4px)] px-1.5 sm:px-2.5 rounded-xs text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
-              mode === 'strat'
-                ? 'bg-[#F0B232] text-[#0B0E13]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Waypoints size={14} aria-hidden="true" className="hidden min-[1600px]:inline-block mr-1" />{tStudio(lang, 'modeStrat')}
-          </button>
-          <button
-            aria-pressed={mode === 'notes'}
-            data-testid="mode-notes-tab"
-            onClick={() => {
-              setMode('notes');
-              if (window.innerWidth >= 1024) setLeftPanelOpen(true);
-            }}
-            className={`inline-flex items-center h-[calc(var(--ctl-h)-4px)] px-1.5 sm:px-2.5 rounded-xs text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
-              mode === 'notes'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <BookOpen size={14} aria-hidden="true" className="hidden min-[1600px]:inline-block mr-1" />{tStudio(lang, 'modeNotes')}
-          </button>
-        </div>
+  const switchStyle = () => setMapStyle(mapStyle === 'official' ? 'vector' : 'official');
+  const switchTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+  const switchLang = () => setLang(en ? 'zh' : 'en');
+  const importFile = () => fileInputRef.current?.click();
+  const newBoard = () => onNewBoard('manual');
+  const showStats = () => setStatsDrawerOpen(!statsDrawerOpen);
+  const exportCurrent = () => setExportModalOpen(true);
+  const setMap = (id: MapId) => {
+    if (editable && BUILTIN_STRAT_IDS.has(activeStratId)) {
+      const template = strats.find(b => b.map === id && BUILTIN_STRAT_IDS.has(b.id));
+      if (template) { selectStrat(template.id); return; }
+    }
+    setMapId(id);
+    if (editable) updateActiveStrat(board => ({ ...board, map: id }));
+  };
+  const heat = { off: tr('关','Off'), kills: tr('击杀','Kills'), positions: tr('站位','Positions'), utility: tr('道具','Utility') };
+  const layerCommands: Command[] = [
+    { icon: Layers, label: tStudio(lang, mapStyle === 'vector' ? 'styleVector' : 'styleOfficial'), run: switchStyle, shortcut: 'M', words: '地图 雷达 map style' },
+    { icon: Tag, label: calloutLabel[calloutLang], run: cycleCalloutLang, words: '报点 calls' },
+    { icon: Eye, label: tr('视野范围','Field of view'), run: () => toggleLayer('showFov'), pressed: showFov, shortcut: 'F' },
+    { icon: TrendingUp, label: tr('走位轨迹','Player trails'), run: () => toggleLayer('showTrails'), pressed: showTrails, shortcut: replay ? 'T' : undefined },
+    { icon: Flame, label: tr('道具效果','Utility'), run: () => toggleLayer('showUtilities'), pressed: showUtilities, shortcut: replay ? 'U' : undefined },
+    { icon: Ruler, label: tr('转点测距','Measure'), run: () => setRulerActive(!rulerActive), pressed: rulerActive, shortcut: 'G' },
+  ];
+  if (replay) layerCommands.push({ icon: Crosshair, label: tr('热力图','Heatmap') + ' · ' + heat[heatmapMode], run: cycleHeatmapMode, shortcut: 'H', pressed: heatmapMode !== 'off' });
+  if (mapMeta.hasLower) layerCommands.push({ icon: Layers, label: floorLabel[floorMode], run: cycleFloorMode, shortcut: 'L', words: '楼层 floor' });
 
-        {/* Demo / Strat Picker */}
-        {mode === 'replay' ? (
-          <select
-            value={activeDemoId}
-            onChange={(e) => selectDemo(e.target.value)}
-            className={`h-[var(--ctl-h)] ${isFullscreen ? 'max-w-[230px]' : 'max-w-[74px] sm:max-w-[116px] md:max-w-[140px] lg:max-w-[165px] 2xl:max-w-[210px]'} px-1 sm:px-2 rounded border text-[11px] sm:text-xs font-medium truncate outline-none shrink-1 min-w-0`}
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-default)',
-              color: 'var(--text-primary)',
-            }}
-            title={lang === 'en' ? 'Switch Demo Match' : '切换对局 Demo'}
-          >
-            {demos.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.title}
-              </option>
-            ))}
-            {STATIC_DEMO_CATALOG.filter((c) => !demos.some((d) => d.id === c.id)).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
-        ) : mode === 'strat' ? (
-          <select
-            value={activeStratId}
-            onChange={(e) => selectStrat(e.target.value)}
-            className={`h-[var(--ctl-h)] ${isFullscreen ? 'max-w-[220px]' : 'max-w-[74px] sm:max-w-[116px] md:max-w-[135px] lg:max-w-[160px] 2xl:max-w-[205px]'} px-1 sm:px-2 rounded border text-[11px] sm:text-xs font-medium truncate outline-none shrink-1 min-w-0`}
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-default)',
-              color: 'var(--text-primary)',
-            }}
-            title={lang === 'en' ? 'Switch Strat Template' : '切换战术模板'}
-          >
-            {strats.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.review ? '▶ ' : ''}{st.title}
-              </option>
-            ))}
-          </select>
-        ) : null}
-
-        {mode === 'strat' && (
-          <button
-            data-testid="new-strat-btn"
-            onClick={() => onNewBoard()}
-            className="flex h-[var(--ctl-h)] px-1.5 sm:px-2.5 items-center gap-1.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium whitespace-nowrap text-[var(--text-primary)]"
-            title={lang === 'en' ? 'New board · Manual or demo' : '新建战术板 · 手动布置或 Demo 制板'}
-          >
-            <Plus className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            <span className={'hidden sm:inline ' + fsTextClass}>{tStudio(lang, 'newStrat')}</span>
-          </button>
-        )}
-
-        {/* Edit / Present Segmented Toggle (Strat Mode) */}
-        {mode === 'strat' && !activeStrat?.review && (
-          <div
-            data-testid="strat-view-toggle"
-            className="hidden sm:flex items-center p-0.5 rounded border shrink-0 whitespace-nowrap"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            <button
-              data-testid="view-mode-edit"
-              onClick={() => setStratViewMode('edit')}
-              className={`h-[calc(var(--ctl-h)-4px)] px-2.5 rounded-xs text-[11px] font-semibold transition-colors ${
-                stratViewMode === 'edit'
-                  ? 'bg-[#4DA6FF] text-[#0B0E13]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-              title={lang === 'en' ? 'Edit Mode' : '编排模式：显示工具栏、控制点与详情面板'}
-            >
-              {tStudio(lang, 'editMode')}
-            </button>
-            <button
-              data-testid="view-mode-present"
-              onClick={() => setStratViewMode('present')}
-              className={`h-[calc(var(--ctl-h)-4px)] px-2.5 rounded-xs text-[11px] font-semibold transition-colors ${
-                stratViewMode === 'present'
-                  ? 'bg-[#30A46C] text-white'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-              title={lang === 'en' ? 'Present Mode' : '演示模式：隐藏编辑控件，专注战术讲解与播放'}
-            >
-              {tStudio(lang, 'presentMode')}
-            </button>
-          </div>
-        )}
-
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          className="hidden md:flex h-[var(--ctl-h)] px-2.5 items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap shrink-0 hover:bg-[var(--bg-hover)] transition-colors"
-          style={{
-            borderColor: 'var(--border-default)',
-            color: 'var(--text-primary)',
-          }}
-          title="导入 .dem / .cstec.json(.gz) / .strat.json"
-        >
-          <FolderOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] text-[#F0B232]" />
-          <span className={fsTextClass}>{tStudio(lang, 'openFile')}</span>
-          {!isFullscreen && <span className="studio-import-label hidden lg:inline 2xl:hidden">{tStudio(lang, 'importShort')}</span>}
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".dem,.json,.gz"
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) {
-              onImportFiles(e.target.files);
-              e.target.value = '';
-            }
-          }}
-        />
-      </div>
-
-        {/* Center: Compact OB Match Scoreboard (Replay) or Map Picker (Replay/Strat) */}
-      {mode !== 'notes' && (
-      <div className="studio-match hidden lg:flex items-center gap-2 shrink-0 whitespace-nowrap">
-        {mode === 'replay' && activeDemo && activeRound ? (
-          <div
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded border font-mono-num text-xs shrink-0 whitespace-nowrap"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-default)',
-            }}
-          >
-            <span title={activeDemo.meta.teams.ct} className="studio-team font-bold text-[var(--ct)]">{activeDemo.meta.teams.ct}</span>
-            <span className="px-1.5 py-0.5 rounded-xs bg-[var(--ct-dim)] text-[var(--ct)] font-bold">
-              {activeRound.score[0]}
-            </span>
-            <span className="text-[var(--text-muted)] text-[11px]">R{activeRound.number}</span>
-            <span className="px-1.5 py-0.5 rounded-xs bg-[var(--t-dim)] text-[var(--t)] font-bold">
-              {activeRound.score[1]}
-            </span>
-            <span title={activeDemo.meta.teams.t} className="studio-team font-bold text-[var(--t)]">{activeDemo.meta.teams.t}</span>
-          </div>
-        ) : null}
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {mapMeta.icon ? (
-            <img
-              src={mapMeta.icon}
-              alt={mapMeta.name}
-              className="w-5 h-5 rounded-xs object-contain shrink-0"
-            />
-          ) : (
-            <MapIcon className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-          )}
-          <select
-            value={mapId} disabled={mode === 'strat' && !!activeStrat?.review}
-            onChange={(e) => {
-              const nextMap = e.target.value as MapId;
-              setMapId(nextMap);
-              if (mode === 'strat') {
-                updateActiveStrat((s) => ({ ...s, map: nextMap }));
-              }
-            }}
-            className={`h-[var(--ctl-h)] ${isFullscreen ? 'max-w-[200px]' : 'max-w-[100px] md:max-w-[130px] xl:max-w-[165px] 2xl:max-w-none'} px-1.5 md:px-2.5 rounded border text-xs font-semibold outline-none shrink-0`}
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-default)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            {MAP_LIST.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} · {m.zhName}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      )}
-
-      {/* Right: Map Style, Multi-Level, Layers, Export, Theme, Fullscreen */}
-      <div className="studio-actions flex items-center gap-1 xl:gap-1.5 shrink-0 whitespace-nowrap">
-        {mode !== 'notes' && (
-          <>
-            <TacticalTooltip
-              placement="bottom"
-              title={lang === 'en' ? 'Insert Into Notes Studio' : '一键写入战术笔记'}
-              desc={lang === 'en' ? 'Embed current replay round or strat into Markdown note' : '将当前复盘回合或战术板直接插入 Markdown 笔记'}
-            >
-              <button
-                data-testid="write-to-note-btn"
-                onClick={() => {
-                  if (mode === 'strat' && activeStrat) {
-                    setPendingNoteInsert({
-                      markdown: buildStratEmbedMarkdown(
-                        activeStrat,
-                        mapStyle,
-                        stratCurrentTime,
-                        !BUILTIN_STRAT_IDS.has(activeStrat.id)
-                      ),
-                      titleHint: activeStrat.title,
-                      map: activeStrat.map,
-                      customStrat: !BUILTIN_STRAT_IDS.has(activeStrat.id) ? activeStrat : undefined,
-                    });
-                  } else if (mode === 'replay' && activeDemo && activeRound) {
-                    setPendingNoteInsert({
-                      markdown: buildReplayEmbedMarkdown(activeDemo, activeRound.number, mapStyle),
-                      titleHint: `${activeDemo.title} R${activeRound.number}`,
-                      map: activeDemo.meta.map,
-                    });
-                  }
-                  setMode('notes');
-                  setLeftPanelOpen(true);
-                }}
-                className={`h-[var(--ctl-h)] px-2.5 ${isFullscreen ? 'flex' : 'hidden lg:flex'} items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]`}
-              >
-                <BookOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] text-[var(--accent)] shrink-0" />
-                <span className={fsTextClass}>{tStudio(lang, 'writeNote')}</span>
-              </button>
-            </TacticalTooltip>
-        {/* Official vs Minimalist Vector Style Toggle */}
-        <TacticalTooltip
-          placement="bottom"
-          title={tStudio(lang, 'mapStyleTitle')}
-          shortcut="M"
-          desc={tStudio(lang, 'mapStyleDesc')}
-        >
-          <button
-            data-testid="map-style-btn"
-            onClick={() => setMapStyle(mapStyle === 'official' ? 'vector' : 'official')}
-            className={`hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap transition-colors ${
-              mapStyle === 'vector'
-                ? 'bg-[#4DA6FF]/20 border-[#4DA6FF]/60 text-[#93C5FD]'
-                : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Layers className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] shrink-0" />
-            <span className={fsTextClass}>
-              {mapStyle === 'vector' ? tStudio(lang, 'styleVector') : tStudio(lang, 'styleOfficial')}
-            </span>
-          </button>
-        </TacticalTooltip>
-
-        {/* Multi-level floor switcher */}
-        {mapMeta.hasLower && (
-          <TacticalTooltip
-            placement="bottom"
-            title={lang === 'en' ? 'Multi-Floor View' : '多层楼层视角'}
-            shortcut="L"
-            desc={lang === 'en' ? 'Split / Overlay / Upper / Lower' : '并排 / 叠层 / 上层 / 下层'}
-          >
-            <button
-              onClick={cycleFloorMode}
-              className="hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1 rounded border text-xs font-semibold whitespace-nowrap bg-[#F0B232]/15 border-[#F0B232]/50 text-[#F0B232] hover:bg-[#F0B232]/25"
-            >
-              <span>{floorLabel[floorMode]}</span>
-            </button>
-          </TacticalTooltip>
-        )}
-
-        {/* Callout Lang */}
-        <TacticalTooltip
-          placement="bottom"
-          title={lang === 'en' ? 'Callout Language' : '报点语言'}
-          shortcut="C"
-          desc={lang === 'en' ? 'Bilingual / English / Chinese / Hidden' : '双语 / 英文 / 中文 / 隐藏'}
-        >
-          <button
-            onClick={cycleCalloutLang}
-            className="hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            <Tag className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] shrink-0" />
-            <span className={fsTextClass}>{calloutLabel[calloutLang]}</span>
-          </button>
-        </TacticalTooltip>
-
-        {/* Layer Quick Toggles */}
-        <div className="hidden md:flex items-center gap-1 px-1.5 border-l border-[var(--border-subtle)]">
-          <TacticalTooltip placement="bottom" title="视野锥 (FOV)" shortcut="F">
-            <button
-              onClick={() => toggleLayer('showFov')}
-              className={`h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded text-xs ${
-                showFov ? 'bg-[var(--bg-active)] text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Eye className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            </button>
-          </TacticalTooltip>
-          <TacticalTooltip placement="bottom" title="移动轨迹" shortcut="T">
-            <button
-              onClick={() => toggleLayer('showTrails')}
-              className={`h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded text-xs ${
-                showTrails ? 'bg-[var(--bg-active)] text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <TrendingUp className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            </button>
-          </TacticalTooltip>
-          <TacticalTooltip placement="bottom" title="三模式热力图" shortcut="H" desc="关闭 → 击杀 → 站位 → 道具">
-            <button
-              data-testid="heatmap-mode-btn"
-              onClick={cycleHeatmapMode}
-              className={`h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-2 rounded text-[11px] flex items-center justify-center gap-1 ${
-                heatmapMode !== 'off'
-                  ? 'bg-[#E5484D]/25 text-[#F87171]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Crosshair className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-              {heatmapMode !== 'off' && (
-                <span className={`${fsTextClass} font-semibold`}>
-                  {heatmapMode === 'kills' ? '击杀' : heatmapMode === 'positions' ? '站位' : '道具'}
-                </span>
-              )}
-            </button>
-          </TacticalTooltip>
-          <TacticalTooltip placement="bottom" title="道具效果图层" shortcut="U">
-            <button
-              onClick={() => toggleLayer('showUtilities')}
-              className={`h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded text-xs ${
-                showUtilities ? 'bg-[var(--bg-active)] text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Flame className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            </button>
-          </TacticalTooltip>
-          <TacticalTooltip placement="bottom" title="2D 转点测距尺" shortcut="G" desc="地图拖拽测算距离与跑刀/步枪耗时">
-            <button
-              data-testid="ruler-btn"
-              onClick={() => setRulerActive(!rulerActive)}
-              className={`h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded text-xs ${
-                rulerActive
-                  ? 'bg-[#38BDF8]/25 text-[#38BDF8]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Ruler className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            </button>
-          </TacticalTooltip>
-        </div>
-
-            {mode === 'replay' && activeDemo && (
-              <>
-                <button title="CS-Scout" data-testid="scout-btn" onClick={() => {
-                  useStudioStore.getState().setIsPlaying(false);
-                  setScoutOpen(true);
-                }} className="hidden md:flex items-center gap-1 h-[var(--ctl-h)] px-1.5 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs">
-                  <Radar className="w-4 h-4 text-sky-400" /><span className={fsTextClass}>Scout</span>
-                </button>
-                {scoutOpen && (
-                  <React.Suspense fallback={null}>
-                    <Scout demo={activeDemo} en={lang === 'en'} close={() => setScoutOpen(false)} />
-                  </React.Suspense>
-                )}
-              </>
-            )}
-            {mode === 'replay' && (
-              <TacticalTooltip
-                placement="bottom"
-                title={lang === 'en' ? 'Match Analytics' : '对局数据分析'}
-                shortcut="Tab"
-                desc={lang === 'en' ? 'Team KDA / ADR / Round Economy' : '全队 KDA / ADR / 回合经济波次'}
-              >
-                <button
-                  data-testid="stats-drawer-btn"
-                  onClick={() => setStatsDrawerOpen(!statsDrawerOpen)}
-                  className={`hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1.5 rounded border text-xs font-medium whitespace-nowrap ${
-                    statsDrawerOpen
-                      ? 'bg-[#F0B232]/20 border-[#F0B232]/60 text-[#F0B232]'
-                      : 'border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  <BarChart3 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] text-[#F0B232]" />
-                  <span className={fsTextClass}>{tStudio(lang, 'stats')}</span>
-                </button>
-              </TacticalTooltip>
-            )}
-
-            {/* Share / Export */}
-            <TacticalTooltip placement="bottom" title={tStudio(lang, 'exportEmbed')}>
-              <button
-                onClick={() => setExportModalOpen(true)}
-                className="hidden md:flex h-[var(--ctl-h)] px-1.5 md:px-2.5 items-center gap-1.5 rounded border border-[var(--border-default)] text-xs font-medium whitespace-nowrap text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-              >
-                <Share2 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)] shrink-0" />
-                <span className={fsTextClass}>{tStudio(lang, 'exportEmbed')}</span>
-                {!isFullscreen && <span className="studio-export-label hidden lg:inline 2xl:hidden">{tStudio(lang, 'exportShort')}</span>}
-              </button>
-            </TacticalTooltip>
-          </>
-        )}
-
-        {/* Theme & Language Switch (desktop/tablet inline; mobile in ⋯ overflow) */}
-        <TacticalTooltip placement="bottom" title={tStudio(lang, 'toggleLang')}>
-          <button
-            data-testid="lang-toggle-btn"
-            onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
-            className="hidden sm:flex h-[var(--ctl-h)] px-1.5 items-center justify-center rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] font-mono-num text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            {tStudio(lang, 'langChip')}
-          </button>
-        </TacticalTooltip>
-
-        <TacticalTooltip placement="bottom" title={tStudio(lang, 'toggleTheme')}>
-          <button
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="hidden sm:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
-          >
-            {theme === 'dark' ? (
-              <Sun className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            ) : (
-              <Moon className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            )}
-          </button>
-        </TacticalTooltip>
-
-        <TacticalTooltip placement="bottom" title={tStudio(lang, 'shortcuts')} shortcut="?">
-          <button
-            onClick={() => setShortcutsOpen(true)}
-            className="hidden md:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1 xl:px-1.5 items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
-          >
-            <HelpCircle className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-          </button>
-        </TacticalTooltip>
-
-        <TacticalTooltip placement="bottom" title={isFullscreen ? tStudio(lang, 'exitFullscreen') : tStudio(lang, 'enterFullscreen')}>
-          <button
-            data-testid="fullscreen-btn"
-            onClick={requestHostFullscreen}
-            className={`hidden sm:flex h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 md:px-2 items-center justify-center gap-1.5 rounded border text-xs font-semibold transition-colors ${
-              isFullscreen
-                ? 'bg-[#F0B232]/20 border-[#F0B232]/60 text-[#F0B232]'
-                : 'border-transparent hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {isFullscreen ? (
-              <>
-                <Minimize2 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-                <span className={fsTextClass}>{tStudio(lang, 'exitFullscreen')}</span>
-              </>
-            ) : (
-              <Maximize2 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            )}
-          </button>
-        </TacticalTooltip>
-
-        {/* Mobile / Compact Overflow Menu (visible whenever viewport < 1024px) */}
-        {isTabletOrSmaller && (
-          <div className="relative shrink-0" ref={moreRef}>
-            <button
-              type="button"
-              data-testid="mobile-more-btn"
-              onClick={() => setMoreOpen((v) => !v)}
-              className={`h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1.5 flex items-center justify-center rounded border text-xs transition-colors ${
-                moreOpen
-                  ? 'bg-[var(--accent-dim)] border-[var(--accent)] text-[var(--accent)]'
-                  : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-              }`}
-              title={tStudio(lang, 'mobileMore')}
-              aria-label={tStudio(lang, 'mobileMore')}
-            >
-              <MoreHorizontal className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            </button>
-
-            {moreOpen && (
-              <div
-                data-testid="mobile-more-popover"
-                className="fixed right-2 top-[calc(var(--tb-h)+4px)] w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-var(--tb-h)-16px)] overflow-y-auto tactical-scroll rounded-lg border p-2.5 shadow-2xl z-50 flex flex-col gap-2.5 text-xs whitespace-normal"
-                style={{
-                  backgroundColor: 'var(--bg-panel)',
-                  borderColor: 'var(--border-strong)',
-                }}
-              >
-                {mode !== 'notes' && (
-                  <>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-                        {lang === 'en' ? 'Map' : '当前地图'}
-                      </span>
-                      <select
-                        value={mapId} disabled={mode === 'strat' && !!activeStrat?.review}
-                        onChange={(e) => {
-                          const nextMap = e.target.value as MapId;
-                          setMapId(nextMap);
-                          if (mode === 'strat') {
-                            updateActiveStrat((s) => ({ ...s, map: nextMap }));
-                          }
-                        }}
-                        className="h-8 px-2 rounded border text-xs font-semibold flex-1 max-w-[190px] outline-none"
-                        style={{
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor: 'var(--border-default)',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        {MAP_LIST.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name} · {m.zhName}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {mode === 'strat' && (
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onNewBoard();
-                            setMoreOpen(false);
-                          }}
-                          className="h-8 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[#F0B232] font-semibold flex items-center justify-center gap-1"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> {tStudio(lang, 'newStrat')}
-                        </button>
-                        <button
-                          type="button" hidden={!!activeStrat?.review}
-                          onClick={() => {
-                            setStratViewMode('edit');
-                            setMoreOpen(false);
-                          }}
-                          className={`h-8 rounded font-semibold ${
-                            stratViewMode === 'edit'
-                              ? 'bg-[#4DA6FF] text-[#0B0E13]'
-                              : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {tStudio(lang, 'editMode')}
-                        </button>
-                        <button
-                          type="button" hidden={!!activeStrat?.review}
-                          onClick={() => {
-                            setStratViewMode('present');
-                            setMoreOpen(false);
-                          }}
-                          className={`h-8 rounded font-semibold ${
-                            stratViewMode === 'present'
-                              ? 'bg-[#30A46C] text-white'
-                              : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {tStudio(lang, 'presentMode')}
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMapStyle(mapStyle === 'official' ? 'vector' : 'official');
-                        }}
-                        className="h-8 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center gap-1.5 font-medium"
-                      >
-                        <Layers className="w-3.5 h-3.5" />
-                        <span>{mapStyle === 'vector' ? tStudio(lang, 'styleVector') : tStudio(lang, 'styleOfficial')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={cycleCalloutLang}
-                        className="h-8 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center gap-1.5 font-medium"
-                      >
-                        <Tag className="w-3.5 h-3.5" />
-                        <span>{calloutLabel[calloutLang]}</span>
-                      </button>
-                      {mapMeta.hasLower && (
-                        <button
-                          type="button"
-                          onClick={cycleFloorMode}
-                          className="col-span-2 h-8 px-2 rounded border border-[#F0B232]/50 bg-[#F0B232]/15 text-[#F0B232] font-semibold"
-                        >
-                          {floorLabel[floorMode]}
-                        </button>
-                      )}
-                    </div>
-
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                        {lang === 'en' ? 'Tactical Layers' : '图层与工具'}
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => toggleLayer('showFov')}
-                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
-                            showFov
-                              ? 'bg-[var(--bg-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
-                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          <Eye className="w-3.5 h-3.5" /> FOV
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleLayer('showTrails')}
-                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
-                            showTrails
-                              ? 'bg-[var(--bg-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
-                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          <TrendingUp className="w-3.5 h-3.5" /> {lang === 'en' ? 'Trails' : '轨迹'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleLayer('showUtilities')}
-                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
-                            showUtilities
-                              ? 'bg-[var(--bg-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
-                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          <Flame className="w-3.5 h-3.5" /> {lang === 'en' ? 'Util' : '道具'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={cycleHeatmapMode}
-                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
-                            heatmapMode !== 'off'
-                              ? 'bg-[#E5484D]/25 border-[#E5484D]/50 text-[#F87171]'
-                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          <Crosshair className="w-3.5 h-3.5" /> {lang === 'en' ? 'Heat' : '热力'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRulerActive(!rulerActive);
-                            setMoreOpen(false);
-                          }}
-                          className={`h-8 rounded border text-[11px] font-medium flex items-center justify-center gap-1 ${
-                            rulerActive
-                              ? 'bg-[#38BDF8]/25 border-[#38BDF8]/50 text-[#38BDF8]'
-                              : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          <Ruler className="w-3.5 h-3.5" /> {lang === 'en' ? 'Ruler' : '测距'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMoreOpen(false);
-                            fileInputRef.current?.click();
-                          }}
-                          className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[11px] font-medium flex items-center justify-center gap-1"
-                        >
-                          <FolderOpen className="w-3.5 h-3.5 text-[#F0B232]" /> {tStudio(lang, 'importShort')}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (mode === 'strat' && activeStrat) {
-                            setPendingNoteInsert({
-                              markdown: buildStratEmbedMarkdown(
-                                activeStrat,
-                                mapStyle,
-                                stratCurrentTime,
-                                !BUILTIN_STRAT_IDS.has(activeStrat.id)
-                              ),
-                              titleHint: activeStrat.title,
-                              map: activeStrat.map,
-                              customStrat: !BUILTIN_STRAT_IDS.has(activeStrat.id) ? activeStrat : undefined,
-                            });
-                          } else if (mode === 'replay' && activeDemo && activeRound) {
-                            setPendingNoteInsert({
-                              markdown: buildReplayEmbedMarkdown(activeDemo, activeRound.number, mapStyle),
-                              titleHint: `${activeDemo.title} R${activeRound.number}`,
-                              map: activeDemo.meta.map,
-                            });
-                          }
-                          setMode('notes');
-                          setMoreOpen(false);
-                        }}
-                        className="h-8 px-2 rounded border border-[var(--accent)]/40 bg-[var(--accent-dim)] text-[var(--accent)] font-semibold flex items-center justify-center gap-1"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" /> {tStudio(lang, 'writeNote')}
-                      </button>
-                      {mode === 'replay' && activeDemo && (
-                        <button className="h-8 rounded border border-[var(--border-default)]" onClick={() => {
-                          useStudioStore.getState().setIsPlaying(false);
-                          setMoreOpen(false);
-                          setScoutOpen(true);
-                        }}>CS-Scout</button>
-                      )}
-                      {mode === 'replay' ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStatsDrawerOpen(true);
-                            setMoreOpen(false);
-                          }}
-                          className="h-8 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-semibold flex items-center justify-center gap-1"
-                        >
-                          <BarChart3 className="w-3.5 h-3.5 text-[#F0B232]" /> {tStudio(lang, 'stats')}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setExportModalOpen(true);
-                            setMoreOpen(false);
-                          }}
-                          className="h-8 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-semibold flex items-center justify-center gap-1"
-                        >
-                          <Share2 className="w-3.5 h-3.5" /> {tStudio(lang, 'exportShort')}
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
-
-                <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-[var(--border-subtle)]">
-                  <button
-                    type="button"
-                    onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
-                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num font-bold"
-                  >
-                    {tStudio(lang, 'langChip')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center"
-                    title={tStudio(lang, 'toggleTheme')}
-                  >
-                    {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShortcutsOpen(true);
-                      setMoreOpen(false);
-                    }}
-                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center"
-                    title={tStudio(lang, 'shortcuts')}
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      requestHostFullscreen();
-                      setMoreOpen(false);
-                    }}
-                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] flex items-center justify-center"
-                    title={tStudio(lang, 'enterFullscreen')}
-                  >
-                    {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-
-                {mode === 'replay' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExportModalOpen(true);
-                      setMoreOpen(false);
-                    }}
-                    className="h-8 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-medium flex items-center justify-center gap-1.5"
-                  >
-                    <Share2 className="w-3.5 h-3.5" /> {tStudio(lang, 'exportEmbed')}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {!(mode === 'strat' && stratViewMode === 'present' && !activeStrat?.review) &&
-        <TacticalTooltip placement="bottom" title={lang === 'en' ? 'Toggle Right Panel' : '切换右侧详情面板'}>
-          <button
-            onClick={() => {
-              const next = !rightPanelOpen;
-              setRightPanelOpen(next);
-              if (next && isCompact) setLeftPanelOpen(false);
-            }}
-            className="h-[var(--ctl-h)] min-w-[var(--ctl-h)] px-1 xl:px-1.5 flex items-center justify-center rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
-          >
-            {rightPanelOpen ? (
-              <PanelRightClose className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            ) : (
-              <PanelRightOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
-            )}
-          </button>
-        </TacticalTooltip>}
-      </div>
-    </header>
+  const quick: Command[] = [
+    { icon: Plus, label: tr('新建战术板','New board'), run: newBoard, words: '手动 出生点 CT T' },
+    { icon: Clapperboard, label: tr('Demo 制板','Board from demo'), run: () => onNewBoard('demo'), words: '实战 讲解' },
+    { icon: BookOpen, label: tr('笔记库', 'Note library'), run: () => {
+      changeMode('notes');
+      setLeftPanelOpen(true);
+      useStudioStore.getState().setNotesSidebarTab('library');
+    }, words: '战术笔记 删除笔记 笔记管理 删除 管理 notes delete' },
+    { icon: FilePlus2, label: tr('新建笔记','New note'), run: () => {
+      changeMode('notes');
+      useStudioStore.getState().setNoteTemplatesOpen(true);
+    }, words: '新建战术笔记 写笔记 模板 空白 防守 爆弹 template' },
+    { icon: Library, label: tr('战术板管理','My boards'), run: () => open('boards'), words: '删除战术板 删板 复制 改名 范本 rename delete' },
+    { icon: Crosshair, label: tr('道具库','Lineups'), run: () => open('lineups'), words: '烟雾弹 闪光弹 燃烧瓶 手雷 nade' },
+    { icon: Radar, label: tr('多回合对照','Compare rounds') + ' · Scout', run: () => open('scout') },
+    { icon: FolderOpen, label: tr('导入录像或战术板','Import a file'), run: importFile, words: '.dem json gz' },
+  ];
+  if (!notes) quick.push(
+    { icon: SlidersHorizontal, label: tr('切换地图与图层', 'Map and layer settings'), run: () => open('layers'), words: '地图选择 map' },
+    { icon: BookOpen, label: tr('写入笔记','Insert in notes'), run: writeToNote },
+    { icon: Share2, label: tr('导出与分享','Export and share'), run: exportCurrent },
   );
-};
+  if (replay) quick.push({ icon: BarChart3, label: tr('对局数据','Statistics'), run: showStats, shortcut: 'Tab', words: '经济 KDA' });
+  const settings: Command[] = [
+    { icon: GraduationCap, label: tr('新手教程','Quick tour'), run: () => open('guide'), words: '入门 帮助 指南 快速上手 help tutorial' },
+    { icon: Keyboard, label: tStudio(lang, 'shortcuts'), run: () => setShortcutsOpen(true), shortcut: '?' },
+    { icon: Sun, label: tStudio(lang, 'toggleTheme'), run: switchTheme },
+    { icon: Tag, label: tStudio(lang, 'toggleLang'), run: switchLang },
+    { icon: Maximize2, label: tStudio(lang, isFullscreen ? 'exitFullscreen' : 'enterFullscreen'), run: requestHostFullscreen },
+  ];
+  const commands = [
+    { title: tr('常用工具','Actions'), list: quick },
+    { title: tr('地图与图层','Map and layers'), list: notes ? [] : layerCommands },
+    { title: tr('帮助与偏好','Help and settings'), list: settings },
+  ].filter((_, i) => panel !== 'layers' || i === 1).map(group => ({ ...group,
+    list: group.list.filter(c => search.trim().toLowerCase().split(/\s+/).every(word =>
+      [group.title, c.label, c.words, c.shortcut].join(' ').toLowerCase().includes(word))) }));
+  const run = (command: Command) => {
+    if (panel !== 'layers') close();
+    command.run();
+  };
+  const mapSelect = <select aria-label={tr('地图','Map')} value={mapId} disabled={!replay && !editable} onChange={e => setMap(e.target.value as MapId)}>
+    {MAP_LIST.map(m => <option key={m.id} value={m.id}>{m.name}{!en && ' · ' + m.zhName}</option>)}
+  </select>;
+  const guide = tr('新手教程', 'Quick tour');
+  const tools = tr('查找工具','Tools');
+  const panelLabel = notes ? tr('笔记栏','Sidebar') : tr('切换左侧面板','Toggle Left Panel');
+  const left = <button onClick={toggleLeft} title={panelLabel} aria-label={panelLabel} aria-pressed={leftPanelOpen} data-testid="left-toggle">
+    <PanelLeft/>{notes && <span>{panelLabel}</span>}</button>;
+
+  return <>
+    <header className="work-head" data-mode={mode} data-inline={!fromHub && window.self !== window.top}>
+      <div className="work-nav">
+        {fromHub && <a data-testid="hub-link" target="_top" href={en ? '/en/cs2/' : '/cs2/'} title={tr('返回战术库','Back to playbooks')}>
+          <ArrowLeft/><span>{tr('战术库','Playbooks')}</span></a>}
+        <nav aria-label={tr('工作区','Workspace')}>
+          {modes.map(([key, Icon, label]) => <button key={key} data-testid={'mode-' + key + '-tab'} aria-pressed={key === mode}
+            onClick={() => changeMode(key)}><Icon/>{tStudio(lang, label)}</button>)}
+        </nav>
+        {notes && left}
+        <div className="work-space"/>
+        <button className="work-tools" data-testid="mobile-more-btn" onClick={() => open('tools')} title={tools} aria-label={tools}>
+          <Search/><span>{tools}</span><kbd>Ctrl K</kbd>
+        </button>
+        <button onClick={() => open('guide')} className="work-guide" data-testid="guide-btn" title={guide} aria-label={guide}><GraduationCap/><span>{guide}</span></button>
+        <button className="work-lang" data-testid="lang-toggle-btn" onClick={switchLang} title={tStudio(lang, 'toggleLang')}>{tStudio(lang, 'langChip')}</button>
+        <button className="work-theme" onClick={switchTheme} title={tStudio(lang, 'toggleTheme')}>{theme === 'dark' ? <Sun/> : <Moon/>}</button>
+        <button className="work-full" data-testid="fullscreen-btn" onClick={requestHostFullscreen}
+          title={tStudio(lang, isFullscreen ? 'exitFullscreen' : 'enterFullscreen')}>{isFullscreen ? <Minimize2/> : <Maximize2/>}</button>
+        <input ref={fileInputRef} type="file" accept=".dem,.json,.gz" hidden onChange={e => {
+          if (e.target.files?.length) { onImportFiles(e.target.files); e.target.value = ''; }
+        }}/>
+      </div>
+      {!notes && <div className="work-context">
+        {!present && left}
+        {replay ? <>
+          <button className="work-primary" data-testid="import-btn" onClick={importFile} title={tr('导入录像或战术板','Import demo or board')}><FolderOpen/>{tr('导入','Import')}</button>
+          <select className="work-picker" aria-label={tr('选择录像','Select demo')} value={activeDemoId} onChange={e => selectDemo(e.target.value)}>
+            {demos.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
+            {STATIC_DEMO_CATALOG.filter(c => !demos.some(d => d.id === c.id)).map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+          </select>
+          {activeDemo && activeRound && <div className="work-score font-mono-num">
+            <b>{activeDemo.meta.teams.ct}</b><strong>{activeRound.score[0]}</strong>R{activeRound.number}<strong>{activeRound.score[1]}</strong><b>{activeDemo.meta.teams.t}</b>
+          </div>}
+        </> : <>
+          <button className="work-primary" data-testid="new-strat-btn" onClick={newBoard}><Plus/>{tr('新建','New')}</button>
+          <button data-testid="board-library" onClick={() => open('boards')}><Library/>{tr('管理','Manage')}</button>
+          <select className="work-picker" aria-label={tr('选择战术板','Select board')} value={activeStratId} onChange={e => selectStrat(e.target.value)}>
+            {strats.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+          </select>
+          {editable && <div className="work-segment" data-testid="strat-view-toggle">
+            {(['edit','present'] as const).map(v => <button key={v} data-testid={'view-mode-' + v} aria-pressed={v === stratViewMode}
+              onClick={() => setStratViewMode(v)}>{tStudio(lang, v === 'edit' ? 'editMode' : 'presentMode')}</button>)}
+          </div>}
+        </>}
+        <div className="work-map"><img src={mapMeta.icon} alt=""/>{mapSelect}</div>
+        <div className="work-space"/>
+        <div className="work-style">
+          <TacticalTooltip placement="bottom" title={tStudio(lang, 'mapStyleTitle')} shortcut="M">
+            <button data-testid="map-style-btn" onClick={switchStyle}><Layers/><span>{tStudio(lang, mapStyle === 'vector' ? 'styleVector' : 'styleOfficial')}</span></button>
+          </TacticalTooltip>
+        </div>
+        {mapMeta.hasLower && <button className="work-floor" onClick={cycleFloorMode}>{floorLabel[floorMode]}</button>}
+        <button className="work-layers" data-testid="layers-btn" onClick={() => open('layers')} title={tr('地图与图层','Map and layers')}><SlidersHorizontal/><span>{tr('图层','Layers')}</span></button>
+        {replay ? <>
+          <button className="work-scout" data-testid="scout-btn" onClick={() => open('scout')}><Radar/>Scout</button>
+          <button className="work-stats" data-testid="stats-drawer-btn" onClick={showStats} title={tr('对局数据','Match stats')}><BarChart3/><span>{tr('数据','Stats')}</span></button>
+        </> : <button className="work-lineups" data-testid="lineups-btn" onClick={() => open('lineups')} title={tr('道具库','Lineups')}><Crosshair/><span>{tr('道具库','Lineups')}</span></button>}
+        <button className="work-insert" data-testid="write-to-note-btn" onClick={writeToNote} title={tr('写入笔记','Insert in notes')}><BookOpen/><span>{tr('写入笔记','Insert in notes')}</span></button>
+        <button className="work-export" onClick={exportCurrent} title={tr('导出与分享','Export and share')}><Share2/><span>{tr('导出','Export')}</span></button>
+        {(!present || activeStrat?.review) && <button data-testid="right-toggle" onClick={toggleRight} aria-pressed={rightPanelOpen}
+          title={tr('切换详情面板','Toggle details')}><PanelRight/></button>}
+      </div>}
+    </header>
+
+    {panel === 'boards' && <BoardLibrary close={close} create={newBoard}/>}
+    {panel === 'scout' && activeDemo && <React.Suspense fallback={null}><Scout demo={activeDemo} en={en} close={close}/></React.Suspense>}
+    {panel === 'guide' && <StudioGuide close={close} change={changeMode}/>}
+    {panel === 'lineups' && <StudioDialog title={tr('道具库', 'Lineups')} close={close} variant="work-catalog">
+      <div className="dialog-copy"><LineupCatalog mapId={mapId} close={close} readOnly={!editable || present}/></div>
+    </StudioDialog>}
+    {(panel === 'tools' || panel === 'layers') && <StudioDialog title={panel === 'tools' ? tools : tr('地图与图层','Map and layers')} close={close} variant="work-palette">
+      <div className="dialog-copy" data-testid="mobile-more-popover">
+        {panel === 'layers' ? <div className="palette-map">{tr('地图','Map')}{mapSelect}</div> :
+          <label className="studio-search"><Search size={16}/><input type="search" value={search} data-initial-focus
+            placeholder={tr('搜索功能，如 删除、道具、热力图…', 'Search tools, e.g. delete, lineups, heatmap…')}
+            onKeyDown={e => {
+              const first = commands.find(g => g.list.length)?.list[0];
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && first) { e.preventDefault(); run(first); }
+            }}
+            onChange={e => setSearch(e.target.value)}/></label>}
+        {!commands.some(g => g.list.length) && <div className="studio-empty">{tr('没有匹配的工具，试试更短的关键词。','Try a shorter search.')}</div>}
+        {commands.map(g => g.list.length ? <section key={g.title}>
+          {panel === 'tools' && <h3>{g.title}</h3>}
+          <div className="palette-group">{g.list.map(c => <button key={c.label} aria-pressed={c.pressed} onClick={() => run(c)}>
+            <c.icon size={16}/>{c.label}{c.shortcut && <kbd>{c.shortcut}</kbd>}
+          </button>)}</div>
+        </section> : null)}
+      </div>
+    </StudioDialog>}
+  </>;
+});

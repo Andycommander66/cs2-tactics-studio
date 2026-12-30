@@ -75,6 +75,9 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
   const formations = MAP_FORMATIONS[mapId] || [];
   const proLineups = PRO_LINEUPS[mapId] || [];
 
+  const labels: Partial<Record<StratTool, string>> = en
+    ? { select: 'Select', waypoint: 'Route', lineup: 'Aim', arrow: 'Arrow', dashed: 'Rotate', pen: 'Pen', zone: 'Area', text: 'Text', eraser: 'Erase' }
+    : { select: '选择', waypoint: '走位', lineup: '瞄点', arrow: '箭头', dashed: '转点', pen: '画笔', zone: '区域', text: '文字', eraser: '擦除' };
   const mainTools: { id: StratTool; label: string; desc: string; icon: React.ReactNode; keyHint: string }[] = [
     { id: 'select', label: '选择 / 框选操控', desc: '点选或框选队员与道具，拖拽移动及旋转朝向', icon: <MousePointer2 className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />, keyHint: 'V' },
     { id: 'waypoint', label: '走位路线', desc: '点击地图添加路线点，自动沿通道绕开墙体', icon: <Route className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />, keyHint: 'W' },
@@ -126,7 +129,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
                 : 'bg-[var(--bg-elevated)] border-[var(--border-default)] text-[#F0B232] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            <Users className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
+            <Users className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" /><span className="tool-name">{en ? "Setup" : "布阵"}</span>
           </button>
         </TacticalTooltip>
 
@@ -184,7 +187,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
                 : 'bg-[var(--bg-elevated)] border-[var(--border-default)] text-[#38BDF8] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            <BookOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
+            <BookOpen className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" /><span className="tool-name">{en ? "Nades" : "道具"}</span>
           </button>
         </TacticalTooltip>
 
@@ -264,6 +267,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
               desc="按住站位点拖向落点生成实时动画道具"
             >
               <button
+                aria-pressed={active} aria-label={en ? u.id : u.label}
                 data-testid={`tool-util-${u.id}`}
                 onClick={() => {
                   setActiveUtilityType(u.id);
@@ -276,7 +280,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
                 }`}
                 style={!active ? { color: u.color } : undefined}
               >
-                {u.icon}
+                {u.icon}<span className="tool-name">{en ? (u.id === 'molotov' ? 'Fire' : u.id) : u.label.slice(0, 2)}</span>
                 <span
                   className={`absolute bottom-0.5 right-1 font-mono-num text-[9px] leading-none ${
                     active ? 'text-[#0B0E13]/85 font-bold' : 'text-[var(--text-muted)]'
@@ -300,7 +304,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
             <TacticalTooltip key={t.id} title={t.label} shortcut={t.keyHint} desc={t.desc}>
               <button
                 data-testid={`tool-${t.id}`}
-                aria-label={t.label}
+                aria-label={en ? labels[t.id] : t.label}
                 aria-pressed={active}
                 onClick={() => setStratTool(active ? 'select' : t.id)}
                 className={`w-[var(--rail-btn)] h-[var(--rail-btn)] rounded relative flex items-center justify-center shrink-0 transition-colors ${
@@ -309,7 +313,7 @@ export const StratToolbar: React.FC<StratToolbarProps> = ({
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {t.icon}
+                {t.icon}<span className="tool-name">{labels[t.id]}</span>
                 <span
                   className={`absolute bottom-0.5 right-1 font-mono-num text-[9px] leading-none ${
                     active ? 'text-[#0B0E13]/85 font-bold' : 'text-[var(--text-muted)]'

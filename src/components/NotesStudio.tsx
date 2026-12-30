@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorState } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
@@ -12,6 +13,7 @@ import {
   BookOpen,
   Check,
   CheckSquare,
+  Clapperboard,
   Code,
   Code2,
   Columns2,
@@ -23,7 +25,8 @@ import {
   Highlighter,
   Image as ImageIcon,
   Italic,
-  KeyRound,
+  Settings2,
+  Shield,
   Layers,
   Link2,
   List,
@@ -55,6 +58,9 @@ import {
   buildReplayEmbedMarkdown,
   buildStratEmbedMarkdown,
   deleteSyncedNote,
+  setTemplateRemoved,
+  broadcastNotesUpdate,
+  readLocalNotes,
   detectMapFromText,
   getStoredSyncToken,
   loadAllNotes,
@@ -85,6 +91,8 @@ import { AdmonitionExtension, Cs2EmbedExtension } from './notes/tiptapExtensions
 import { downloadBlob } from '../engine/Recorder';
 import { useViewport } from '../hooks/useViewport';
 
+import { ConfirmDelete, StudioDialog } from './StudioDialog';
+
 interface OutlineHeading {
   id: string;
   level: number;
@@ -92,17 +100,46 @@ interface OutlineHeading {
   pos: number;
 }
 
-export const NotesStudio: React.FC = () => {
+type NoteKind = Parameters<typeof buildNoteTemplate>[0];
+
+function NewNoteDialog({ initialMap, create }: {
+  initialMap: NoteMapFilter;
+  create: (kind: NoteKind, map: NoteMapFilter) => void;
+}) {
+  const lang = useStudioStore(s => s.lang);
+  const close = useStudioStore(s => s.setNoteTemplatesOpen);
+  const en = lang === 'en';
+  const [map, setMap] = useState(initialMap);
+  const choices = [
+    ['blank', FilePlus2, 'tplBlank', en ? 'Start with an empty page.' : '从空白页开始，自由记录打法。'],
+    ['exec', Sparkles, 'tplExec', en ? 'Plan utility and entry roles for all five players.' : '分配五人职责、道具和进点顺序。'],
+    ['defense', Shield, 'tplDefense', en ? 'Set up crossfires, rotations and retakes.' : '规划开局站位、交叉火力和回防。'],
+    ['review', Clapperboard, 'tplReview', en ? 'Break down a round and record changes.' : '插入实战回合，记录问题和改进方法。'],
+  ] as const;
+  return <StudioDialog title={en ? 'New note' : '新建笔记'} close={() => close(false)} variant="work-guide-menu">
+    <div className="dialog-copy">
+      <label className="palette-map">{en ? 'Map' : '地图'}
+        <select value={map} onChange={e => setMap(e.target.value as NoteMapFilter)} data-testid="new-note-map">
+          <option value="general">{tStudio(lang, 'generalTactic')}</option>
+          {MAP_LIST.map(m => <option key={m.id} value={m.id}>{en ? m.name : m.name + ' · ' + m.zhName}</option>)}
+        </select>
+      </label>
+      {choices.map(([kind, Icon, key, subtitle]) =>
+        <button key={kind} data-testid={'new-note-tpl-' + kind} onClick={() => create(kind, map)}>
+          <Icon size={20}/><span><strong>{tStudio(lang, key)}</strong><small>{subtitle}</small></span>
+        </button>)}
+    </div>
+  </StudioDialog>;
+}
+
+export const NotesStudio = React.memo(function NotesStudio({ onDirty }: { onDirty: (dirty: boolean) => void }) {
   const lang = useStudioStore((s) => s.lang);
-  const leftPanelOpen = useStudioStore((s) => s.leftPanelOpen);
+  const leftPanelOpen = useStudioStore((s) => s.mode === 'notes' && s.leftPanelOpen);
   const setLeftPanelOpen = useStudioStore((s) => s.setLeftPanelOpen);
   const { isPhone, isCompact, isTabletOrSmaller } = useViewport();
-  const demos = useStudioStore((s) => s.demos);
-  const activeDemoId = useStudioStore((s) => s.activeDemoId);
-  const selectedRoundIdx = useStudioStore((s) => s.selectedRoundIdx);
-  const strats = useStudioStore((s) => s.strats);
-  const activeStratId = useStudioStore((s) => s.activeStratId);
-  const stratCurrentTime = useStudioStore((s) => s.stratCurrentTime);
+  const activeDemo = useStudioStore((s) => s.mode === 'notes' ? s.demos.find(d => d.id === s.activeDemoId) : undefined);
+  const selectedRoundIdx = useStudioStore((s) => s.mode === 'notes' ? s.selectedRoundIdx : 0);
+  const activeStrat = useStudioStore((s) => s.mode === 'notes' ? s.strats.find(b => b.id === s.activeStratId) : undefined);
   const mapStyle = useStudioStore((s) => s.mapStyle);
   const initialNoteSlug = useStudioStore((s) => s.initialNoteSlug);
   const setInitialNoteSlug = useStudioStore((s) => s.setInitialNoteSlug);
@@ -110,25 +147,31 @@ export const NotesStudio: React.FC = () => {
   const pendingNoteInsert = useStudioStore((s) => s.pendingNoteInsert);
   const setPendingNoteInsert = useStudioStore((s) => s.setPendingNoteInsert);
 
-  const activeDemo = demos.find((d) => d.id === activeDemoId);
   const activeRound = activeDemo?.rounds[selectedRoundIdx];
-  const activeStrat = strats.find((s) => s.id === activeStratId);
 
   const [notes, setNotes] = useState<TacticalNoteDoc[]>([]);
   const [serverOnline, setServerOnline] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
-  const [tokenOpen, setTokenOpen] = useState(false);
+  const en = lang === 'en';
+  const [settings, setSettings] = useState(false);
+  const [deleting, setDeleting] = useState<TacticalNoteDoc>();
+  const [templates, setTemplates] = useState<TacticalNoteDoc[]>([]);
+  const [removed, setRemoved] = useState<TacticalNoteDoc[]>([]);
+  const [showRemoved, setShowRemoved] = useState(false);
   const [syncToken, setSyncToken] = useState(() => getStoredSyncToken());
 
-  const [activeSlug, setActiveSlug] = useState<string>('mirage');
-  const [title, setTitle] = useState<string>('Mirage 战术笔记');
-  const [slugInput, setSlugInput] = useState<string>('mirage-note');
-  const [mapFilter, setMapFilter] = useState<NoteMapFilter>('de_mirage');
+  const [activeSlug, setActiveSlug] = useState('');
+  const [title, setTitle] = useState('');
+  const [slugInput, setSlugInput] = useState('');
+  const [mapFilter, setMapFilter] = useState<NoteMapFilter>('general');
   const [noteHidden, setNoteHidden] = useState<boolean>(false);
   const [markdown, setMarkdown] = useState<string>('');
   const [dirty, setDirty] = useState(false);
 
-  const [sidebarTab, setSidebarTab] = useState<'outline' | 'library'>('outline');
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+  const sidebarTab = useStudioStore(s => s.notesSidebarTab);
+  const setSidebarTab = useStudioStore(s => s.setNotesSidebarTab);
+  const canReplace = () => !dirty || window.confirm(en ? 'Discard unsaved edits and continue?' : '当前笔记有未保存的修改。放弃修改并继续？');
   const [listSearch, setListSearch] = useState('');
   const [listMapFilter, setListMapFilter] = useState<string>('all');
   const [listVisibilityFilter, setListVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
@@ -136,7 +179,8 @@ export const NotesStudio: React.FC = () => {
   const [viewMode, setViewMode] = useState<'wysiwyg' | 'source' | 'split'>(
     initialNoteView || 'wysiwyg'
   );
-  const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const newMenuOpen = useStudioStore(s => s.noteTemplatesOpen);
+  const setNewMenuOpen = useStudioStore(s => s.setNoteTemplatesOpen);
   const [statusMsg, setStatusMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -159,6 +203,7 @@ export const NotesStudio: React.FC = () => {
   const paperScrollRef = useRef<HTMLDivElement>(null);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
   const suppressEditorPushRef = useRef(false);
+  const editorSlug = useRef<string | undefined>(undefined);
   const savingRef = useRef(false);
   const loadSequence = useRef(0);
   const draft = useRef({ markdown, dirty, activeSlug, title, slugInput, mapFilter, noteHidden });
@@ -185,7 +230,7 @@ export const NotesStudio: React.FC = () => {
       }
     });
     setOutline(headings);
-    setInTable(ed.isActive('table'));
+    setInTable(ed.isFocused && ed.isActive('table'));
 
     const selPos = ed.state.selection.from;
     let currentPos: number | null = null;
@@ -217,7 +262,8 @@ export const NotesStudio: React.FC = () => {
       Highlight.configure({ multicolor: false }),
       ImageExtension.configure({ inline: false, allowBase64: true }),
       Placeholder.configure({
-        placeholder: '输入正文内容… 输入 # / ## 创建标题，- [ ] 创建待办，或直接 Ctrl+V 粘贴截图',
+        placeholder: () => langRef.current === 'en' ? 'Start typing, use # for a heading, or paste a screenshot.' :
+          '输入正文，使用 # 创建标题，或直接粘贴截图。',
       }),
       Cs2EmbedExtension,
       AdmonitionExtension,
@@ -273,32 +319,33 @@ export const NotesStudio: React.FC = () => {
       setMarkdown(fullMd);
       setDirty(true);
     },
+    onFocus: ({ editor: ed }) => setInTable(ed.isActive('table')),
     onSelectionUpdate: ({ editor: ed }) => {
       rebuildOutline(ed);
     },
   });
 
-  const pushMarkdownToEditor = useCallback(
-    (fullMd: string) => {
-      if (!editor) return;
-      const { body } = parseFrontmatter(fullMd);
-      const html = markdownBodyToEditorHtml(body);
-      editor.commands.setContent(html || '<p></p>', { emitUpdate: false });
-      rebuildOutline(editor);
-    },
-    [editor, rebuildOutline]
-  );
-
   useEffect(() => {
     if (!editor) return;
+    const changedDocument = editorSlug.current !== activeSlug;
+    editorSlug.current = activeSlug;
     if (suppressEditorPushRef.current) {
       suppressEditorPushRef.current = false;
       return;
     }
-    if (markdown) {
-      pushMarkdownToEditor(markdown);
+    const html = markdownBodyToEditorHtml(parseFrontmatter(markdown).body);
+    // Loading a document and mirroring the source pane are not rich-text edits.
+    editor.chain().setMeta('addToHistory', false)
+      .setContent(html || '<p></p>', { emitUpdate: false })
+      .setTextSelection(1).run();
+    if (changedDocument) {
+      // Reset the previous note's undo/redo stacks, including on deletion.
+      const { doc, plugins, selection } = editor.state;
+      editor.view.updateState(EditorState.create({ doc, plugins, selection }));
+      if (paperScrollRef.current) paperScrollRef.current.scrollTop = 0;
     }
-  }, [editor, markdown, pushMarkdownToEditor]);
+    rebuildOutline(editor);
+  }, [activeSlug, editor, markdown, rebuildOutline]);
 
   const selectNoteDoc = useCallback((doc: TacticalNoteDoc) => {
     const parsed = parseFrontmatter(doc.content, doc.slug);
@@ -320,6 +367,8 @@ export const NotesStudio: React.FC = () => {
       setServerOnline(health.online || loaded.serverOnline);
       setAuthRequired(health.authRequired);
       setNotes(loaded.notes);
+      setTemplates(loaded.templates);
+      setRemoved(loaded.removed);
 
       const targetSlug = preferSlug || initialNoteSlug;
       if (targetSlug && !draft.current.dirty) {
@@ -342,7 +391,10 @@ export const NotesStudio: React.FC = () => {
     return () => { loadSequence.current++; };
   }, [refreshNotesList]);
 
+  const lastInitialView = useRef(initialNoteView);
   useEffect(() => {
+    if (lastInitialView.current === initialNoteView) return;
+    lastInitialView.current = initialNoteView;
     const nextView = initialNoteView || 'wysiwyg';
     setViewMode(isPhone && nextView === 'split' ? 'wysiwyg' : nextView);
   }, [initialNoteView, isPhone]);
@@ -433,7 +485,7 @@ export const NotesStudio: React.FC = () => {
     if (!pendingNoteInsert) return;
     const insertMd = pendingNoteInsert.markdown;
     const targetMap = pendingNoteInsert.map || 'de_mirage';
-    const nextSlug = slugifyNoteId(pendingNoteInsert.titleHint || targetMap.replace('de_', ''));
+    const nextSlug = slugifyNoteId(targetMap.replace('de_', '') + '-note-' + Date.now().toString(36));
 
     if (!markdown.trim()) {
       const fullContent = buildNoteMarkdown(
@@ -442,6 +494,7 @@ export const NotesStudio: React.FC = () => {
       );
       setTitle(pendingNoteInsert.titleHint || '新战术笔记');
       setMapFilter(targetMap);
+      setNoteHidden(false);
       setActiveSlug(nextSlug);
       setSlugInput(nextSlug);
       suppressEditorPushRef.current = false;
@@ -458,19 +511,20 @@ export const NotesStudio: React.FC = () => {
   }, [pendingNoteInsert, markdown, insertMarkdownSnippet, lang, setPendingNoteInsert]);
 
   const handleCreateNewNote = useCallback(
-    (kind: 'blank' | 'exec' | 'defense' | 'review') => {
+    (kind: NoteKind, map: NoteMapFilter) => {
       const suffix = Date.now().toString(36).slice(-4);
-      const mapShort = mapFilter === 'general' ? 'cs2' : mapFilter.replace(/^de_/, '');
+      const mapShort = map === 'general' ? 'cs2' : map.replace(/^de_/, '');
       const nextSlug = slugifyNoteId(`${mapShort}-${kind}-${suffix}`);
       const kindNames =
         lang === 'en'
           ? { blank: 'Note', exec: 'Exec Playbook', defense: 'Defense Setup', review: 'Match Review' }
           : { blank: '战术笔记', exec: '爆弹执行', defense: '防守体系', review: '实战复盘' };
-      const mapLabel = mapFilter === 'general' ? 'CS2' : CS_MAPS[mapFilter].name;
+      const mapLabel = map === 'general' ? 'CS2' : CS_MAPS[map].name;
       const nextTitle = `${mapLabel} ${kindNames[kind]}`;
-      const body = buildNoteTemplate(kind, mapFilter);
-      const fullContent = buildNoteMarkdown({ title: nextTitle, map: mapFilter }, body);
+      const body = buildNoteTemplate(kind, map, lang);
+      const fullContent = buildNoteMarkdown({ title: nextTitle, map }, body);
 
+      setMapFilter(map);
       setActiveSlug(nextSlug);
       setSlugInput(nextSlug);
       setTitle(nextTitle);
@@ -479,17 +533,25 @@ export const NotesStudio: React.FC = () => {
       setMarkdown(fullContent);
       setDirty(true);
       setNewMenuOpen(false);
+      setSidebarTab('outline');
+      if (isTabletOrSmaller) setLeftPanelOpen(false);
       setStatusMsg({
         kind: 'ok',
         text: lang === 'en' ? 'New draft created' : '已新建笔记，可直接像 Word 一样编辑',
       });
     },
-    [lang, mapFilter]
+    [isTabletOrSmaller, setLeftPanelOpen, setSidebarTab, lang, setNewMenuOpen]
   );
 
   const handleSave = useCallback(async () => {
-    if (savingRef.current) return;
+    if (savingRef.current || deleting || (!activeSlug && !dirty)) return;
     const cleanSlug = slugifyNoteId(slugInput || title);
+    if (RESERVED_NOTE_SLUGS.has(cleanSlug)) {
+      setStatusMsg({kind:'err', text: en ? 'This page address is reserved.' : '系统保留地址，请在笔记设置中修改。'});
+      return;
+    }
+    if (activeSlug !== cleanSlug && notes.some(n => n.slug === cleanSlug) &&
+        !window.confirm(en ? 'Overwrite the note at this address?' : '已有同地址的笔记，确定覆盖原文？')) return;
     const finalTitle = title.trim() || cleanSlug;
     const snapshot = draft.current;
     const currentMd = updateNoteMarkdown(markdown,
@@ -513,7 +575,7 @@ export const NotesStudio: React.FC = () => {
 
     const customStrat =
       activeStrat && !BUILTIN_STRAT_IDS.has(activeStrat.id) && currentMd.includes('/' + activeStrat.id + '.strat.json') ? activeStrat : null;
-    const res = await saveAndSyncNote(doc, { customStrat }).catch((error: Error) => ({
+    const res = await saveAndSyncNote(doc, { customStrat, localOnly: !serverOnline }).catch((error: Error) => ({
       ok: false, syncedTo: 'local', error: error.message,
     }));
     savingRef.current = false;
@@ -547,20 +609,21 @@ export const NotesStudio: React.FC = () => {
             ? `Saved as hidden (/cs2/${cleanSlug}/ hidden from public site)`
             : `已保存为隐藏状态（仅工作台可见，不对公开站点展示）`
           : lang === 'en'
-            ? 'Saved as hidden draft in local sync'
-            : '已保存为隐藏状态（本地同步，不对公开战术库展示）'
+            ? 'Saved and hidden in this browser'
+            : '已保存并在此浏览器中隐藏'
         : res.syncedTo === 'server'
           ? lang === 'en'
             ? `Saved & rebuilt (/cs2/${cleanSlug}/)`
             : `已实时写入站点目录并更新导航（/cs2/${cleanSlug}/）`
           : lang === 'en'
-            ? 'Saved & synced to Navigation and Hub'
-            : '已保存并实时同步至导航菜单与战术中心',
+            ? 'Saved in this browser'
+            : '已保存到此浏览器',
     });
-  }, [activeStrat, editor, lang, mapFilter, markdown, noteHidden, refreshNotesList, serverOnline, slugInput, title, viewMode]);
+  }, [deleting, activeSlug, notes, en, activeStrat, editor, lang, mapFilter, markdown, noteHidden, refreshNotesList, serverOnline, slugInput, title, viewMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (useStudioStore.getState().mode !== 'notes' || document.querySelector('dialog[open]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         handleSave();
@@ -573,19 +636,33 @@ export const NotesStudio: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleSave]);
 
-  const handleDeleteNote = useCallback(
-    async (slug: string) => {
-      if (RESERVED_NOTE_SLUGS.has(slug)) return;
-      const res = await deleteSyncedNote(slug);
-      if (!res.ok) {
-        setStatusMsg({ kind: 'err', text: res.error || 'Delete failed' });
-        return;
+  const handleDeleteNote = async () => {
+    if (!deleting) return;
+    const { slug } = deleting;
+    const res = await deleteSyncedNote(deleting, templates.some(t => t.slug === slug), en);
+    if (!res.ok) return res.error || (en ? 'Delete failed' : '删除失败');
+    const remaining = notes.filter(n => n.slug !== slug);
+    setNotes(remaining);
+    if (activeSlug === slug) {
+      if (remaining.length) selectNoteDoc(remaining[0]);
+      else {
+        selectNoteDoc({ ...deleting, slug: '', title: '', content: '', hidden: false });
       }
-      setStatusMsg({ kind: 'ok', text: `${lang === 'en' ? 'Removed' : '已移除'} ${slug}` });
+    }
+    setDeleting(undefined);
+    setStatusMsg({ kind: 'ok', text: (en ? 'Removed ' : '已移除 ') + deleting.title });
+    await refreshNotesList();
+  };
+
+  const restoreTemplate = async (slug: string) => {
+    if (!setTemplateRemoved(slug, false)) {
+      setStatusMsg({ kind: 'err', text: en ? 'Unable to restore' : '本地存储不可写，恢复失败' });
+    } else {
+      broadcastNotesUpdate(readLocalNotes().map(({ content: _c, ...meta }) => meta), slug);
       await refreshNotesList();
-    },
-    [lang, refreshNotesList]
-  );
+    }
+    setShowRemoved(false);
+  };
 
   const handleToggleNoteHidden = useCallback(
     async (slug: string, nextHidden: boolean) => {
@@ -714,6 +791,77 @@ export const NotesStudio: React.FC = () => {
       className="flex-1 min-h-0 flex overflow-hidden relative"
       style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-primary)' }}
     >
+      {newMenuOpen && <NewNoteDialog initialMap={mapFilter} create={(kind, map) => {
+        if (canReplace()) handleCreateNewNote(kind, map);
+      }}/>}
+      {settings && <StudioDialog title={en ? 'Note settings' : '笔记设置'} close={() => setSettings(false)} variant="note-config">
+        <div className="dialog-copy">
+          <label>{en ? 'Page address' : '页面地址'} · /cs2/{slugInput}/
+            <input
+              data-testid="note-slug-input"
+              value={slugInput}
+              onChange={(e) => {
+                setSlugInput(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'));
+                setDirty(true);
+              }}
+              placeholder={tStudio(lang, 'noteSlugPh')}
+              className="h-7 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num text-[11px] w-32 outline-none"
+            />
+
+
+          </label>
+          <p>{en ? 'Changing the address saves a separate note. Existing addresses can be overwritten.' : '更改地址会另存为一篇笔记。使用已有地址可能覆盖原文。'}</p>
+          <strong>{serverOnline ? tStudio(lang, 'syncServer') : tStudio(lang, 'syncLocal')}</strong>
+          {authRequired && <label>{en ? 'Sync token' : '同步口令'}
+            <input type="password" autoComplete="off" value={syncToken} onChange={e => setSyncToken(e.target.value)} />
+          </label>}
+          <div className="note-files">
+            <button
+              onClick={() => {
+                const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+                downloadBlob(blob, `${slugifyNoteId(slugInput || title)}.md`);
+              }}
+              className="h-7 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium flex items-center gap-1"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="inline">{tStudio(lang, 'exportMd')}</span>
+            </button>
+
+            {typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function' && (
+              <button
+                onClick={async () => {
+                  try {
+                    const name = await writeNoteToLocalDirectory(slugInput || title, markdown);
+                    setStatusMsg({ kind: 'ok', text: `${name}` });
+                  } catch (err) {
+                    setStatusMsg({ kind: 'err', text: (err as Error).message });
+                  }
+                }}
+                className="h-7 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium flex items-center gap-1"
+              >
+                <FolderSync className="w-3.5 h-3.5" />
+                <span>{tStudio(lang, 'writeDir')}</span>
+              </button>
+            )}
+
+          </div>
+        </div>
+        <div className="dialog-actions"><button className="btn-primary" onClick={() => {
+          if (authRequired) setStoredSyncToken(syncToken);
+          setSettings(false);
+        }}>{en ? 'Done' : '完成'}</button></div>
+      </StudioDialog>}
+      {deleting && <ConfirmDelete name={deleting.title} close={() => setDeleting(undefined)} confirm={handleDeleteNote}
+        scope={(deleting.slug === activeSlug && dirty ? (en ? 'Unsaved edits will be lost. ' : '未保存的修改也会丢失。') : '') +
+          (deleting.source === 'server'
+            ? (en ? 'Permanently delete the site note and its local copy for all readers. Images and boards are kept.' : '将永久删除站点笔记和本地副本，所有读者均受影响。保留图片和战术板。')
+            : deleting.source === 'builtin'
+              ? (en ? 'Remove the static template from this browser only. Restore it from the library.' : '仅从此浏览器移除静态范本，可在笔记库底部恢复。站点原文会保留。')
+              : (en ? 'Delete this local draft permanently. Published content stays intact.' : '将永久删除本地草稿，已发布的站点内容不受影响。'))} />}
+      {showRemoved && <StudioDialog title={en ? 'Removed templates' : '已移除的范本'} close={() => setShowRemoved(false)}>
+        <div className="dialog-copy">{removed.map(n => <button className="restore-item" key={n.slug} onClick={() => restoreTemplate(n.slug)}>
+          {n.title}<span>{en ? 'Restore' : '恢复'}</span></button>)}</div>
+      </StudioDialog>}
       {/* Mobile/Tablet Backdrop when Sidebar Drawer Open */}
       {leftPanelOpen && isTabletOrSmaller && (
         <div
@@ -772,7 +920,7 @@ export const NotesStudio: React.FC = () => {
 
             <button
               data-testid="new-note-btn"
-              onClick={() => setNewMenuOpen((v) => !v)}
+              onClick={() => setNewMenuOpen(true)}
               className="h-7 px-2 rounded text-[11px] font-semibold whitespace-nowrap flex items-center gap-1 text-white shrink-0"
               style={{ backgroundColor: 'var(--accent)' }}
               title={tStudio(lang, 'newNoteBtn')}
@@ -792,33 +940,6 @@ export const NotesStudio: React.FC = () => {
               </button>
             )}
 
-            {newMenuOpen && (
-              <div
-                className="absolute right-2 top-10 w-44 rounded border p-1 shadow-xl z-30 flex flex-col gap-0.5"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-strong)',
-                }}
-              >
-                {(
-                  [
-                    ['exec', tStudio(lang, 'tplExec')],
-                    ['defense', tStudio(lang, 'tplDefense')],
-                    ['review', tStudio(lang, 'tplReview')],
-                    ['blank', tStudio(lang, 'tplBlank')],
-                  ] as const
-                ).map(([kind, label]) => (
-                  <button
-                    key={kind}
-                    data-testid={`new-note-tpl-${kind}`}
-                    onClick={() => handleCreateNewNote(kind)}
-                    className="text-left px-2.5 py-1.5 rounded text-xs hover:bg-[var(--bg-hover)]"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {sidebarTab === 'outline' ? (
@@ -918,10 +1039,15 @@ export const NotesStudio: React.FC = () => {
                   return (
                     <div
                       key={n.slug}
-                      data-testid={`note-item-${n.slug}`}
+                      tabIndex={0}
+                      onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') e.currentTarget.click(); }}
+                      data-testid={'note-item-' + n.slug}
                       onClick={() => {
+                        if (n.slug === activeSlug && dirty) return;
+                        if (!canReplace()) return;
                         selectNoteDoc(n);
-                        if (isCompact) setLeftPanelOpen(false);
+                        setStatusMsg(null);
+                        if (isTabletOrSmaller) setLeftPanelOpen(false);
                       }}
                       className={`group p-2 rounded border cursor-pointer transition-colors ${
                         isSelected
@@ -946,7 +1072,7 @@ export const NotesStudio: React.FC = () => {
                           <button
                             type="button"
                             data-testid={`note-toggle-hidden-${n.slug}`}
-                            disabled={togglingSlug === n.slug}
+                            disabled={!!togglingSlug || saving}
                             onClick={(e) => {
                               e.stopPropagation();
                               void handleToggleNoteHidden(n.slug, !isHidden);
@@ -956,26 +1082,27 @@ export const NotesStudio: React.FC = () => {
                                 ? 'opacity-100 text-[var(--warning)] hover:bg-[var(--t-dim)]'
                                 : isTabletOrSmaller
                                   ? 'opacity-80 text-[var(--text-secondary)] hover:text-[var(--warning)]'
-                                  : 'opacity-0 group-hover:opacity-100 focus:opacity-100 text-[var(--text-secondary)] hover:text-[var(--warning)]'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--warning)]'
                             } disabled:opacity-40`}
                             title={tStudio(lang, isHidden ? 'unhideNoteTip' : 'hideNoteTip')}
                             aria-label={tStudio(lang, isHidden ? 'unhideNoteTip' : 'hideNoteTip')}
                           >
                             {isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                           </button>
-                          {!['dust2', 'mirage', 'nuke', 'inferno', 'ancient', 'anubis', 'train', 'overpass', 'vertigo'].includes(n.slug) && (
+                          {!RESERVED_NOTE_SLUGS.has(n.slug) && (
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleDeleteNote(n.slug);
+                                setDeleting(n);
                               }}
-                              className={`${
-                                isTabletOrSmaller ? 'opacity-80' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
-                              } p-0.5 rounded text-[var(--text-secondary)] hover:text-[var(--danger)]`}
-                              title="Delete"
+                              className="note-delete"
+                              disabled={saving || !!togglingSlug}
+                              data-testid={'note-delete-' + n.slug}
+                              aria-label={(en ? 'Delete ' : '删除 ') + n.title}
+                              title={en ? 'Delete' : '删除笔记'}
                             >
-                              <Trash2 className="w-3 h-3" />
+                              <Trash2 size={15} />
                             </button>
                           )}
                         </div>
@@ -1011,6 +1138,9 @@ export const NotesStudio: React.FC = () => {
               </div>
             </div>
           )}
+          {removed.length > 0 && sidebarTab === 'library' && <button className="note-restore" onClick={() => setShowRemoved(true)}>
+            <RefreshCw size={14}/>{en ? 'Restore templates' : '恢复已移除的范本'} ({removed.length})
+          </button>}
         </aside>
       )}
 
@@ -1018,7 +1148,7 @@ export const NotesStudio: React.FC = () => {
       <div className="flex-1 min-w-0 flex flex-col min-h-0">
         {/* Top Document Metadata & Sync Bar */}
         <div
-          className="px-3 py-1.5 border-b flex flex-wrap items-center justify-between gap-2"
+          className="note-meta"
           style={{
             backgroundColor: 'var(--bg-panel)',
             borderColor: 'var(--border-default)',
@@ -1051,67 +1181,9 @@ export const NotesStudio: React.FC = () => {
               ))}
               <option value="general">{tStudio(lang, 'generalTactic')}</option>
             </select>
-            <input
-              data-testid="note-slug-input"
-              value={slugInput}
-              onChange={(e) => {
-                setSlugInput(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'));
-                setDirty(true);
-              }}
-              placeholder={tStudio(lang, 'noteSlugPh')}
-              className="h-7 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num text-[11px] w-32 outline-none"
-            />
-
-            <div className="relative flex items-center gap-1">
-              <span
-                className={`h-7 px-2 rounded-full border text-[11px] font-medium flex items-center gap-1.5 ${
-                  serverOnline
-                    ? 'border-[#30A46C]/40 bg-[#30A46C]/10 text-[#30A46C]'
-                    : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    serverOnline ? 'bg-[#30A46C]' : 'bg-[var(--accent)]'
-                  }`}
-                />
-                {serverOnline ? tStudio(lang, 'syncServer') : tStudio(lang, 'syncLocal')}
-              </span>
-              {authRequired && (
-                <button
-                  onClick={() => setTokenOpen((v) => !v)}
-                  className="h-7 w-7 rounded border border-[var(--border-default)] flex items-center justify-center hover:bg-[var(--bg-hover)]"
-                  title="Sync Token"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                </button>
-              )}
-              {tokenOpen && (
-                <div
-                  className="absolute left-0 top-8 z-30 p-2 rounded border shadow-xl flex items-center gap-1.5"
-                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}
-                >
-                  <input
-                    type="password"
-                    value={syncToken}
-                    onChange={(e) => setSyncToken(e.target.value)}
-                    placeholder="Token..."
-                    className="h-7 px-2 rounded border border-[var(--border-default)] bg-[var(--bg-panel)] text-xs w-36 outline-none"
-                  />
-                  <button
-                    onClick={() => {
-                      setStoredSyncToken(syncToken);
-                      setTokenOpen(false);
-                      setStatusMsg({ kind: 'ok', text: lang === 'en' ? 'Token updated' : '同步口令已更新' });
-                    }}
-                    className="h-7 px-2 rounded text-xs font-semibold text-white"
-                    style={{ backgroundColor: 'var(--accent)' }}
-                  >
-                    OK
-                  </button>
-                </div>
-              )}
-            </div>
+            <button className="note-settings" data-testid="note-settings" title={en ? 'Note settings' : '笔记设置'} onClick={() => setSettings(true)}>
+              <Settings2 size={16}/><span>{en ? 'Settings' : '笔记设置'}</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1133,6 +1205,7 @@ export const NotesStudio: React.FC = () => {
               ).map(([m, label, icon]) => (
                 <button
                   key={m}
+                  aria-label={label} title={label}
                   data-testid={`notes-view-${m}`}
                   onClick={() => setViewMode(m)}
                   className={`h-6 px-2 rounded-xs text-[11px] font-semibold flex items-center gap-1 transition-colors ${
@@ -1168,45 +1241,18 @@ export const NotesStudio: React.FC = () => {
             <button
               data-testid="notes-save-btn"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || (!activeSlug && !dirty)}
               className="h-7 px-3 rounded text-xs font-semibold flex items-center gap-1.5 text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               style={{ backgroundColor: 'var(--accent)' }}
               title="Ctrl+S"
             >
               {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
               <span>
-                {saving ? (lang === 'en' ? 'Saving…' : '正在保存…') : tStudio(lang, 'saveSync')}
+                {saving ? (en ? 'Saving…' : '正在保存…') : serverOnline ? tStudio(lang, 'saveSync') : (en ? 'Save locally' : '保存到本机')}
                 {dirty && !saving && <span className="ml-1" title={lang === 'en' ? 'Unsaved changes' : '有未保存修改'}>●</span>}
               </span>
             </button>
 
-            <button
-              onClick={() => {
-                const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
-                downloadBlob(blob, `${slugifyNoteId(slugInput || title)}.md`);
-              }}
-              className="h-7 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium flex items-center gap-1"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">{tStudio(lang, 'exportMd')}</span>
-            </button>
-
-            {typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function' && (
-              <button
-                onClick={async () => {
-                  try {
-                    const name = await writeNoteToLocalDirectory(slugInput || title, markdown);
-                    setStatusMsg({ kind: 'ok', text: `${name}` });
-                  } catch (err) {
-                    setStatusMsg({ kind: 'err', text: (err as Error).message });
-                  }
-                }}
-                className="h-7 px-2 rounded border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-xs font-medium hidden 2xl:flex items-center gap-1"
-              >
-                <FolderSync className="w-3.5 h-3.5" />
-                <span>{tStudio(lang, 'writeDir')}</span>
-              </button>
-            )}
           </div>
         </div>
 
@@ -1371,7 +1417,7 @@ export const NotesStudio: React.FC = () => {
               const snippet = buildStratEmbedMarkdown(
                 activeStrat,
                 mapStyle,
-                stratCurrentTime,
+                useStudioStore.getState().stratCurrentTime,
                 !BUILTIN_STRAT_IDS.has(activeStrat.id)
               );
               insertMarkdownSnippet(snippet);
@@ -1564,7 +1610,7 @@ export const NotesStudio: React.FC = () => {
 
         {/* Bottom Word Status Bar */}
         <div
-          className="h-7 px-3.5 border-t flex items-center justify-between gap-2 text-[11px] shrink-0"
+          className="note-status h-7 px-3.5 border-t flex items-center justify-between gap-2 text-[11px] shrink-0"
           style={{
             backgroundColor: 'var(--bg-panel)',
             borderColor: 'var(--border-default)',
@@ -1572,7 +1618,7 @@ export const NotesStudio: React.FC = () => {
           }}
         >
           <div className="flex items-center gap-2.5 min-w-0 truncate">
-            <span className="font-mono-num">{activeSlug}.md</span>
+            <span className="font-mono-num">{activeSlug ? activeSlug + '.md' : en ? 'Untitled' : '未命名'}</span>
             <span>·</span>
             <span>{outline.length} {tStudio(lang, 'chaptersUnit')}</span>
             {dirty && !saving && statusMsg?.kind !== 'err' && (
@@ -1799,4 +1845,4 @@ export const NotesStudio: React.FC = () => {
       )}
     </div>
   );
-};
+});
