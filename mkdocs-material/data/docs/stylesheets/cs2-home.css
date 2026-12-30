@@ -381,12 +381,12 @@
  * 3D stage
  * ========================================================================== */
 .cs2-hero .landing-visual {
-  --deck: 4.7rem;
-  --sky: 1.7rem;
+  --deck: 0rem;
+  --sky: 0rem;
   position: relative;
   isolation: isolate;
   width: 100%;
-  height: clamp(430px, 41vw, 640px);
+  height: clamp(420px, 39vw, 600px);
   user-select: none;
   color: var(--h-ink);
   font-size: 0.67rem;
@@ -394,44 +394,39 @@
 .cs2-hero .landing-visual::before {
   content: '';
   position: absolute;
-  inset: 0 0 var(--deck);
+  inset: 0;
   z-index: -2;
   background:
     linear-gradient(var(--h-grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--h-grid) 1px, transparent 1px);
   background-size: 60px 60px;
-  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 54%, #000 18%, transparent 80%);
-  mask-image: radial-gradient(ellipse 72% 70% at 50% 54%, #000 18%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 74% 72% at 50% 52%, #000 18%, transparent 80%);
+  mask-image: radial-gradient(ellipse 74% 72% at 50% 52%, #000 18%, transparent 80%);
 }
 .cs2-hero .landing-visual::after {
   content: '';
   position: absolute;
-  inset: 0 0 var(--deck);
+  inset: 0;
   z-index: -1;
-  background: radial-gradient(ellipse 50% 24% at 50% 77%, var(--h-floor), transparent 82%);
+  background: radial-gradient(ellipse 52% 24% at 50% 70%, var(--h-floor), transparent 82%);
 }
 .cs2-hero .landing-visual canvas,
 .cs2-hero .scene-poster {
   position: absolute;
-  inset: 0 0 var(--deck);
+  inset: 0;
   width: 100%;
-  height: calc(100% - var(--deck));
+  height: 100%;
 }
 .cs2-hero .landing-visual canvas {
-  top: var(--sky);
-  height: calc(100% - var(--sky) - var(--deck));
   touch-action: pan-y pinch-zoom;
   cursor: grab;
 }
 .cs2-hero .landing-visual canvas.turning {
   cursor: grabbing;
 }
-.cs2-hero .landing-visual :is(button, canvas, a):focus-visible {
+.cs2-hero .landing-visual :is(canvas, a):focus-visible {
   outline: 2px solid var(--h-accent);
   outline-offset: 3px;
-}
-.cs2-hero .landing-visual:not([data-view='model']) :is(.scene-controls, .scene-label) {
-  display: none;
 }
 .cs2-hero .landing-visual[data-view='model'] .scene-poster {
   display: none;
@@ -455,128 +450,6 @@
   margin-top: 0.8rem;
   text-align: center;
   color: var(--h-accent);
-}
-.cs2-hero .scene-label,
-.cs2-hero .scene-cameras,
-.cs2-hero .scene-caption,
-.cs2-hero .scene-bar,
-.cs2-hero .scene-description {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.cs2-hero .scene-label {
-  top: 0.1rem;
-  left: 0.1rem;
-  font-weight: 670;
-  pointer-events: none;
-}
-.cs2-hero .scene-label b {
-  font: 700 0.61rem/1.45 var(--mono);
-  color: var(--h-accent);
-  padding: 0.085rem 0.3rem;
-  background: color-mix(in srgb, var(--h-accent) 15%, transparent);
-  border: 1px solid color-mix(in srgb, var(--h-accent) 32%, transparent);
-  border-radius: 0.25rem;
-}
-.cs2-hero .scene-label span,
-.cs2-hero .scene-caption,
-.cs2-hero .scene-description {
-  color: var(--h-ink-3);
-  font-weight: 500;
-}
-.cs2-hero .scene-cameras {
-  top: 0;
-  right: 0;
-}
-.cs2-hero .scene-caption {
-  right: 0.1rem;
-  bottom: calc(var(--deck) + 0.3rem);
-  pointer-events: none;
-  font-size: 0.62rem;
-}
-.cs2-hero .scene-caption svg {
-  width: 0.95rem;
-  height: 0.95rem;
-}
-.cs2-hero .scene-controls button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.32rem;
-  min-height: 1.95rem;
-  min-width: 1.95rem;
-  padding: 0 0.75rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--h-ink-2);
-  font-size: 0.7rem;
-  font-weight: 650;
-  line-height: 1.1;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: color 0.2s ease, background-color 0.2s ease;
-}
-.cs2-hero .scene-cameras button {
-  padding: 0;
-  background: var(--h-soft);
-  border: 1px solid var(--h-line);
-}
-.cs2-hero .scene-controls button:hover {
-  color: var(--h-accent);
-  background: var(--h-soft-2);
-}
-.cs2-hero .scene-bar {
-  left: 50%;
-  bottom: 1.6rem;
-  transform: translateX(-50%);
-  gap: 0.2rem;
-  padding: 0.3rem;
-  white-space: nowrap;
-  background: var(--h-bar);
-  border: 1px solid var(--h-line);
-  border-radius: 0.9rem;
-  box-shadow: var(--h-bar-shadow);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-.cs2-hero .scene-bar::after {
-  content: '';
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--h-accent), var(--h-accent-2));
-  transform-origin: left;
-  transform: scaleX(var(--progress, 0));
-}
-.cs2-hero .scene-bar button span {
-  font: 500 0.56rem/1 var(--mono);
-  opacity: 0.7;
-}
-.cs2-hero .scene-controls button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--h-accent) 17%, transparent);
-  color: var(--h-accent);
-}
-.cs2-hero .scene-bar button[data-view='play'] {
-  background: var(--h-accent);
-  color: #fff;
-  padding: 0;
-}
-.cs2-hero .scene-bar button[data-view='play']:hover {
-  background: color-mix(in srgb, var(--h-accent) 88%, #fff);
-  color: #fff;
-}
-.cs2-hero .scene-description {
-  left: 0;
-  bottom: 0.15rem;
-  width: 100%;
-  justify-content: center;
-  font-size: 0.67rem;
 }
 /* Loading shimmer shown until the WebGL module paints its first frame */
 .cs2-hero .landing-visual.is-loading::after {
@@ -1183,7 +1056,7 @@ html.cs2-home-boot .cs2-home.is-in .landing-visual {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   }
   .cs2-hero .landing-visual {
-    height: clamp(400px, 46vw, 560px);
+    height: clamp(380px, 43vw, 540px);
   }
 }
 @media (max-width: 970px) {
@@ -1192,12 +1065,11 @@ html.cs2-home-boot .cs2-home.is-in .landing-visual {
   }
   .cs2-hero__inner {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.6rem;
-    padding-bottom: 3.4rem;
+    gap: 1.4rem;
+    padding-bottom: 3rem;
   }
   .cs2-hero .landing-visual {
-    height: clamp(360px, 62vw, 500px);
-    --sky: 2.3rem;
+    height: clamp(350px, 56vw, 470px);
   }
   .cs2-hero .landing-actions a {
     white-space: nowrap;
@@ -1227,18 +1099,7 @@ html.cs2-home-boot .cs2-home.is-in .landing-visual {
     font-size: 0.78rem;
   }
   .cs2-hero .landing-visual {
-    height: clamp(330px, 84vw, 440px);
-    --deck: 4.9rem;
-  }
-  .cs2-hero .scene-bar {
-    width: min(100%, 23rem);
-  }
-  .cs2-hero .scene-bar button[data-phase] {
-    flex: 1;
-    padding-inline: 0.25rem;
-  }
-  .cs2-hero .scene-caption {
-    display: none;
+    height: clamp(300px, 76vw, 400px);
   }
   .cs2-home .launch-list {
     grid-template-columns: minmax(0, 1fr);

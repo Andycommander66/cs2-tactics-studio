@@ -23,7 +23,6 @@ comments: false
 </div>
 <div class="landing-visual" data-diorama="../apps/cs2-tactics/diorama.js" role="region" aria-label="3D example of a B execute">
 <a class="scene-poster" href="cs2/tactics/?mode=strat&amp;map=de_dust2"><div class="cs2-hero-3d-media" aria-hidden="true"></div><span>Try the Dust II board →</span></a>
-<div class="scene-label"><b>3D</b> B site execute <span> / Demo</span></div>
 </div>
 </div>
 <div class="cs2-hero__ruler" aria-hidden="true"><div class="cs2-hero__marker"><span>X 0000 · Y 0000</span></div></div>

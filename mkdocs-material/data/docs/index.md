@@ -23,7 +23,6 @@ comments: false
 </div>
 <div class="landing-visual" data-diorama="apps/cs2-tactics/diorama.js" role="region" aria-label="3D 战术示意 · B 点快攻">
 <a class="scene-poster" href="cs2/tactics/?mode=strat&amp;map=de_dust2"><div class="cs2-hero-3d-media" aria-hidden="true"></div><span>体验 Dust II 战术板 →</span></a>
-<div class="scene-label"><b>3D</b> B 点快攻 <span> / 示意</span></div>
 </div>
 </div>
 <div class="cs2-hero__ruler" aria-hidden="true"><div class="cs2-hero__marker"><span>X 0000 · Y 0000</span></div></div>

@@ -1,14 +1,16 @@
 import {
+  AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
-  DoubleSide,
   CylinderGeometry,
+  DoubleSide,
   Euler,
   ExtrudeGeometry,
   Float32BufferAttribute,
+  Group,
   IcosahedronGeometry,
   Matrix4,
   Mesh,
@@ -17,6 +19,7 @@ import {
   PlaneGeometry,
   Quaternion,
   Shape,
+  SphereGeometry,
   Vector3,
 } from 'three';
 
@@ -29,28 +32,53 @@ class Model {
   private points: number[] = [];
   private colors: number[] = [];
 
-  part(source: BufferGeometry, position: Point, hex: number, rotation = new Quaternion()) {
+  part(source: BufferGeometry, position: Point, hex: number, rotation = new Quaternion(), shade = true) {
     const geo = source.index ? source.toNonIndexed() : source;
     geo.applyMatrix4(new Matrix4().makeRotationFromQuaternion(rotation));
     const vertices = geo.getAttribute('position');
     const tint = new Color(hex);
     for (let i = 0; i < vertices.count; i++) {
+      const vy = vertices.getY(i) + position[1];
       this.points.push(
         vertices.getX(i) + position[0],
-        vertices.getY(i) + position[1],
+        vy,
         vertices.getZ(i) + position[2],
       );
-      this.colors.push(tint.r, tint.g, tint.b);
+      let factor = 1;
+      if (shade && vy >= 0) {
+        factor = vy < 0.7 ? 0.88 + 0.12 * (vy / 0.7) : 1 + Math.min(0.06, (vy - 0.7) * 0.014);
+      }
+      this.colors.push(
+        Math.min(1, tint.r * factor),
+        Math.min(1, tint.g * factor),
+        Math.min(1, tint.b * factor),
+      );
     }
     geo.dispose();
     if (source !== geo) source.dispose();
   }
 
-  box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, angle = 0) {
-    this.part(new BoxGeometry(w, h, d), [x, y + h / 2, z], color, new Quaternion().setFromAxisAngle(up, angle));
+  box(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+    angle = 0,
+    shade = true,
+  ) {
+    this.part(
+      new BoxGeometry(w, h, d),
+      [x, y + h / 2, z],
+      color,
+      new Quaternion().setFromAxisAngle(up, angle),
+      shade,
+    );
   }
 
-  rod(start: Point, end: Point, r: number, hex: number, tip = r, sides = 8) {
+  rod(start: Point, end: Point, r: number, hex: number, tip = r, sides = 8, shade = true) {
     const dir = new Vector3(...end).sub(new Vector3(...start));
     const center = new Vector3(...start).addScaledVector(dir, 0.5);
     this.part(
@@ -58,15 +86,19 @@ class Model {
       center.toArray(),
       hex,
       new Quaternion().setFromUnitVectors(up, dir.normalize()),
+      shade,
     );
   }
 
-  mesh() {
+  mesh(transparent = false) {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(this.points, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
     geometry.computeVertexNormals();
-    const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true }));
+    const mesh = new Mesh(
+      geometry,
+      new MeshLambertMaterial({ vertexColors: true, transparent, opacity: 1, depthWrite: true }),
+    );
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   }
@@ -89,17 +121,27 @@ export function courtyard() {
   const box = m.box.bind(m);
   const rod = m.rod.bind(m);
 
-  // Layered plinth with a recessed rim and sandstone pavers.
-  box(0, -0.75, 0, 11.8, 0.25, 8.9, 0x393633);
-  box(0, -0.54, 0, 12, 0.09, 9.1, 0xae7044);
-  box(0, -0.46, 0, 12.1, 0.39, 9.2, 0xca9259);
-  box(0, -0.08, 0, 12.1, 0.055, 9.2, 0x967757);
+  // Layered plinth with a recessed rim and crisp unshaded sandstone pavers.
+  box(0, -0.75, 0, 11.8, 0.25, 8.9, 0x393633, 0, false);
+  box(0, -0.54, 0, 12, 0.09, 9.1, 0xae7044, 0, false);
+  box(0, -0.46, 0, 12.1, 0.39, 9.2, 0xca9259, 0, false);
+  box(0, -0.08, 0, 12.1, 0.055, 9.2, 0x967757, 0, false);
   const tiles = [0xead4ad, 0xe5cda9, 0xeedbb9, 0xe7cfab, 0xe8d1ae];
   for (let i = 0; i < 10; i++)
     for (let j = 0; j < 8; j++) {
-      box((i - 4.5) * 1.21, -0.03, (j - 3.5) * 1.15, 1.199, 0.03, 1.139, tiles[(i * 3 + j * j + i * j) % 5]);
+      box(
+        (i - 4.5) * 1.21,
+        -0.03,
+        (j - 3.5) * 1.15,
+        1.199,
+        0.03,
+        1.139,
+        tiles[(i * 3 + j * j + i * j) % 5],
+        0,
+        false,
+      );
     }
-  for (const i of [-5, -4, 4, 5]) box(i, -0.38, 4.605, 0.56, 0.2, 0.018, 0xa66b46);
+  for (const i of [-5, -4, 4, 5]) box(i, -0.38, 4.605, 0.56, 0.2, 0.018, 0xa66b46, 0, false);
 
   function house(x: number, z: number, w: number, d: number, h: number, color: number) {
     box(x, 0, z, w, h, d, color);
@@ -130,7 +172,10 @@ export function courtyard() {
       box(x, y, z + sign * edge * 0.75, size + 0.022, size + 0.028, 0.08, band);
       box(x, y + (sign + 1) * edge * 0.92, z, size + 0.028, 0.074, size + 0.028, pale);
     }
-    box(x, y + size * 0.5, z + edge + 0.014, size * 0.32, 0.15, 0.016, trim);
+    // Stencil plate and strap seam for crisp military-crate read.
+    box(x, y + size * 0.5, z + edge + 0.014, size * 0.34, 0.14, 0.016, trim);
+    box(x, y + size * 0.5, z + edge + 0.022, size * 0.22, 0.036, 0.01, color === teal ? deep : 0x7d4c2c);
+    box(x + edge + 0.014, y + size * 0.5, z, 0.016, 0.14, size * 0.28, trim);
   }
   function arch(x: number, z: number, w: number, h: number, r: number, color: number) {
     const spring = h - r - 0.44;
@@ -159,6 +204,15 @@ export function courtyard() {
         new Quaternion().setFromEuler(new Euler(0, 0, theta - Math.PI / 2)),
       );
     }
+    // Recessed dark tunnel backing and ajar wooden double-doors inside the arch.
+    box(x, 0, z - 0.2, w * 0.63, h * 0.87, 0.36, 0x201d1c, 0, false);
+    box(x, 0, z + 0.21, r * 2.02, 0.04, 0.54, 0x99795b, 0, false);
+    box(x - 0.64, 0.02, z + 0.06, 0.62, spring + 0.48, 0.08, 0x6f4a30, 0.24);
+    box(x - 0.64, 0.45, z + 0.11, 0.58, 0.06, 0.03, iron, 0.24);
+    box(x - 0.64, 1.15, z + 0.11, 0.58, 0.06, 0.03, iron, 0.24);
+    box(x + 0.66, 0.02, z + 0.03, 0.62, spring + 0.48, 0.08, 0x6a462c, -0.32);
+    box(x + 0.66, 0.45, z + 0.08, 0.58, 0.06, 0.03, iron, -0.32);
+    box(x + 0.66, 1.15, z + 0.08, 0.58, 0.06, 0.03, iron, -0.32);
   }
 
   // Rooftops, gateway and balcony along the far edge.
@@ -230,6 +284,16 @@ export function courtyard() {
   for (let i = 0; i < 5; i++) box(3.43 + i * 0.27, 0, 3.97, 0.275, (5 - i) * 0.15, 1.1, plaster);
   box(5.77, 0, 0.48, 0.47, 1.22, 4.41, brick);
   box(5.77, 1.22, 0.48, 0.56, 0.1, 4.48, trim);
+
+  // Low sandstone sandbag cover trim near the left tunnel entry corner.
+  for (const [bx, by, bz, bw, bh, bd, rot] of [
+    [-3.72, 0, 4.22, 0.62, 0.22, 0.34, 0.1],
+    [-3.12, 0, 4.28, 0.58, 0.22, 0.33, -0.08],
+    [-3.42, 0.21, 4.25, 0.56, 0.2, 0.3, 0.04],
+  ]) {
+    box(bx, by, bz, bw, bh, bd, 0xc39d6d, rot);
+  }
+
   for (const [x, y, z, s, c] of [
     [-1.53, 0, -0.58, 0.93, teal],
     [-1.58, 0.95, -0.53, 0.74, 0xc38a57],
@@ -244,15 +308,27 @@ export function courtyard() {
   ])
     crate(x, y, z, s, c);
 
-  // Site paint, stylised B and corner brackets.
+  // Site paint, stylised B and corner brackets (flat/unshaded for legibility).
   for (const u of [-1, 1])
     for (const v of [-1, 1]) {
-      box(1.7 + u * 1.32, 0.006, 0.13 + v * 1.37, 0.69, 0.013, 0.075, paint);
-      box(1.7 + u * 1.63, 0.006, 0.13 + v * 1.06, 0.075, 0.013, 0.69, paint);
+      box(1.7 + u * 1.32, 0.006, 0.13 + v * 1.37, 0.69, 0.013, 0.075, paint, 0, false);
+      box(1.7 + u * 1.63, 0.006, 0.13 + v * 1.06, 0.075, 0.013, 0.69, paint, 0, false);
     }
-  box(1.38, 0.013, 0.08, 0.19, 0.018, 1.31, paint);
-  for (const z of [-0.49, 0.08, 0.65]) box(1.7, 0.013, z, 0.73, 0.018, 0.16, paint);
-  for (const z of [-0.21, 0.36]) box(2.04, 0.013, z, 0.17, 0.018, 0.46, paint);
+  box(1.38, 0.013, 0.08, 0.19, 0.018, 1.31, paint, 0, false);
+  for (const z of [-0.49, 0.08, 0.65]) box(1.7, 0.013, z, 0.73, 0.018, 0.16, paint, 0, false);
+  for (const z of [-0.21, 0.36]) box(2.04, 0.013, z, 0.17, 0.018, 0.46, paint, 0, false);
+
+  // Wrought-iron wall lantern brackets (bulbs live in `extras` for night-mode glow).
+  const lanternCoords: Point[] = [
+    [-3.95, 1.56, -0.78],
+    [1.28, 1.68, -3.52],
+    [4.32, 1.64, -2.47],
+  ];
+  for (const [lx, ly, lz] of lanternCoords) {
+    box(lx, ly + 0.06, lz - 0.06, 0.06, 0.06, 0.16, iron);
+    box(lx, ly - 0.14, lz + 0.02, 0.14, 0.04, 0.14, iron);
+    box(lx, ly + 0.08, lz + 0.02, 0.16, 0.045, 0.16, iron);
+  }
 
   // Palm fronds are pleated triangles with a raised central rib.
   function palm(x: number, z: number, height: number) {
@@ -285,31 +361,97 @@ export function courtyard() {
   }
   palm(5.29, -0.18, 3.05);
   palm(-5.58, -0.45, 2.64);
-  const set = m.mesh();
-  set.material.side = DoubleSide; // Fronds are visible from both sides.
-  return set;
+  const mesh = m.mesh();
+  mesh.material.side = DoubleSide; // Fronds are visible from both sides.
+
+  // Dynamic lantern bulb + soft warm halo (stronger in slate/night theme).
+  const extras = new Group();
+  const bulbGeo = new SphereGeometry(0.068, 10, 8);
+  const haloGeo = new SphereGeometry(0.28, 12, 8);
+  const bulbMat = new MeshBasicMaterial({ color: 0xffdf99 });
+  const haloMat = new MeshBasicMaterial({
+    color: 0xffa852,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  for (const [lx, ly, lz] of lanternCoords) {
+    const bulb = new Mesh(bulbGeo, bulbMat);
+    bulb.position.set(lx, ly - 0.02, lz + 0.02);
+    const halo = new Mesh(haloGeo, haloMat);
+    halo.position.copy(bulb.position);
+    extras.add(bulb, halo);
+  }
+
+  return {
+    mesh,
+    extras,
+    setNight(night: boolean) {
+      bulbMat.color.set(night ? 0xffe49e : 0xfff3d1);
+      haloMat.opacity = night ? 0.56 : 0.12;
+    },
+  };
 }
 
-export function player(attacking: boolean) {
+export function player(attacking: boolean, hasBomb = false) {
   const m = new Model();
-  const suit = attacking ? 0xff652c : 0x188cff;
-  const dark = attacking ? 0x9d3214 : 0x164a99;
+  const suit = attacking ? 0xff6a2b : 0x1b88f5;
+  const dark = attacking ? 0x8e2d14 : 0x143e7d;
+  const trimTone = attacking ? 0xffa459 : 0x5cc5ff;
+
+  // Base puck + directional front chevron pointing toward -z (aiming axis).
   m.part(
     new CircleGeometry(0.34, 24),
     [0, 0.025, 0],
     dark,
     new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0)),
+    false,
   );
-  m.rod([0, 0.03, 0], [0, 0.12, 0], 0.31, suit, 0.29, 16);
+  m.rod([0, 0.03, 0], [0, 0.12, 0], 0.31, suit, 0.29, 16, false);
+  const chevron = new Shape();
+  chevron.moveTo(0, -0.45);
+  chevron.lineTo(0.11, -0.29);
+  chevron.lineTo(-0.11, -0.29);
+  chevron.closePath();
+  m.part(
+    new ExtrudeGeometry(chevron, { depth: 0.024, bevelEnabled: false }),
+    [0, 0.038, 0],
+    trimTone,
+    new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0)),
+    false,
+  );
+
+  // Legs, tactical torso, shoulder rig, helmet / visor.
   for (const side of [-1, 1]) m.rod([side * 0.13, 0.09, 0], [side * 0.1, 0.32, 0], 0.074, deep, 0.1);
-  m.rod([0, 0.29, 0], [0, 0.6, 0], 0.16, suit, 0.22);
-  m.box(0, 0.31, 0.168, 0.26, 0.27, 0.11, dark);
+  m.rod([0, 0.29, 0], [0, 0.6, 0], 0.165, suit, 0.225);
+  m.box(0, 0.31, 0.165, 0.27, 0.27, 0.12, dark);
   m.rod([0, 0.59, 0], [0, 0.78, 0], 0.18, 0x243141, 0.19);
-  m.part(new IcosahedronGeometry(0.203, 1).scale(1, 0.68, 1), [0, 0.78, 0], suit);
+  m.part(new IcosahedronGeometry(0.205, 1).scale(1, 0.69, 1), [0, 0.78, 0], suit);
+  // Subtle visor / bandana facing forward (-z).
+  m.box(0, 0.68, -0.175, 0.24, 0.072, 0.06, attacking ? dark : 0x10283d);
+  if (!attacking) m.box(0, 0.7, -0.202, 0.19, 0.032, 0.018, trimTone);
+
+  // Arms and distinct weapon silhouettes (AK wood stock vs M4 suppressed matte).
   for (const side of [-1, 1]) m.rod([side * 0.17, 0.54, 0], [side * 0.1, 0.43, -0.22], 0.085, suit, 0.069);
-  m.box(0, 0.44, -0.24, 0.094, 0.083, 0.46, iron);
-  const mesh = m.mesh();
-  return mesh;
+  if (attacking) {
+    m.box(0, 0.44, -0.14, 0.08, 0.085, 0.24, 0x8b4a26);
+    m.box(0, 0.45, -0.34, 0.068, 0.068, 0.34, 0x2e2e2c);
+    m.box(0, 0.36, -0.26, 0.044, 0.1, 0.06, 0x4b3526);
+  } else {
+    m.box(0, 0.44, -0.27, 0.08, 0.08, 0.48, 0x2c3238);
+    m.box(0, 0.51, -0.22, 0.048, 0.038, 0.12, trimTone);
+    m.rod([0, 0.48, -0.5], [0, 0.48, -0.63], 0.025, 0x1d2226, 0.025, 8);
+  }
+
+  // Optional C4 bomb pack strapped to carrier's back (+z).
+  if (hasBomb) {
+    m.box(0, 0.35, 0.245, 0.21, 0.15, 0.09, 0xc8a468);
+    m.box(0, 0.415, 0.292, 0.11, 0.04, 0.015, 0x262626);
+    m.box(0.06, 0.455, 0.292, 0.032, 0.032, 0.018, 0xff3b2f, 0, false);
+  }
+
+  return m.mesh(true);
 }
 
 // A single, soft contact layer keeps buildings and cover grounded even where
@@ -328,12 +470,14 @@ export function contactShadow() {
     for (const [x, z, w, d] of [
       [-4.66, -2.64, 2.74, 3.58],
       [-2.43, -3.61, 1.78, 1.8],
+      [0.02, -4.02, 3.18, 0.9],
       [3.1, -3.56, 3.2, 2.04],
       [5.27, -3.15, 1.38, 2.81],
       [-5.72, 1.17, 0.46, 3.8],
       [-4.72, 0.3, 1.7, 1.8],
       [-2.32, 0.18, 0.51, 3.72],
       [1.47, 3.98, 3.61, 1.14],
+      [-3.42, 4.24, 1.25, 0.5],
       [5.77, 0.48, 0.47, 4.41],
       [-1.13, -0.62, 1.74, 1],
       [3.91, -1.16, 1.95, 0.99],

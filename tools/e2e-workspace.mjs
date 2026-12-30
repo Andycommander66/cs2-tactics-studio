@@ -69,40 +69,24 @@ try {
     await by('mode-notes-tab').waitFor();
   };
 
-  // Verify a real change to the rendered canvas, even with intro motion off.
+  // Verify zero overlay buttons and a real interactive/looping 3D canvas.
+  const overlaySelector = '.scene-controls, .scene-label, .scene-cameras, .scene-bar, .scene-caption, .scene-description';
   await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.goto('/');
   const hero = p.locator('.landing-visual[data-view=model]');
   const canvas = hero.locator('canvas');
-  const play = hero.locator('[data-view=play]');
   await canvas.waitFor();
+  assert.equal(await p.locator(overlaySelector).count(), 0, 'Unexpected 3D overlay controls remained on /');
   const paths = () => p.locator('.md-tabs__link').evaluateAll((links) => links.map((a) => a.pathname));
   assert.deepEqual(await paths(), ['/', '/cs2/', '/cs2/tactics/', '/tag/', '/api/']);
   const initialImage = await canvas.screenshot();
-  await hero.locator('[data-view=above]').click();
-  assert(!initialImage.equals(await canvas.screenshot()), 'Top view did not change the camera');
-  await hero.locator('[data-view=reset]').click();
   const bounds = await canvas.boundingBox();
-  await p.mouse.move(bounds.x + 140, bounds.y + 135);
+  await p.mouse.move(bounds.x + bounds.width * 0.4, bounds.y + bounds.height * 0.45);
   await p.mouse.down();
-  await p.mouse.move(bounds.x + 230, bounds.y + 180, { steps: 4 });
+  await p.mouse.move(bounds.x + bounds.width * 0.62, bounds.y + bounds.height * 0.58, { steps: 5 });
   await p.mouse.up();
   assert(!initialImage.equals(await canvas.screenshot()), 'Dragging did not rotate the model');
   await canvas.press('Home');
-  await canvas.press('Space');
-  await p.waitForFunction(() => {
-    const percent = parseFloat(document.querySelector('.landing-visual').style.getPropertyValue('--progress'));
-    return percent > 0 && percent < 20;
-  });
-  assert.equal(await play.getAttribute('aria-pressed'), 'true');
-  await play.click();
-  assert.equal(await play.getAttribute('aria-pressed'), 'false');
-  for (const [i, cue] of ['封住拱门', '高闪', '两路进点'].entries()) {
-    const phase = hero.locator('[data-phase="' + i + '"]');
-    await phase.click();
-    assert.equal(await phase.getAttribute('aria-pressed'), 'true');
-    assert((await hero.locator('.scene-description').textContent()).includes(cue));
-  }
   for (const width of [1152, 1024, 700, 390, 320]) {
     await p.setViewportSize({ width, height: 844 });
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Overflow at ' + width);
@@ -128,10 +112,28 @@ try {
   await checkDrawer('/');
   await p.goto('/en/');
   await canvas.waitFor();
+  assert.equal(await p.locator(overlaySelector).count(), 0, 'Unexpected 3D overlay controls remained on /en/');
   assert.deepEqual(await paths(), ['/en/', '/en/cs2/', '/en/cs2/tactics/', '/en/tag/', '/en/api/']);
-  await hero.getByRole('button', { name: /Entry/ }).click();
-  assert.match(await hero.locator('.scene-description').textContent(), /flank/);
   await checkDrawer('/en/');
+  // Verify continuous auto-looping animation stays active even after dragging.
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await p.goto('/');
+  await canvas.waitFor();
+  const loopShotA = await canvas.screenshot();
+  await p.waitForTimeout(750);
+  const loopShotB = await canvas.screenshot();
+  assert(!loopShotA.equals(loopShotB), '3D loop did not animate automatically');
+  const lb = await canvas.boundingBox();
+  await p.mouse.move(lb.x + lb.width * 0.45, lb.y + lb.height * 0.5);
+  await p.mouse.down();
+  await p.mouse.move(lb.x + lb.width * 0.58, lb.y + lb.height * 0.46, { steps: 4 });
+  await p.mouse.up();
+  await p.waitForTimeout(450);
+  const afterDragA = await canvas.screenshot();
+  await p.waitForTimeout(650);
+  const afterDragB = await canvas.screenshot();
+  assert(!afterDragA.equals(afterDragB), '3D loop stopped after dragging');
   await p.addInitScript(() => {
     if (location.search !== '?no-webgl') return;
     const get = HTMLCanvasElement.prototype.getContext;
@@ -143,12 +145,12 @@ try {
   const poster = p.locator('.landing-visual[data-view=poster] .scene-poster');
   await poster.waitFor();
   assert.match(await poster.getAttribute('href'), /mode=strat&map=de_dust2/);
-  assert.equal(await p.locator('.scene-controls').count(), 0);
-  console.log('Five distinct links, interactive 3D, mobile layout, English and WebGL fallback passed');
+  assert.equal(await p.locator(overlaySelector).count(), 0);
+  console.log('Five distinct links, clean looping 3D, mobile layout, English and WebGL fallback passed');
 
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.emulateMedia({ reducedMotion: 'no-preference' });
-  await open('.studio-landing a[href*="tool=guide"]');
+  await open('.cs2-home a[href*="tool=guide"]');
   assert(
     await p.evaluate(
       () => !performance.getEntriesByType('resource').some((r) => /\/(diorama\.js|scene-core-)/.test(r.name)),
