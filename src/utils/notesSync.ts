@@ -578,8 +578,10 @@ export async function loadAllNotes() {
     }
   }
 
+  // Legacy manifests and drafts can omit timestamps. Keep them after dated
+  // notes, with a stable order independent of the raw file fetch order.
   const notes = Array.from(bySlug.values()).sort((a, b) =>
-    b.updatedAt.localeCompare(a.updatedAt)
+    String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || a.slug.localeCompare(b.slug)
   );
   return {
     notes: notes.filter(n => n.source !== 'builtin' || !removed.has(n.slug)),

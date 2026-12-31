@@ -49,6 +49,18 @@ describe('Note removal respects origin', () => {
     expect(readLocalNotes()[0].content).toContain('Dust II');
     expect(request).not.toHaveBeenCalled();
   });
+  it('keeps undated legacy notes readable and sorts them after dated notes', async () => {
+    request.mockImplementation(async input => {
+      if (String(input).includes('manifest')) return Response.json([
+        { slug: 'mirage', title: 'Mirage' }, builtin, { slug: 'ancient', title: 'Ancient' },
+      ]);
+      if (String(input).includes('capabilities')) return Response.json({ syncApi: false });
+      return new Response('# Legacy');
+    });
+    const { notes } = await loadAllNotes();
+    expect(notes.map(note => note.slug)).toEqual(['dust2', 'ancient', 'mirage']);
+    expect(notes[1].content).toBe('# Legacy');
+  });
   it('removes and restores a static map without deleting site data', async () => {
     request.mockImplementation(async input => {
       if (String(input).includes('manifest')) return Response.json([builtin]);
