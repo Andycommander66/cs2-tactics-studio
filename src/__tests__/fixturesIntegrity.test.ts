@@ -8,6 +8,7 @@ import { CS_MAPS, MAP_LIST } from '../data/maps';
 import { PRO_LINEUPS } from '../data/proLineups';
 import { BUILTIN_STRATS } from '../store/useStudioStore';
 import { worldToRadar } from '../engine/CoordMapper';
+import { formatCalloutText, layoutCalloutLabels } from '../engine/ReplayRenderer';
 import type { ReplayDemo } from '../types/replay';
 
 describe('Static Fixtures, 9 Maps, PNG Assets, 9 Strats & 36+ Pro Lineups Integrity', () => {
@@ -217,7 +218,7 @@ describe('Static Fixtures, 9 Maps, PNG Assets, 9 Strats & 36+ Pro Lineups Integr
     }
   });
 
-  it('verifies every callout across all 9 maps lands on or adjacent to official playable radar geometry', () => {
+  it('verifies every callout across all 9 maps lands directly on official playable radar geometry', () => {
     const mapsDir = path.resolve('public/maps');
     const radarCache = new Map<string, ReturnType<typeof PNG.sync.read>>();
     const loadRadar = (rel: string) => {
@@ -228,25 +229,83 @@ describe('Static Fixtures, 9 Maps, PNG Assets, 9 Strats & 36+ Pro Lineups Integr
       return radarCache.get(rel)!;
     };
 
+    const validKinds = new Set(['spawn', 'site', 'major', 'minor']);
     for (const m of MAP_LIST) {
       const upper = loadRadar(m.officialRadar);
       const lower = m.hasLower && m.officialLowerRadar ? loadRadar(m.officialLowerRadar) : upper;
+      const seenIds = new Set<string>();
 
       for (const c of m.callouts) {
+        expect(seenIds.has(c.id), `${m.id} duplicate callout id: ${c.id}`).toBe(false);
+        seenIds.add(c.id);
+        expect(c.zh.trim().length, `${m.id}:${c.id} empty zh`).toBeGreaterThan(0);
+        expect(c.en.trim().length, `${m.id}:${c.id} empty en`).toBeGreaterThan(0);
+        expect(validKinds.has(c.kind || 'major'), `${m.id}:${c.id} invalid kind`).toBe(true);
+
         const img = c.floor === 'lower' ? lower : upper;
         const cx = Math.round(c.rx);
         const cy = Math.round(c.ry);
-        let hits = 0;
-        for (let dy = -24; dy <= 24; dy++) {
-          const y = cy + dy;
-          if (y < 0 || y >= img.height) continue;
-          for (let dx = -24; dx <= 24; dx++) {
-            const x = cx + dx;
-            if (x < 0 || x >= img.width || dx * dx + dy * dy > 24 * 24) continue;
-            if (img.data[(y * img.width + x) * 4 + 3] >= 40) hits++;
+        expect(cx >= 0 && cx < img.width && cy >= 0 && cy < img.height, `${m.id}:${c.id} out of bounds`).toBe(true);
+        const alpha = img.data[(cy * img.width + cx) * 4 + 3];
+        expect(alpha, `${m.id}:${c.id} (${c.rx}, ${c.ry}) direct pixel off playable floor`).toBeGreaterThanOrEqual(40);
+      }
+      expect(seenIds.has('t_spawn'), `${m.id} missing t_spawn`).toBe(true);
+      expect(seenIds.has('ct_spawn'), `${m.id} missing ct_spawn`).toBe(true);
+    }
+  });
+
+  it('includes iconic 说书人NANDE callouts and renders zero overlapping labels across zoom levels', () => {
+    const required: Record<string, string[]> = {
+      de_mirage: ['沙发贴墙/玩机器', '三明治', 'Ropz', '匪跳', '警亭', '黑屋', '狗洞'],
+      de_dust2: ['L位/右八十', 'Goose/狙位', '狗洞', '后花园', '脚手架', '黄车'],
+      de_inferno: ['讲台/神父位', '石板', '草车', '马棚', '黄墙', '棺材'],
+      de_anubis: ['一柱/Yekindar', '凹槽/Jame', '爆头位/Niko', '断桥/缺口', '加勒比'],
+      de_ancient: ['甜甜圈', '猎豹房', '阳光房', '底线', '一道凹槽'],
+      de_train: ['奥拉夫', '红楼梯', '绿通', '老三楼下', '一道/油罐车'],
+      de_nuke: ['控制室/玻璃房', '水箱/山上', '组合箱/glaive', '单门/死门', '双门/活门'],
+    };
+
+    for (const [mapId, names] of Object.entries(required)) {
+      const m = CS_MAPS[mapId as keyof typeof CS_MAPS];
+      const zhSet = new Set(m.callouts.map((c) => c.zh));
+      for (const name of names) {
+        expect(zhSet.has(name), `${mapId} missing callout ${name}`).toBe(true);
+      }
+    }
+
+    expect(formatCalloutText({ id: 'goose', en: 'Goose', zh: 'Goose/狙位', rx: 0, ry: 0, kind: 'minor' }, 'bilingual')).toBe('Goose · 狙位');
+    expect(formatCalloutText({ id: 'vip', en: 'VIP', zh: 'VIP', rx: 0, ry: 0, kind: 'major' }, 'bilingual')).toBe('VIP');
+    expect(formatCalloutText({ id: 't_spawn', en: 'T Spawn', zh: 'T/匪家', rx: 0, ry: 0, kind: 'spawn' }, 'bilingual')).toBe('T Spawn · 匪家');
+
+    for (const m of MAP_LIST) {
+      const floors = m.hasLower ? (['upper', 'lower'] as const) : (['upper'] as const);
+      for (const floor of floors) {
+        for (const lang of ['zh', 'bilingual'] as const) {
+          for (const zoom of [1.0, 1.6, 2.8]) {
+            const labels = layoutCalloutLabels(m.callouts, {
+              hasLower: m.hasLower,
+              floorMode: m.hasLower ? 'split' : 'upper',
+              panelFloor: floor,
+              calloutLang: lang,
+              zoom,
+            });
+            for (let i = 0; i < labels.length; i++) {
+              for (let j = i + 1; j < labels.length; j++) {
+                const a = labels[i];
+                const b = labels[j];
+                const overlaps =
+                  a.boxX < b.boxX + b.boxW &&
+                  a.boxX + a.boxW > b.boxX &&
+                  a.boxY < b.boxY + b.boxH &&
+                  a.boxY + a.boxH > b.boxY;
+                expect(
+                  overlaps,
+                  `${m.id}[${floor}] ${lang} z=${zoom}: overlap between "${a.text}" and "${b.text}"`
+                ).toBe(false);
+              }
+            }
           }
         }
-        expect(hits, `${m.id}:${c.id} (${c.rx}, ${c.ry}) outside playable geometry`).toBeGreaterThan(0);
       }
     }
   });

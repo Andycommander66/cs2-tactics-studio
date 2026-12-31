@@ -4,6 +4,7 @@ import type {
   CalloutLang,
   CsMapMeta,
   HeatmapMode,
+  MapCallout,
   MapRenderStyle,
   NukeFloorMode,
 } from '../types/map';
@@ -53,6 +54,200 @@ export interface RenderOptions {
   showUtilities: boolean;
   showNames: boolean;
   followPlayerId: number | null;
+  cameraZoom?: number;
+  hoverStagePos?: [number, number] | null;
+}
+
+export interface PlacedCalloutLabel {
+  callout: MapCallout;
+  text: string;
+  x: number;
+  y: number;
+  boxX: number;
+  boxY: number;
+  boxW: number;
+  boxH: number;
+  fontSize: number;
+  alpha: number;
+  u: number;
+  nudged: boolean;
+  isSite: boolean;
+  isTSpawn: boolean;
+  isCTSpawn: boolean;
+  isMinor: boolean;
+  isHovered: boolean;
+}
+
+export function formatCalloutText(c: MapCallout, lang: CalloutLang): string {
+  if (lang === 'off') return '';
+  if (lang === 'zh') return c.zh;
+  if (lang === 'en') return c.en;
+
+  if (c.id === 't_spawn') return 'T Spawn · 匪家';
+  if (c.id === 'ct_spawn') return 'CT Spawn · 警家';
+  if (c.zh.trim().toLowerCase() === c.en.trim().toLowerCase()) return c.zh;
+
+  if (c.zh.includes('/')) {
+    const parts = c.zh.split('/').map((s) => s.trim()).filter(Boolean);
+    const hasEnMatch = parts.some((p) => p.toLowerCase() === c.en.trim().toLowerCase());
+    if (hasEnMatch) {
+      return parts.join(' · ');
+    }
+  }
+
+  return c.kind === 'minor' ? `${c.zh} · ${c.en}` : `${c.en} · ${c.zh}`;
+}
+
+function estimateLabelWidth(text: string, fontSize: number): number {
+  let width = 0;
+  for (const ch of text) {
+    width += ch.charCodeAt(0) > 127 ? fontSize * 1.02 : fontSize * 0.62;
+  }
+  return width;
+}
+
+export function layoutCalloutLabels(
+  callouts: MapCallout[],
+  opts: {
+    hasLower?: boolean;
+    floorMode: NukeFloorMode;
+    panelFloor: 'upper' | 'lower';
+    calloutLang: CalloutLang;
+    zoom?: number;
+    hoverLocalPos?: [number, number] | null;
+    measureWidth?: (text: string, fontSize: number, bold: boolean) => number;
+  }
+): PlacedCalloutLabel[] {
+  const { hasLower, floorMode, panelFloor, calloutLang, hoverLocalPos, measureWidth } = opts;
+  if (calloutLang === 'off') return [];
+
+  const zoom = Math.max(0.65, opts.zoom ?? 1);
+  const u = 1 / Math.pow(zoom, 0.72);
+  const minorAlpha = zoom >= 1.28 ? Math.min(1, (zoom - 1.25) / 0.28) : 0;
+
+  const eligible: MapCallout[] = [];
+  for (const c of callouts) {
+    if (hasLower && floorMode !== 'overlay' && c.floor && c.floor !== panelFloor) continue;
+    if (hasLower && floorMode === 'overlay' && c.floor === 'lower' && c.kind !== 'site') continue;
+    eligible.push(c);
+  }
+
+  let hoveredMinorId: string | null = null;
+  if (hoverLocalPos) {
+    let bestDist = 38;
+    for (const c of eligible) {
+      if (c.kind !== 'minor') continue;
+      const d = Math.hypot(c.rx - hoverLocalPos[0], c.ry - hoverLocalPos[1]);
+      if (d <= bestDist) {
+        bestDist = d;
+        hoveredMinorId = c.id;
+      }
+    }
+  }
+
+  const ordered = [...eligible].sort((a, b) => {
+    const prio = (c: MapCallout): number => {
+      if (c.kind === 'site' || c.kind === 'spawn') return 0;
+      if (c.id === hoveredMinorId) return 1;
+      if (c.kind === 'major' || !c.kind) return 2;
+      return 3;
+    };
+    return prio(a) - prio(b);
+  });
+
+  const placed: PlacedCalloutLabel[] = [];
+  const placedBoxes: [number, number, number, number][] = [];
+  const pad = 2.5 * u;
+  const offsets: [number, number][] = [
+    [0, 0],
+    [0, -11 * u],
+    [0, 11 * u],
+    [12 * u, 0],
+    [-12 * u, 0],
+  ];
+  const siteOffsets: [number, number][] = [
+    [0, 0],
+    [0, -14 * u],
+    [0, 14 * u],
+    [0, -24 * u],
+    [0, 24 * u],
+  ];
+
+  const overlaps = (bx: number, by: number, bw: number, bh: number): boolean => {
+    for (const [x1, y1, x2, y2] of placedBoxes) {
+      if (bx - pad < x2 && bx + bw + pad > x1 && by - pad < y2 && by + bh + pad > y1) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (const c of ordered) {
+    const isSite = c.kind === 'site';
+    const isSpawn = c.kind === 'spawn';
+    const isMinor = c.kind === 'minor';
+    const isHovered = c.id === hoveredMinorId;
+    const isTSpawn = isSpawn && (c.id === 't_spawn' || c.en.toLowerCase().startsWith('t '));
+    const isCTSpawn = isSpawn && !isTSpawn;
+
+    if (isMinor && !isHovered && minorAlpha <= 0) continue;
+
+    const text = formatCalloutText(c, calloutLang);
+    if (!text) continue;
+
+    const baseFont = isSite ? 12.2 : isSpawn ? 11.2 : isMinor ? 9.6 : 10.6;
+    const fontSize = baseFont * u;
+    const textW = measureWidth
+      ? measureWidth(text, fontSize, isSite || isSpawn)
+      : estimateLabelWidth(text, fontSize);
+    const padX = (isMinor ? 4.5 : 5.5) * u;
+    const boxW = textW + padX * 2;
+    const boxH = (isSite ? 17.5 : isMinor ? 14 : 16) * u;
+
+    const candidateOffsets = isSite || isSpawn ? siteOffsets : offsets;
+    let chosen: [number, number] | null = null;
+    for (const [ox, oy] of candidateOffsets) {
+      const bx = c.rx + ox - boxW / 2;
+      const by = c.ry + oy - boxH / 2;
+      if (!overlaps(bx, by, boxW, boxH)) {
+        chosen = [ox, oy];
+        break;
+      }
+    }
+
+    if (!chosen) {
+      if (isSite || isSpawn) chosen = [0, 0];
+      else continue;
+    }
+
+    const x = c.rx + chosen[0];
+    const y = c.ry + chosen[1];
+    const boxX = x - boxW / 2;
+    const boxY = y - boxH / 2;
+    placedBoxes.push([boxX, boxY, boxX + boxW, boxY + boxH]);
+
+    placed.push({
+      callout: c,
+      text,
+      x,
+      y,
+      boxX,
+      boxY,
+      boxW,
+      boxH,
+      fontSize,
+      alpha: isMinor && !isHovered ? minorAlpha : 1,
+      u,
+      nudged: Math.hypot(chosen[0], chosen[1]) > 3 * u,
+      isSite,
+      isTSpawn,
+      isCTSpawn,
+      isMinor,
+      isHovered,
+    });
+  }
+
+  return placed;
 }
 
 export interface InterpolatedPlayer {
@@ -427,73 +622,113 @@ export function drawMapBase(
       }
     }
 
-    // Callout labels with recessed dark glass tag + hairline top highlight
+    // Zoom-aware, counter-scaled, collision-culled callout labels
     if (calloutLang !== 'off') {
+      const hoverLocalPos: [number, number] | null = opts.hoverStagePos
+        ? [opts.hoverStagePos[0] - panel.offsetX, opts.hoverStagePos[1] - panel.offsetY]
+        : null;
+      const inPanel =
+        hoverLocalPos &&
+        hoverLocalPos[0] >= 0 &&
+        hoverLocalPos[0] <= panel.size &&
+        hoverLocalPos[1] >= 0 &&
+        hoverLocalPos[1] <= panel.size
+          ? hoverLocalPos
+          : null;
+
       ctx.save();
+      const labels = layoutCalloutLabels(map.callouts, {
+        hasLower: map.hasLower,
+        floorMode,
+        panelFloor: panel.floor,
+        calloutLang,
+        zoom: opts.cameraZoom ?? 1,
+        hoverLocalPos: inPanel,
+        measureWidth: (text, fontSize, bold) => {
+          ctx.font = `${bold ? 700 : 600} ${fontSize.toFixed(2)}px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif`;
+          return ctx.measureText(text).width;
+        },
+      });
+
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      for (const c of map.callouts) {
-        if (map.hasLower && floorMode !== 'overlay' && c.floor && c.floor !== panel.floor) {
-          continue;
+
+      for (const lbl of labels) {
+        const { callout: c, u } = lbl;
+        ctx.save();
+        ctx.globalAlpha = lbl.alpha;
+
+        // Subtle anchor dot + leader line for micro-callouts or nudged labels
+        if (lbl.isMinor || lbl.nudged) {
+          if (lbl.nudged) {
+            ctx.strokeStyle = lbl.isHovered
+              ? 'rgba(251, 191, 36, 0.72)'
+              : 'rgba(148, 163, 184, 0.45)';
+            ctx.lineWidth = Math.max(0.6, 0.9 * u);
+            ctx.beginPath();
+            ctx.moveTo(c.rx, c.ry);
+            ctx.lineTo(lbl.x, lbl.y);
+            ctx.stroke();
+          }
+          ctx.fillStyle = lbl.isHovered
+            ? '#FBBF24'
+            : lbl.isSite
+              ? '#FB923C'
+              : 'rgba(203, 213, 225, 0.85)';
+          ctx.beginPath();
+          ctx.arc(c.rx, c.ry, 1.8 * u, 0, Math.PI * 2);
+          ctx.fill();
         }
-        if (map.hasLower && floorMode === 'overlay' && c.floor === 'lower' && c.kind !== 'site') {
-          continue;
-        }
-        let text = '';
-        if (calloutLang === 'en') text = c.en;
-        else if (calloutLang === 'zh') text = c.zh;
-        else text = `${c.en} · ${c.zh}`;
 
-        const isSite = c.kind === 'site';
-        const isSpawn = c.kind === 'spawn';
-        const isTSpawn =
-          isSpawn && (c.id === 't_spawn' || c.en.toLowerCase().startsWith('t '));
-        const isCTSpawn = isSpawn && !isTSpawn;
-
-        ctx.font = isSite
-          ? '700 12.5px "Inter", sans-serif'
-          : '600 10.5px "Inter", sans-serif';
-        const metrics = ctx.measureText(text);
-        const padX = 5.5;
-        const boxW = metrics.width + padX * 2;
-        const boxH = 16;
-        const bx = c.rx - boxW / 2;
-        const by = c.ry - boxH / 2;
-
+        const r = 3 * u;
         // Drop shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
         ctx.beginPath();
-        ctx.roundRect(bx + 1, by + 1.5, boxW, boxH, 3);
+        ctx.roundRect(lbl.boxX + 0.9 * u, lbl.boxY + 1.3 * u, lbl.boxW, lbl.boxH, r);
         ctx.fill();
 
-        ctx.fillStyle = isSite
-          ? 'rgba(56, 18, 14, 0.90)'
-          : isTSpawn
-            ? 'rgba(48, 32, 6, 0.90)'
-            : isCTSpawn
-              ? 'rgba(12, 30, 56, 0.90)'
-              : 'rgba(13, 18, 26, 0.84)';
-        ctx.strokeStyle = isSite
-          ? 'rgba(249, 115, 22, 0.78)'
-          : isTSpawn
-            ? 'rgba(240, 178, 50, 0.78)'
-            : isCTSpawn
-              ? 'rgba(77, 166, 255, 0.68)'
-              : 'rgba(65, 84, 112, 0.55)';
-        ctx.lineWidth = 1;
+        ctx.fillStyle = lbl.isSite
+          ? 'rgba(56, 18, 14, 0.92)'
+          : lbl.isTSpawn
+            ? 'rgba(48, 32, 6, 0.92)'
+            : lbl.isCTSpawn
+              ? 'rgba(12, 30, 56, 0.92)'
+              : lbl.isHovered
+                ? 'rgba(30, 41, 59, 0.95)'
+                : lbl.isMinor
+                  ? 'rgba(11, 16, 23, 0.80)'
+                  : 'rgba(13, 18, 26, 0.86)';
+        ctx.strokeStyle = lbl.isSite
+          ? 'rgba(249, 115, 22, 0.80)'
+          : lbl.isTSpawn
+            ? 'rgba(240, 178, 50, 0.80)'
+            : lbl.isCTSpawn
+              ? 'rgba(77, 166, 255, 0.72)'
+              : lbl.isHovered
+                ? 'rgba(251, 191, 36, 0.85)'
+                : lbl.isMinor
+                  ? 'rgba(71, 90, 118, 0.46)'
+                  : 'rgba(65, 84, 112, 0.58)';
+        ctx.lineWidth = Math.max(0.55, 0.95 * u);
         ctx.beginPath();
-        ctx.roundRect(bx, by, boxW, boxH, 3);
+        ctx.roundRect(lbl.boxX, lbl.boxY, lbl.boxW, lbl.boxH, r);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = isSite
+        ctx.font = `${lbl.isSite || lbl.isTSpawn || lbl.isCTSpawn ? 700 : 600} ${lbl.fontSize.toFixed(2)}px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.fillStyle = lbl.isSite
           ? '#FDBA74'
-          : isTSpawn
+          : lbl.isTSpawn
             ? '#FCD34D'
-            : isCTSpawn
+            : lbl.isCTSpawn
               ? '#93C5FD'
-              : '#D5DFEE';
-        ctx.fillText(text, c.rx, c.ry + 0.5);
+              : lbl.isHovered
+                ? '#FEF08A'
+                : lbl.isMinor
+                  ? '#CBD5E1'
+                  : '#DCE6F4';
+        ctx.fillText(lbl.text, lbl.x, lbl.y + 0.4 * u);
+        ctx.restore();
       }
       ctx.restore();
     }

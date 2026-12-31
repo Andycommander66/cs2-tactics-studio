@@ -198,6 +198,8 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     const lastUiSyncRef = useRef(0);
     const hoveredLineupRef = useRef<string | null>(null);
     const hoveredUtilityRef = useRef<string | null>(null);
+    const lastHoverStageRef = useRef<[number, number] | null>(null);
+    const lastHoveredCalloutRef = useRef<string | null>(null);
     const dragStartDocRef = useRef<StratDocument | null>(null);
     const roundEndHoldRef = useRef<{ roundNumber: number; startedAt: number } | null>(null);
     const [roundTransition, setRoundTransition] = useState<{
@@ -520,6 +522,8 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           showUtilities: state.showUtilities,
           showNames: state.showNames,
           followPlayerId: state.followPlayerId,
+          cameraZoom: cameraRef.current.zoom,
+          hoverStagePos: lastHoverStageRef.current,
         };
 
         if (state.mode === 'replay' && activeDemo && activeRound) {
@@ -1218,6 +1222,33 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         return;
       }
       const { screenX, screenY, sx, sy, world } = eventToCoords(e.clientX, e.clientY);
+      lastHoverStageRef.current = [sx, sy];
+
+      // Wake canvas only when hovered micro-callout changes (avoids constant idle redraws)
+      if (useStudioStore.getState().calloutLang !== 'off') {
+        const hoverLayout = getStageLayout(mapMeta, floorMode);
+        let hitCalloutId: string | null = null;
+        for (const panel of hoverLayout.panels) {
+          const lx = sx - panel.offsetX;
+          const ly = sy - panel.offsetY;
+          if (lx < 0 || lx > panel.size || ly < 0 || ly > panel.size) continue;
+          let bestDist = 38;
+          for (const c of mapMeta.callouts) {
+            if (c.kind !== 'minor') continue;
+            if (mapMeta.hasLower && floorMode !== 'overlay' && c.floor && c.floor !== panel.floor) continue;
+            if (mapMeta.hasLower && floorMode === 'overlay' && c.floor === 'lower') continue;
+            const d = Math.hypot(c.rx - lx, c.ry - ly);
+            if (d <= bestDist) {
+              bestDist = d;
+              hitCalloutId = `${panel.floor}:${c.id}`;
+            }
+          }
+        }
+        if (hitCalloutId !== lastHoveredCalloutRef.current) {
+          lastHoveredCalloutRef.current = hitCalloutId;
+          invalidate();
+        }
+      }
 
       if (inter.mode === 'none') {
         if (mode === 'strat' && activeStrat) {
@@ -1848,6 +1879,13 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           }`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
+          onPointerLeave={() => {
+            lastHoverStageRef.current = null;
+            if (lastHoveredCalloutRef.current !== null) {
+              lastHoveredCalloutRef.current = null;
+              invalidate();
+            }
+          }}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           onDoubleClick={(e) => {
