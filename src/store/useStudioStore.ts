@@ -9,7 +9,21 @@ import type {
 import type { ReplayDemo } from '../types/replay';
 import type { PendingNoteInsert } from '../types/notes';
 import type { StudioLang } from '../i18n/studioI18n';
-import type { StratDocument, StratLineup, StratTool } from '../types/strat';
+import type {
+  StratDocument,
+  StratLineup,
+  StratLoadout,
+  StratTool,
+  WaypointAction,
+} from '../types/strat';
+import {
+  LOADOUT_PRESETS,
+  assignAndRouteThrower,
+  calibrateStratRealisticTimings,
+  retimeWaypoint,
+  setActorLoadoutInStrat,
+  setWaypointHold,
+} from '../engine/stratChoreography';
 import { MIRAGE_SHOWCASE_DEMO } from '../data/demos/mirageShowcase';
 import { NUKE_SHOWCASE_DEMO } from '../data/demos/nukeShowcase';
 import { MIRAGE_A_EXEC_STRAT } from '../data/strats/mirageAExec';
@@ -26,11 +40,6 @@ import { STATIC_DEMO_CATALOG } from '../data/demoCatalog';
 import { CS_MAPS } from '../data/maps';
 import { fetchDemoAsset } from '../utils/demoLoader';
 import { deleteStoredDemo, loadStoredDemos, renameStoredDemo, saveStoredDemo } from '../utils/demoStorage';
-import {
-  computePolylineMetrics,
-  estimateRealisticMoveSec,
-  findCorridorPathWorld,
-} from '../engine/mapPathfinder';
 import { boardId, newBoard, spawnActor, type BoardSetup } from '../engine/boardSetup';
 
 export const BUILTIN_STRATS: StratDocument[] = [
@@ -152,6 +161,8 @@ interface StudioState {
   selectedLineupId: string | null;
   selectedDrawingId: string | null;
   selectedIds: string[];
+  utilityThrowerId: string | null;
+  autoRouteThrower: boolean;
   loopPhaseId: string | null;
   stratCurrentTime: number;
   stratLoop: boolean;
@@ -217,6 +228,15 @@ interface StudioState {
   syncUtilityToLineup: (utilId: string) => void;
   convertLineupToUtility: (lineupId: string) => void;
   deleteSelectedWaypoint: () => boolean;
+  setUtilityThrowerId: (id: string | null) => void;
+  setAutoRouteThrower: (v: boolean) => void;
+  assignUtilityThrower: (utilId: string, actorId: string, autoRoute?: boolean) => void;
+  routeThrowerToUtility: (utilId: string) => void;
+  setActorWaypointHold: (actorId: string, waypointIdx: number, holdSec: number, ripple?: boolean, action?: WaypointAction) => void;
+  retimeActorWaypoint: (actorId: string, waypointIdx: number, newT: number, ripple?: boolean) => void;
+  toggleActorWaypointWalk: (actorId: string, waypointIdx: number) => void;
+  updateActorLoadout: (actorId: string, patch: Partial<StratLoadout>) => void;
+  applyActorLoadoutPreset: (actorId: string, presetId: string) => void;
   addStratActor: (side: 'CT' | 'T') => void;
   removeStratActor: (actorId: string) => void;
   recalibrateStratTimings: () => void;
@@ -316,6 +336,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   selectedLineupId: null,
   selectedDrawingId: null,
   selectedIds: MIRAGE_A_EXEC_STRAT.actors[0]?.id ? [MIRAGE_A_EXEC_STRAT.actors[0].id] : [],
+  utilityThrowerId: null,
+  autoRouteThrower: true,
   loopPhaseId: null,
   stratCurrentTime: 0,
   stratLoop: true,
@@ -720,26 +742,42 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           : lineup.type === 'molotov' || lineup.type === 'incendiary'
             ? 7
             : 0.65;
-      s.updateActiveStrat((prev) => ({
-        ...prev,
-        utilities: [
-          ...prev.utilities,
-          {
-            id: newUtilId,
-            type: lineup.type,
-            actorId: s.selectedActorId || prev.actors[0]?.id || 't1',
-            tThrow: Math.round(s.stratCurrentTime * 10) / 10,
-            flightSec: 1.8,
-            durationSec: dur,
-            from: [...lineup.from] as [number, number, number],
-            to: [...lineup.to] as [number, number, number],
-            label: `${lineup.title} @ ${s.stratCurrentTime.toFixed(1)}s`,
-            throwType: lineup.throwType,
-            note: lineup.note,
-            imageUrl: lineup.imageUrl,
-          },
-        ],
-      }));
+      const curStrat = s.strats.find((st) => st.id === s.activeStratId);
+      const throwerId =
+        s.utilityThrowerId === ''
+          ? ''
+          : s.utilityThrowerId || s.selectedActorId || curStrat?.actors[0]?.id || 't1';
+      s.updateActiveStrat((prev) => {
+        const added: StratDocument = {
+          ...prev,
+          utilities: [
+            ...prev.utilities,
+            {
+              id: newUtilId,
+              type: lineup.type,
+              actorId: throwerId,
+              tThrow: Math.round(s.stratCurrentTime * 10) / 10,
+              flightSec: 1.8,
+              durationSec: dur,
+              from: [...lineup.from] as [number, number, number],
+              to: [...lineup.to] as [number, number, number],
+              label: `${lineup.title} @ ${s.stratCurrentTime.toFixed(1)}s`,
+              throwType: lineup.throwType,
+              note: lineup.note,
+              imageUrl: lineup.imageUrl,
+            },
+          ],
+        };
+        if (throwerId && s.autoRouteThrower && prev.actors.some((a) => a.id === throwerId)) {
+          return assignAndRouteThrower(added, newUtilId, throwerId, {
+            map: CS_MAPS[prev.map] || CS_MAPS[s.mapId],
+            autoNav: s.autoNav,
+            smoothPaths: s.smoothPaths,
+            autoRoute: true,
+          });
+        }
+        return added;
+      });
       set({
         selectedUtilityId: newUtilId,
         selectedActorId: null,
@@ -813,26 +851,41 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const newId = `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
     const dur =
       l.type === 'smoke' ? 18 : l.type === 'molotov' || l.type === 'incendiary' ? 7 : 0.65;
-    s.updateActiveStrat((prev) => ({
-      ...prev,
-      utilities: [
-        ...prev.utilities,
-        {
-          id: newId,
-          type: l.type,
-          actorId: prev.actors[0]?.id || 't1',
-          tThrow: Math.round(s.stratCurrentTime * 10) / 10,
-          flightSec: 1.8,
-          durationSec: dur,
-          from: [...l.from] as [number, number, number],
-          to: [...l.to] as [number, number, number],
-          label: `${l.title} @ ${s.stratCurrentTime.toFixed(1)}s`,
-          throwType: l.throwType,
-          note: l.note,
-          imageUrl: l.imageUrl,
-        },
-      ],
-    }));
+    const throwerId =
+      s.utilityThrowerId === ''
+        ? ''
+        : s.utilityThrowerId || s.selectedActorId || cur.actors[0]?.id || 't1';
+    s.updateActiveStrat((prev) => {
+      const added: StratDocument = {
+        ...prev,
+        utilities: [
+          ...prev.utilities,
+          {
+            id: newId,
+            type: l.type,
+            actorId: throwerId,
+            tThrow: Math.round(s.stratCurrentTime * 10) / 10,
+            flightSec: 1.8,
+            durationSec: dur,
+            from: [...l.from] as [number, number, number],
+            to: [...l.to] as [number, number, number],
+            label: `${l.title} @ ${s.stratCurrentTime.toFixed(1)}s`,
+            throwType: l.throwType,
+            note: l.note,
+            imageUrl: l.imageUrl,
+          },
+        ],
+      };
+      if (throwerId && s.autoRouteThrower && prev.actors.some((a) => a.id === throwerId)) {
+        return assignAndRouteThrower(added, newId, throwerId, {
+          map: CS_MAPS[prev.map] || CS_MAPS[s.mapId],
+          autoNav: s.autoNav,
+          smoothPaths: s.smoothPaths,
+          autoRoute: true,
+        });
+      }
+      return added;
+    });
     set({
       selectedUtilityId: newId,
       selectedActorId: null,
@@ -841,6 +894,85 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       selectedDrawingId: null,
       selectedIds: [newId],
     });
+  },
+
+  setUtilityThrowerId: (utilityThrowerId) => set({ utilityThrowerId }),
+
+  setAutoRouteThrower: (autoRouteThrower) => set({ autoRouteThrower }),
+
+  assignUtilityThrower: (utilId, actorId, autoRoute) => {
+    const s = get();
+    const shouldRoute = autoRoute ?? false;
+    s.updateActiveStrat((prev) =>
+      assignAndRouteThrower(prev, utilId, actorId, {
+        map: CS_MAPS[prev.map] || CS_MAPS[s.mapId],
+        autoNav: s.autoNav,
+        smoothPaths: s.smoothPaths,
+        autoRoute: shouldRoute,
+      })
+    );
+  },
+
+  routeThrowerToUtility: (utilId) => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    const u = cur?.utilities.find((item) => item.id === utilId);
+    if (!cur || !u || !u.actorId) return;
+    s.updateActiveStrat((prev) =>
+      assignAndRouteThrower(prev, utilId, u.actorId, {
+        map: CS_MAPS[prev.map] || CS_MAPS[s.mapId],
+        autoNav: s.autoNav,
+        smoothPaths: s.smoothPaths,
+        autoRoute: true,
+      })
+    );
+  },
+
+  setActorWaypointHold: (actorId, waypointIdx, holdSec, ripple = true, action) => {
+    get().updateActiveStrat((prev) =>
+      setWaypointHold(prev, actorId, waypointIdx, holdSec, { ripple, action })
+    );
+  },
+
+  retimeActorWaypoint: (actorId, waypointIdx, newT, ripple = true) => {
+    get().updateActiveStrat((prev) =>
+      retimeWaypoint(prev, actorId, waypointIdx, newT, { ripple })
+    );
+  },
+
+  toggleActorWaypointWalk: (actorId, waypointIdx) => {
+    get().updateActiveStrat((prev) => ({
+      ...prev,
+      actors: prev.actors.map((a) =>
+        a.id === actorId
+          ? {
+              ...a,
+              keyframes: a.keyframes.map((k, i) =>
+                i === waypointIdx ? { ...k, walk: k.walk ? undefined : true } : k
+              ),
+            }
+          : a
+      ),
+    }));
+  },
+
+  updateActorLoadout: (actorId, patch) => {
+    get().updateActiveStrat((prev) => setActorLoadoutInStrat(prev, actorId, patch));
+  },
+
+  applyActorLoadoutPreset: (actorId, presetId) => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    const actor = cur?.actors.find((a) => a.id === actorId);
+    const preset = LOADOUT_PRESETS.find((p) => p.id === presetId);
+    if (!actor || !preset) return;
+    const built = preset.build(actor.side);
+    s.updateActiveStrat((prev) =>
+      setActorLoadoutInStrat(prev, actorId, {
+        ...built,
+        hasC4: actor.side === 'T' ? actor.loadout?.hasC4 : false,
+      })
+    );
   },
 
   deleteSelectedWaypoint: () => {
@@ -903,33 +1035,13 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const cur = s.strats.find((st) => st.id === s.activeStratId);
     if (!cur) return;
     const map = CS_MAPS[cur.map] || CS_MAPS[s.mapId];
-    let maxT = cur.duration;
-    s.updateActiveStrat((prev) => {
-      const actors = prev.actors.map((a) => {
-        if (a.keyframes.length < 2) return a;
-        const kfs = [{ ...a.keyframes[0] }];
-        for (let i = 1; i < a.keyframes.length; i++) {
-          const prevKf = kfs[i - 1];
-          const curKf = a.keyframes[i];
-          const isHold = Math.hypot(curKf.x - prevKf.x, curKf.y - prevKf.y) < 12;
-          let dt = Math.max(0.5, Math.round((a.keyframes[i].t - a.keyframes[i - 1].t) * 10) / 10);
-          if (!isHold) {
-            const path = s.autoNav
-              ? findCorridorPathWorld(map, [prevKf.x, prevKf.y, prevKf.z], [curKf.x, curKf.y, curKf.z], {
-                  smoothCorners: s.smoothPaths,
-                })
-              : ([[prevKf.x, prevKf.y, prevKf.z], [curKf.x, curKf.y, curKf.z]] as [number, number, number][]);
-            const { totalLen } = computePolylineMetrics(path);
-            dt = estimateRealisticMoveSec(totalLen, 235);
-          }
-          const nextT = Math.round((prevKf.t + dt) * 10) / 10;
-          maxT = Math.max(maxT, nextT + 2);
-          kfs.push({ ...curKf, t: nextT });
-        }
-        return { ...a, keyframes: kfs };
-      });
-      return { ...prev, duration: Math.ceil(maxT), actors };
-    });
+    s.updateActiveStrat((prev) =>
+      calibrateStratRealisticTimings(prev, {
+        map,
+        autoNav: s.autoNav,
+        smoothPaths: s.smoothPaths,
+      })
+    );
   },
 
   setStratViewMode: (stratViewMode) =>

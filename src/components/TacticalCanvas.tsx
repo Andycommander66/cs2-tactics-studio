@@ -26,6 +26,10 @@ import {
   estimateRealisticMoveSec,
   findCorridorPathWorld,
 } from '../engine/mapPathfinder';
+import {
+  assignAndRouteThrower,
+  syncLinkedWaypointToUtilityHandle,
+} from '../engine/stratChoreography';
 import { useStudioStore } from '../store/useStudioStore';
 import type { GrenadeType, ReplayDemo, ReplayRound } from '../types/replay';
 import type { StratDocument, StratTool, ThrowTechnique } from '../types/strat';
@@ -159,6 +163,15 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     const commitStratSnapshot = useStudioStore((s) => s.commitStratSnapshot);
     const batchDeleteSelected = useStudioStore((s) => s.batchDeleteSelected);
     const duplicateSelected = useStudioStore((s) => s.duplicateSelected);
+    const utilityThrowerId = useStudioStore((s) => s.utilityThrowerId);
+    const setUtilityThrowerId = useStudioStore((s) => s.setUtilityThrowerId);
+    const autoRouteThrower = useStudioStore((s) => s.autoRouteThrower);
+    const setAutoRouteThrower = useStudioStore((s) => s.setAutoRouteThrower);
+    const assignUtilityThrower = useStudioStore((s) => s.assignUtilityThrower);
+    const routeThrowerToUtility = useStudioStore((s) => s.routeThrowerToUtility);
+    const setActorWaypointHold = useStudioStore((s) => s.setActorWaypointHold);
+    const retimeActorWaypoint = useStudioStore((s) => s.retimeActorWaypoint);
+    const toggleActorWaypointWalk = useStudioStore((s) => s.toggleActorWaypointWalk);
 
     const [dragOver, setDragOver] = useState(false);
     const [spacePressed, setSpacePressed] = useState(false);
@@ -1382,23 +1395,29 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         inter.lastWorldX = world.x;
         inter.lastWorldY = world.y;
         const pt: [number, number, number] = [world.x, world.y, world.z];
-        updateActiveStrat(
-          (prev) => ({
+        updateActiveStrat((prev) => {
+          const target = prev.utilities.find((u) => u.id === uId);
+          if (!target) return prev;
+          const nextFrom: [number, number, number] =
+            endKey === 'both'
+              ? [target.from[0] + dx, target.from[1] + dy, target.from[2]]
+              : endKey === 'from'
+                ? pt
+                : target.from;
+          const nextTo: [number, number, number] =
+            endKey === 'both'
+              ? [target.to[0] + dx, target.to[1] + dy, target.to[2]]
+              : endKey === 'to'
+                ? pt
+                : target.to;
+          const moved: StratDocument = {
             ...prev,
-            utilities: prev.utilities.map((u) => {
-              if (u.id !== uId) return u;
-              if (endKey === 'both') {
-                return {
-                  ...u,
-                  from: [u.from[0] + dx, u.from[1] + dy, u.from[2]],
-                  to: [u.to[0] + dx, u.to[1] + dy, u.to[2]],
-                };
-              }
-              return { ...u, [endKey]: pt };
-            }),
-          }),
-          'preview'
-        );
+            utilities: prev.utilities.map((u) =>
+              u.id === uId ? { ...u, from: nextFrom, to: nextTo } : u
+            ),
+          };
+          return syncLinkedWaypointToUtilityHandle(moved, uId, nextFrom, nextTo);
+        }, 'preview');
       } else if (inter.mode === 'drag-lineup-handle' && inter.lineupId && inter.handleEnd) {
         const lId = inter.lineupId;
         const endKey = inter.handleEnd;
@@ -1637,24 +1656,49 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
                 : activeUtilityType === 'molotov' || activeUtilityType === 'incendiary'
                   ? 7
                   : 0.65;
-            updateActiveStrat((prev) => ({
-              ...prev,
-              utilities: [
-                ...prev.utilities,
-                {
-                  id: newUtilId,
-                  type: activeUtilityType,
-                  actorId: selectedActorId || prev.actors[0]?.id || 't1',
-                  tThrow: Math.round(stratTimeRef.current * 10) / 10,
-                  flightSec: 1.8,
-                  durationSec: dur,
-                  from,
-                  to,
-                  label: `${activeUtilityType.toUpperCase()} @ ${stratTimeRef.current.toFixed(1)}s`,
-                  throwType: 'jumpthrow',
-                },
-              ],
-            }));
+            updateActiveStrat((prev) => {
+              const throwerId =
+                utilityThrowerId === ''
+                  ? ''
+                  : utilityThrowerId && prev.actors.some((a) => a.id === utilityThrowerId)
+                    ? utilityThrowerId
+                    : selectedActorId && prev.actors.some((a) => a.id === selectedActorId)
+                      ? selectedActorId
+                      : prev.actors[0]?.id || '';
+              const baseDoc: StratDocument = {
+                ...prev,
+                utilities: [
+                  ...prev.utilities,
+                  {
+                    id: newUtilId,
+                    type: activeUtilityType,
+                    actorId: throwerId,
+                    tThrow: Math.round(stratTimeRef.current * 10) / 10,
+                    flightSec: 1.8,
+                    durationSec: dur,
+                    from,
+                    to,
+                    label: `${activeUtilityType.toUpperCase()} @ ${stratTimeRef.current.toFixed(1)}s`,
+                    throwType: 'jumpthrow',
+                  },
+                ],
+              };
+              if (throwerId && autoRouteThrower) {
+                const routed = assignAndRouteThrower(baseDoc, newUtilId, throwerId, {
+                  map: mapMeta,
+                  autoNav,
+                  smoothPaths,
+                  autoRoute: true,
+                });
+                const addedUtil = routed.utilities.find((u) => u.id === newUtilId);
+                if (addedUtil) {
+                  stratTimeRef.current = addedUtil.tThrow;
+                  onStratTimeUi(addedUtil.tThrow);
+                }
+                return routed;
+              }
+              return baseDoc;
+            });
             setSelectedUtilityId(newUtilId);
           } else if (stratTool === 'lineup') {
             const newId = `l-${Date.now()}`;
@@ -1955,6 +1999,63 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           </div>
         )}
 
+        {/* Top-Center Utility Thrower Authoring Bar */}
+        {mode === 'strat' && stratViewMode === 'edit' && stratTool === 'utility' && activeStrat && (
+          <div
+            data-testid="utility-thrower-bar"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-2.5 py-1.5 rounded border shadow-xl flex flex-wrap items-center justify-center gap-1.5 text-[11px] max-w-[94%]"
+            style={{ backgroundColor: 'rgba(11, 14, 19, 0.94)', borderColor: '#F0B232' }}
+          >
+            <span className="text-[#FCD34D] font-bold shrink-0">投掷人:</span>
+            <button
+              type="button"
+              onClick={() => setUtilityThrowerId('')}
+              className={`px-1.5 py-0.5 rounded-xs border font-medium ${
+                utilityThrowerId === ''
+                  ? 'bg-white/20 border-white text-white'
+                  : 'border-white/15 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              独立
+            </button>
+            {activeStrat.actors.map((a) => {
+              const effectiveId =
+                utilityThrowerId === ''
+                  ? ''
+                  : utilityThrowerId || selectedActorId || activeStrat.actors[0]?.id || '';
+              const active = effectiveId === a.id;
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  data-testid={`thrower-pill-${a.slot}`}
+                  onClick={() => setUtilityThrowerId(a.id)}
+                  className={`px-1.5 py-0.5 rounded-xs border font-mono-num font-bold ${
+                    active
+                      ? a.side === 'CT'
+                        ? 'bg-[#4DA6FF] border-[#93C5FD] text-[#0B0E13]'
+                        : 'bg-[#F0B232] border-[#FDE047] text-[#0B0E13]'
+                      : 'border-white/15 text-slate-300 hover:bg-white/10'
+                  }`}
+                  title={a.label}
+                >
+                  #{a.slot}
+                </button>
+              );
+            })}
+            <label className="ml-1 pl-2 border-l border-white/15 flex items-center gap-1 text-slate-200 cursor-pointer select-none whitespace-nowrap">
+              <input
+                data-testid="toggle-autoroute-thrower"
+                type="checkbox"
+                checked={autoRouteThrower}
+                onChange={(e) => setAutoRouteThrower(e.target.checked)}
+                className="accent-[#F0B232]"
+              />
+              <span>自动跑位+驻留投掷</span>
+            </label>
+          </div>
+        )}
+
         {/* Active Polygon Zone Finish Bar (Mouse-only) */}
         {mode === 'strat' && stratViewMode === 'edit' && stratTool === 'zone' && zoneDraftCount > 0 && (
           <div
@@ -2018,19 +2119,15 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           >
             <span className="px-1 font-mono-num font-bold text-[#F0B232]">
               点#{selectedWaypointIdx + 1} · {selectedWaypoint.t.toFixed(1)}s
+              {(selectedWaypoint.holdSec || 0) > 0 && (
+                <span className="ml-1 text-[#38BDF8]">驻{(selectedWaypoint.holdSec || 0).toFixed(1)}s</span>
+              )}
             </span>
             <button
               type="button"
               onClick={() => {
                 const nextT = Math.max(0, Math.round((selectedWaypoint.t - 0.5) * 10) / 10);
-                updateActiveStrat((prev) => ({
-                  ...prev,
-                  actors: prev.actors.map((a) =>
-                    a.id === selectedActor.id
-                      ? { ...a, keyframes: a.keyframes.map((k, i) => (i === selectedWaypointIdx ? { ...k, t: nextT } : k)) }
-                      : a
-                  ),
-                }));
+                retimeActorWaypoint(selectedActor.id, selectedWaypointIdx, nextT, true);
                 onStratTimeUi(nextT);
               }}
               className="px-1.5 py-0.5 rounded hover:bg-white/10 text-slate-200 font-mono-num"
@@ -2042,21 +2139,43 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               type="button"
               onClick={() => {
                 const nextT = Math.round((selectedWaypoint.t + 0.5) * 10) / 10;
-                updateActiveStrat((prev) => ({
-                  ...prev,
-                  duration: Math.max(prev.duration, nextT),
-                  actors: prev.actors.map((a) =>
-                    a.id === selectedActor.id
-                      ? { ...a, keyframes: a.keyframes.map((k, i) => (i === selectedWaypointIdx ? { ...k, t: nextT } : k)) }
-                      : a
-                  ),
-                }));
+                retimeActorWaypoint(selectedActor.id, selectedWaypointIdx, nextT, true);
                 onStratTimeUi(nextT);
               }}
               className="px-1.5 py-0.5 rounded hover:bg-white/10 text-slate-200 font-mono-num"
               title="到达时间延后 0.5s"
             >
               +0.5s
+            </button>
+            <button
+              type="button"
+              data-testid="waypoint-add-hold-btn"
+              onClick={() =>
+                setActorWaypointHold(
+                  selectedActor.id,
+                  selectedWaypointIdx,
+                  (selectedWaypoint.holdSec || 0) + 1.5,
+                  true,
+                  selectedWaypoint.action || 'hold'
+                )
+              }
+              className="px-1.5 py-0.5 rounded bg-[#38BDF8]/20 hover:bg-[#38BDF8]/35 text-[#7DD3FC] font-semibold"
+              title="在此走位点追加 1.5s 停顿架枪"
+            >
+              +1.5s架枪
+            </button>
+            <button
+              type="button"
+              data-testid="waypoint-walk-btn"
+              onClick={() => toggleActorWaypointWalk(selectedActor.id, selectedWaypointIdx)}
+              className={`px-1.5 py-0.5 rounded font-medium ${
+                selectedWaypoint.walk
+                  ? 'bg-[#A78BFA]/30 text-[#DDD6FE]'
+                  : 'hover:bg-white/10 text-slate-300'
+              }`}
+              title="切换到达该点路段为静步 (130u/s)"
+            >
+              静步
             </button>
             <button
               type="button"
@@ -2152,6 +2271,20 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               <Route className="w-3 h-3" /> 走位
             </button>
             <button
+              type="button"
+              onClick={() => {
+                const idx =
+                  selectedActorEval?.activeKeyframeIdx ??
+                  Math.max(0, selectedActor.keyframes.length - 1);
+                const curHold = selectedActor.keyframes[idx]?.holdSec || 0;
+                setActorWaypointHold(selectedActor.id, idx, curHold + 2, true, 'hold');
+              }}
+              className="px-1.5 py-0.5 rounded-xs bg-[#38BDF8]/15 hover:bg-[#38BDF8]/30 text-[#7DD3FC] font-medium"
+              title="在当前走位点追加 2 秒停顿架枪"
+            >
+              架枪+2s
+            </button>
+            <button
               onClick={() =>
                 updateActiveStrat((prev) => ({
                   ...prev,
@@ -2235,6 +2368,29 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               title="出手延后 0.5s"
             >
               +0.5
+            </button>
+            <select
+              value={selectedUtility.actorId}
+              onChange={(e) => assignUtilityThrower(selectedUtility.id, e.target.value, false)}
+              className="h-5 px-1 rounded bg-white/10 text-slate-100 text-[10px] outline-none"
+              title="指定投掷队员"
+            >
+              <option value="" className="bg-[#0B0E13]">独立</option>
+              {activeStrat?.actors.map((a) => (
+                <option key={a.id} value={a.id} className="bg-[#0B0E13]">
+                  #{a.slot}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              data-testid="utility-autoroute-btn"
+              disabled={!selectedUtility.actorId}
+              onClick={() => routeThrowerToUtility(selectedUtility.id)}
+              className="px-1.5 py-0.5 rounded bg-[#38BDF8]/20 hover:bg-[#38BDF8]/35 text-[#7DD3FC] font-semibold disabled:opacity-35"
+              title="让指定队员自动沿走廊跑至投掷点并驻留投掷"
+            >
+              跑位投掷
             </button>
             <button
               type="button"

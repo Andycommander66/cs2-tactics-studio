@@ -1,13 +1,33 @@
 import type { MapId } from './map';
 import type { GrenadeType, TeamSide } from './replay';
 
+export type WaypointAction = 'hold' | 'throw' | 'plant' | 'peek';
+
 export interface StratKeyframe {
-  t: number; // seconds from 0
+  t: number; // arrival time in seconds from 0
   x: number; // world X
   y: number; // world Y
   z: number; // world Z
   /** Optional manual look angle in degrees; if omitted, auto-aligns along movement tangent */
   yaw?: number;
+  /** Stationary pause / angle-hold duration (seconds) at this waypoint before departing to next waypoint */
+  holdSec?: number;
+  /** Silent Shift-walk (~130 u/s) on the segment arriving at this waypoint */
+  walk?: boolean;
+  /** Optional tactical stance label shown during holdSec */
+  action?: WaypointAction;
+  /** Optional ID of StratUtility thrown from this waypoint */
+  linkedUtilityId?: string;
+}
+
+export interface StratLoadout {
+  primary?: string;
+  secondary?: string;
+  armor?: 'none' | 'kevlar' | 'helmet';
+  hasC4?: boolean;
+  hasKit?: boolean;
+  /** Carried grenades (max 4, max 2 flash, max 1 smoke/molotov/incendiary/he/decoy) */
+  utilities?: GrenadeType[];
 }
 
 export interface StratActor {
@@ -16,6 +36,8 @@ export interface StratActor {
   slot: number; // 1..5
   label: string;
   keyframes: StratKeyframe[];
+  /** Optional weapon & utility loadout displayed on roster, timeline and canvas */
+  loadout?: StratLoadout;
   /** Only measured tracks use a bounded lifetime. Ordinary routes hold the final position. */
   recording?: {
     from: number;

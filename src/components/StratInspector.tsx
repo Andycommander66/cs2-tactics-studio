@@ -3,8 +3,14 @@ import React, { useRef, useState } from 'react';
 import { Clock, Copy, Crosshair, ImagePlus, Plus, Repeat, RotateCcw, Trash2, X } from 'lucide-react';
 import { BUILTIN_STRAT_IDS, useStudioStore } from '../store/useStudioStore';
 import type { GrenadeType } from '../types/replay';
-import type { StratDocument, ThrowTechnique } from '../types/strat';
-import { GrenadeGlyph } from './icons/CsIcons';
+import type { StratDocument, ThrowTechnique, WaypointAction } from '../types/strat';
+import {
+  LOADOUT_PRESETS,
+  PRIMARY_WEAPON_OPTIONS,
+  SECONDARY_WEAPON_OPTIONS,
+  canAddUtilityToList,
+} from '../engine/stratChoreography';
+import { Cs2Icon, GrenadeGlyph, resolveCs2WeaponIconKey } from './icons/CsIcons';
 
 interface StratInspectorProps {
   strat: StratDocument;
@@ -59,6 +65,13 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
   const recalibrateStratTimings = useStudioStore((s) => s.recalibrateStratTimings);
   const duplicateSelected = useStudioStore((s) => s.duplicateSelected);
   const batchDeleteSelected = useStudioStore((s) => s.batchDeleteSelected);
+  const assignUtilityThrower = useStudioStore((s) => s.assignUtilityThrower);
+  const routeThrowerToUtility = useStudioStore((s) => s.routeThrowerToUtility);
+  const setActorWaypointHold = useStudioStore((s) => s.setActorWaypointHold);
+  const retimeActorWaypoint = useStudioStore((s) => s.retimeActorWaypoint);
+  const toggleActorWaypointWalk = useStudioStore((s) => s.toggleActorWaypointWalk);
+  const updateActorLoadout = useStudioStore((s) => s.updateActorLoadout);
+  const applyActorLoadoutPreset = useStudioStore((s) => s.applyActorLoadoutPreset);
   const isCustomStrat = !BUILTIN_STRAT_IDS.has(strat.id);
 
   const utilFileRef = useRef<HTMLInputElement>(null);
@@ -401,17 +414,12 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                 <option value="he">高爆手雷 (HE)</option>
               </select>
               <select
+                data-testid="utility-thrower-select"
                 value={selectedUtility.actorId}
-                onChange={(e) =>
-                  updateActiveStrat((prev) => ({
-                    ...prev,
-                    utilities: prev.utilities.map((u) =>
-                      u.id === selectedUtility.id ? { ...u, actorId: e.target.value } : u
-                    ),
-                  }))
-                }
+                onChange={(e) => assignUtilityThrower(selectedUtility.id, e.target.value, false)}
                 className="h-7 px-1.5 rounded border text-xs bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
               >
+                <option value="">独立道具 (不绑定队员)</option>
                 {strat.actors.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.side}#{a.slot} {a.label}
@@ -419,6 +427,21 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                 ))}
               </select>
             </div>
+            <button
+              type="button"
+              data-testid="inspector-autoroute-thrower-btn"
+              disabled={!selectedUtility.actorId}
+              onClick={() => routeThrowerToUtility(selectedUtility.id)}
+              className="h-7 px-2 rounded border text-[11px] font-semibold disabled:opacity-40 hover:brightness-95"
+              style={{
+                borderColor: 'var(--ae-hold)',
+                backgroundColor: 'var(--ae-hold-dim)',
+                color: 'var(--ae-hold)',
+              }}
+              title="自动为该队员添加跑至投掷站位、瞄准落点并驻留投掷的关键帧"
+            >
+              让该队员自动跑位至此投掷点并对齐时机
+            </button>
 
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
@@ -941,17 +964,53 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                     : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-1.5 truncate min-w-0">
                   <span
-                    className="w-4 h-4 rounded-xs font-mono-num text-[10px] font-bold flex items-center justify-center text-[#0B0E13]"
+                    className="w-4 h-4 rounded-xs font-mono-num text-[10px] font-bold flex items-center justify-center text-[#0B0E13] shrink-0"
                     style={{ backgroundColor: a.side === 'CT' ? 'var(--ct)' : 'var(--t)' }}
                   >
                     {a.slot}
                   </span>
                   <span className="font-medium truncate">{a.label}</span>
+                  {(a.loadout?.primary || a.loadout?.secondary) && (
+                    <Cs2Icon
+                      name={resolveCs2WeaponIconKey(a.loadout?.primary || a.loadout?.secondary)}
+                      className="h-2.5 text-[var(--text-muted)]"
+                    />
+                  )}
+                  {a.loadout?.hasC4 && (
+                    <span className="px-1 rounded-xs bg-[#EF4444]/20 text-[#F87171] font-mono-num text-[9px] font-bold shrink-0">
+                      C4
+                    </span>
+                  )}
+                  {a.loadout?.hasKit && (
+                    <span className="px-1 rounded-xs bg-[#38BDF8]/20 text-[#38BDF8] text-[9px] font-bold shrink-0">
+                      钳
+                    </span>
+                  )}
                 </span>
-                <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
-                  {a.keyframes.length} KF
+                <span className="flex items-center gap-1 shrink-0">
+                  {a.loadout?.utilities?.map((g, gi) => (
+                    <span
+                      key={gi}
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{
+                        backgroundColor:
+                          g === 'smoke'
+                            ? '#CBD5E1'
+                            : g === 'flash'
+                              ? '#FACC15'
+                              : g === 'he'
+                                ? '#F87171'
+                                : g === 'decoy'
+                                  ? '#A78BFA'
+                                  : '#FB923C',
+                      }}
+                    />
+                  ))}
+                  <span className="font-mono-num text-[10px] text-[var(--text-muted)] ml-0.5">
+                    {a.keyframes.length} KF
+                  </span>
                 </span>
               </button>
             );
@@ -1019,6 +1078,165 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
               )}
             </div>
 
+            {/* Weapon & Utility Loadout Card */}
+            <div
+              data-testid="actor-loadout-card"
+              className="p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] flex flex-col gap-1.5"
+            >
+              <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                <span className="font-bold uppercase tracking-wider">配装与携带道具</span>
+                <span className="font-mono-num">
+                  {(selectedActor.loadout?.utilities || []).length}/4
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {LOADOUT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    data-testid={`loadout-preset-${preset.id}`}
+                    onClick={() => applyActorLoadoutPreset(selectedActor.id, preset.id)}
+                    className="px-1.5 py-0.5 rounded-xs border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[10px] text-[var(--text-secondary)]"
+                  >
+                    {en ? preset.enLabel : preset.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                <select
+                  data-testid="loadout-primary-select"
+                  value={selectedActor.loadout?.primary || ''}
+                  onChange={(e) =>
+                    updateActorLoadout(selectedActor.id, {
+                      primary: e.target.value || undefined,
+                    })
+                  }
+                  className="h-6 px-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[10px] outline-none"
+                >
+                  {PRIMARY_WEAPON_OPTIONS.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  data-testid="loadout-secondary-select"
+                  value={selectedActor.loadout?.secondary || ''}
+                  onChange={(e) =>
+                    updateActorLoadout(selectedActor.id, {
+                      secondary: e.target.value || undefined,
+                    })
+                  }
+                  className="h-6 px-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[10px] outline-none"
+                >
+                  {SECONDARY_WEAPON_OPTIONS.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center gap-1">
+                {(['none', 'kevlar', 'helmet'] as const).map((arm) => {
+                  const active = (selectedActor.loadout?.armor || 'none') === arm;
+                  const lbl = arm === 'none' ? '无甲' : arm === 'kevlar' ? '半甲' : '全甲';
+                  return (
+                    <button
+                      key={arm}
+                      type="button"
+                      onClick={() => updateActorLoadout(selectedActor.id, { armor: arm })}
+                      className="px-1.5 py-0.5 rounded-xs border text-[10px]"
+                      style={
+                        active
+                          ? {
+                              borderColor: 'var(--ae-hold)',
+                              backgroundColor: 'var(--ae-hold-dim)',
+                              color: 'var(--ae-hold)',
+                              fontWeight: 600,
+                            }
+                          : {
+                              borderColor: 'var(--border-default)',
+                              color: 'var(--text-muted)',
+                            }
+                      }
+                    >
+                      {lbl}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  data-testid="loadout-special-toggle"
+                  onClick={() =>
+                    updateActorLoadout(
+                      selectedActor.id,
+                      selectedActor.side === 'T'
+                        ? { hasC4: !selectedActor.loadout?.hasC4 }
+                        : { hasKit: !selectedActor.loadout?.hasKit }
+                    )
+                  }
+                  className={`ml-auto px-1.5 py-0.5 rounded-xs border text-[10px] font-bold ${
+                    selectedActor.side === 'T'
+                      ? selectedActor.loadout?.hasC4
+                        ? 'border-[#EF4444] bg-[#EF4444]/20 text-[#F87171]'
+                        : 'border-[var(--border-default)] text-[var(--text-muted)]'
+                      : selectedActor.loadout?.hasKit
+                        ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8]'
+                        : 'border-[var(--border-default)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {selectedActor.side === 'T' ? 'C4 炸弹' : '拆弹器'}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {(selectedActor.loadout?.utilities || []).map((g, gi) => (
+                  <button
+                    key={`${g}-${gi}`}
+                    type="button"
+                    onClick={() =>
+                      updateActorLoadout(selectedActor.id, {
+                        utilities: (selectedActor.loadout?.utilities || []).filter((_, i) => i !== gi),
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[10px] hover:border-[var(--danger)]"
+                    title="点击移除该道具"
+                  >
+                    <GrenadeGlyph type={g} className="w-3 h-3" />
+                    <span className="text-[var(--text-muted)]">×</span>
+                  </button>
+                ))}
+                {(
+                  [
+                    ['smoke', '烟'],
+                    ['flash', '闪'],
+                    [selectedActor.side === 'CT' ? 'incendiary' : 'molotov', '火'],
+                    ['he', '雷'],
+                  ] as [GrenadeType, string][]
+                ).map(([gType, gLbl]) => {
+                  const allowed = canAddUtilityToList(
+                    selectedActor.loadout?.utilities || [],
+                    gType
+                  );
+                  return (
+                    <button
+                      key={gType}
+                      type="button"
+                      data-testid={`loadout-add-${gType === 'incendiary' || gType === 'molotov' ? 'fire' : gType}`}
+                      disabled={!allowed}
+                      onClick={() =>
+                        updateActorLoadout(selectedActor.id, {
+                          utilities: [...(selectedActor.loadout?.utilities || []), gType],
+                        })
+                      }
+                      className="px-1.5 py-0.5 rounded-xs border border-dashed border-[var(--border-strong)] text-[10px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-30"
+                    >
+                      +{gLbl}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div>
               <div className="text-[11px] font-semibold mb-1 flex items-center justify-between gap-1">
                 <span>走位点 ({selectedActor.keyframes.length})</span>
@@ -1034,25 +1252,17 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      updateActiveStrat((prev) => {
-                        let maxDur = prev.duration;
-                        const actors = prev.actors.map((a) => {
-                          if (a.id !== selectedActor.id || !a.keyframes.length) return a;
-                          const last = a.keyframes[a.keyframes.length - 1];
-                          const nextT = Math.round((last.t + 2) * 10) / 10;
-                          maxDur = Math.max(maxDur, nextT);
-                          return {
-                            ...a,
-                            keyframes: [...a.keyframes, { ...last, t: nextT }],
-                          };
-                        });
-                        return { ...prev, duration: maxDur, actors };
-                      })
-                    }
+                    onClick={() => {
+                      const idx =
+                        activeWpIdx !== null
+                          ? activeWpIdx
+                          : Math.max(0, selectedActor.keyframes.length - 1);
+                      const curHold = selectedActor.keyframes[idx]?.holdSec || 0;
+                      setActorWaypointHold(selectedActor.id, idx, curHold + 2, true, 'hold');
+                    }}
                     style={{ color: 'var(--ct)' }}
                     className="text-[10px] hover:underline font-medium"
-                    title="在终点追加 2 秒原地架枪停留关键帧"
+                    title="在所选走位点（默认终点）追加 2 秒原地架枪驻留时间"
                   >
                     +2s 架枪
                   </button>
@@ -1108,6 +1318,16 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                         className="px-1.5 py-0.5 font-mono-num text-[10px] hover:bg-[var(--bg-hover)]"
                       >
                         #{idx + 1} {kf.t.toFixed(1)}s
+                        {(kf.holdSec || 0) > 0 && (
+                          <span className="ml-1 font-semibold" style={{ color: 'var(--ae-hold)' }}>
+                            (+{kf.holdSec!.toFixed(1)}架)
+                          </span>
+                        )}
+                        {kf.walk && (
+                          <span className="ml-0.5 font-semibold" style={{ color: 'var(--ae-walk)' }}>
+                            静
+                          </span>
+                        )}
                       </button>
                       {selectedActor.keyframes.length > 1 && (
                         <button
@@ -1157,19 +1377,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                       type="button"
                       onClick={() => {
                         const nextT = Math.max(0, Math.round((activeWp.t - 0.5) * 10) / 10);
-                        updateActiveStrat((prev) => ({
-                          ...prev,
-                          actors: prev.actors.map((a) =>
-                            a.id === selectedActor.id
-                              ? {
-                                  ...a,
-                                  keyframes: a.keyframes.map((k, i) =>
-                                    i === activeWpIdx ? { ...k, t: nextT } : k
-                                  ),
-                                }
-                              : a
-                          ),
-                        }));
+                        retimeActorWaypoint(selectedActor.id, activeWpIdx, nextT, true);
                         setStratCurrentTime(nextT);
                       }}
                       className="h-6 px-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num text-[10px]"
@@ -1183,20 +1391,8 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                       max={strat.duration}
                       value={activeWp.t}
                       onChange={(e) => {
-                        const nextT = Math.max(0, Math.min(strat.duration, Number(e.target.value) || 0));
-                        updateActiveStrat((prev) => ({
-                          ...prev,
-                          actors: prev.actors.map((a) =>
-                            a.id === selectedActor.id
-                              ? {
-                                  ...a,
-                                  keyframes: a.keyframes.map((k, i) =>
-                                    i === activeWpIdx ? { ...k, t: nextT } : k
-                                  ),
-                                }
-                              : a
-                          ),
-                        }));
+                        const nextT = Math.max(0, Number(e.target.value) || 0);
+                        retimeActorWaypoint(selectedActor.id, activeWpIdx, nextT, true);
                         setStratCurrentTime(nextT);
                       }}
                       className="h-6 px-1 flex-1 min-w-0 rounded border font-mono-num text-[11px] text-center bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
@@ -1204,26 +1400,144 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        const nextT = Math.min(strat.duration, Math.round((activeWp.t + 0.5) * 10) / 10);
-                        updateActiveStrat((prev) => ({
-                          ...prev,
-                          actors: prev.actors.map((a) =>
-                            a.id === selectedActor.id
-                              ? {
-                                  ...a,
-                                  keyframes: a.keyframes.map((k, i) =>
-                                    i === activeWpIdx ? { ...k, t: nextT } : k
-                                  ),
-                                }
-                              : a
-                          ),
-                        }));
+                        const nextT = Math.round((activeWp.t + 0.5) * 10) / 10;
+                        retimeActorWaypoint(selectedActor.id, activeWpIdx, nextT, true);
                         setStratCurrentTime(nextT);
                       }}
                       className="h-6 px-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num text-[10px]"
                     >
                       +0.5s
                     </button>
+                  </div>
+                  <div className="flex flex-col gap-1 pt-1 border-t border-[var(--border-subtle)]">
+                    <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                      <span>驻留 / 架枪时长 (s)</span>
+                      <span className="font-mono-num font-semibold" style={{ color: 'var(--ae-hold)' }}>
+                        {(activeWp.holdSec || 0).toFixed(1)}s
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[0, 1.5, 3, 5].map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          data-testid={`wp-hold-preset-${val}`}
+                          onClick={() =>
+                            setActorWaypointHold(
+                              selectedActor.id,
+                              activeWpIdx,
+                              val,
+                              true,
+                              activeWp.action || 'hold'
+                            )
+                          }
+                          className="h-5 rounded-xs border font-mono-num text-[10px]"
+                          style={
+                            Math.abs((activeWp.holdSec || 0) - val) < 0.05
+                              ? {
+                                  borderColor: 'var(--ae-hold)',
+                                  backgroundColor: 'var(--ae-hold-dim)',
+                                  color: 'var(--ae-hold)',
+                                  fontWeight: 700,
+                                }
+                              : {
+                                  borderColor: 'var(--border-default)',
+                                  color: 'var(--text-muted)',
+                                }
+                          }
+                        >
+                          {val}s
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActorWaypointHold(
+                            selectedActor.id,
+                            activeWpIdx,
+                            Math.max(0, (activeWp.holdSec || 0) - 0.5),
+                            true
+                          )
+                        }
+                        className="h-6 px-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num text-[10px]"
+                      >
+                        -0.5
+                      </button>
+                      <input
+                        data-testid="wp-hold-input"
+                        type="number"
+                        step={0.5}
+                        min={0}
+                        max={60}
+                        value={activeWp.holdSec || 0}
+                        onChange={(e) =>
+                          setActorWaypointHold(
+                            selectedActor.id,
+                            activeWpIdx,
+                            Math.max(0, Number(e.target.value) || 0),
+                            true
+                          )
+                        }
+                        className="h-6 px-1 flex-1 min-w-0 rounded border font-mono-num text-[11px] text-center bg-[var(--bg-elevated)] border-[var(--border-default)] outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActorWaypointHold(
+                            selectedActor.id,
+                            activeWpIdx,
+                            (activeWp.holdSec || 0) + 0.5,
+                            true
+                          )
+                        }
+                        className="h-6 px-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono-num text-[10px]"
+                      >
+                        +0.5
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <select
+                        value={activeWp.action || 'hold'}
+                        onChange={(e) =>
+                          setActorWaypointHold(
+                            selectedActor.id,
+                            activeWpIdx,
+                            activeWp.holdSec || 1.5,
+                            true,
+                            e.target.value as WaypointAction
+                          )
+                        }
+                        className="h-6 px-1 flex-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[10px] outline-none"
+                      >
+                        <option value="hold">动作：架枪</option>
+                        <option value="throw">动作：投掷</option>
+                        <option value="peek">动作：拉枪</option>
+                        <option value="plant">动作：下包</option>
+                      </select>
+                      <button
+                        type="button"
+                        data-testid="wp-walk-toggle"
+                        onClick={() => toggleActorWaypointWalk(selectedActor.id, activeWpIdx)}
+                        className="h-6 px-2 rounded border text-[10px] font-medium"
+                        style={
+                          activeWp.walk
+                            ? {
+                                borderColor: 'var(--ae-walk)',
+                                backgroundColor: 'var(--ae-walk-dim)',
+                                color: 'var(--ae-walk)',
+                                fontWeight: 600,
+                              }
+                            : {
+                                borderColor: 'var(--border-default)',
+                                color: 'var(--text-muted)',
+                              }
+                        }
+                      >
+                        {activeWp.walk ? '静步中' : '静步进点'}
+                      </button>
+                    </div>
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
                     <span>朝向角度 ({activeWp.yaw === undefined ? '自动沿路线' : `${Math.round(activeWp.yaw)}°`})</span>
@@ -1324,6 +1638,22 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                     <span className="font-mono-num text-[10px] text-[var(--text-muted)] shrink-0">
                       {u.tThrow.toFixed(1)}s
                     </span>
+                    {(() => {
+                      const th = strat.actors.find((a) => a.id === u.actorId);
+                      return th ? (
+                        <span
+                          className="px-1 rounded-xs font-mono-num text-[9px] font-bold text-[#0B0E13] shrink-0"
+                          style={{ backgroundColor: th.side === 'CT' ? 'var(--ct)' : 'var(--t)' }}
+                          title={`投掷队员: ${th.label}`}
+                        >
+                          #{th.slot}
+                        </span>
+                      ) : (
+                        <span className="px-1 rounded-xs border border-[var(--border-default)] text-[9px] text-[var(--text-muted)] shrink-0">
+                          独立
+                        </span>
+                      );
+                    })()}
                     <span className="truncate">{u.label}</span>
                     {(u.note || u.imageUrl) && (
                       <span className="text-[10px] font-semibold shrink-0" style={{ color: 'var(--work-ink)' }} title="已附瞄点说明">

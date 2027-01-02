@@ -1,6 +1,14 @@
 import type { CsMapMeta, NukeFloorMode } from '../types/map';
 import { boardActors, measuredPosition, segmentAt } from './reviewTracks';
-import type { ReviewSide, StratActor, StratDocument, StratKeyframe, StratUtility } from '../types/strat';
+import type {
+  ReviewSide,
+  StratActor,
+  StratDocument,
+  StratKeyframe,
+  StratUtility,
+  WaypointAction,
+} from '../types/strat';
+import { evaluateActorLoadoutAtTime } from './stratChoreography';
 import { worldToStage, yawToCanvasRad } from './CoordMapper';
 import {
   drawMapBase,
@@ -31,6 +39,11 @@ export interface EvaluatedActor {
   y: number;
   z: number;
   yaw: number;
+  holding?: boolean;
+  holdRemainingSec?: number;
+  holdAction?: WaypointAction;
+  walking?: boolean;
+  activeKeyframeIdx?: number;
 }
 
 export interface StratEvalOptions {
@@ -205,6 +218,10 @@ export function evaluateActorAtTime(
       y: k0.y,
       z: k0.z,
       yaw: autoYaw,
+      holding: (k0.holdSec || 0) > 0,
+      holdRemainingSec: k0.holdSec || undefined,
+      holdAction: (k0.holdSec || 0) > 0 ? k0.action || 'hold' : undefined,
+      activeKeyframeIdx: 0,
     };
   }
 
@@ -219,6 +236,8 @@ export function evaluateActorAtTime(
       const metrics = computePolylineMetrics(seg);
       autoYaw = metrics.sampleAtDist(metrics.totalLen, 0).tangentYaw;
     }
+    const endHold = Math.max(0, last.holdSec || 0);
+    const stillHolding = endHold > 0 && t < last.t + endHold;
     return {
       id: actor.id,
       slot: actor.slot,
@@ -228,6 +247,10 @@ export function evaluateActorAtTime(
       y: last.y,
       z: last.z,
       yaw: autoYaw,
+      holding: stillHolding,
+      holdRemainingSec: stillHolding ? last.t + endHold - t : undefined,
+      holdAction: stillHolding ? last.action || 'hold' : undefined,
+      activeKeyframeIdx: kfs.length - 1,
     };
   }
 
@@ -243,8 +266,36 @@ export function evaluateActorAtTime(
   const a = kfs[i];
   const b = kfs[i + 1];
   if (!(t >= a.t && t <= b.t)) return null;
-  const span = Math.max(0.001, b.t - a.t);
-  const raw = Math.max(0, Math.min(1, (t - a.t) / span));
+
+  // Stationary pause / angle-hold at waypoint a before departing to waypoint b
+  const rawHold = Math.max(0, a.holdSec || 0);
+  const holdDur = Math.min(Math.max(0, b.t - a.t), rawHold);
+  const departT = a.t + holdDur;
+  if (holdDur > 0.04 && t < departT) {
+    let holdYaw = a.yaw;
+    if (holdYaw === undefined) {
+      const seg = buildActorSegmentPath(a, b, opts);
+      const metrics = computePolylineMetrics(seg);
+      holdYaw = metrics.sampleAtDist(Math.min(40, metrics.totalLen * 0.5), 0).tangentYaw;
+    }
+    return {
+      id: actor.id,
+      slot: actor.slot,
+      side: actor.side,
+      label: actor.label,
+      x: a.x,
+      y: a.y,
+      z: a.z,
+      yaw: holdYaw,
+      holding: true,
+      holdRemainingSec: departT - t,
+      holdAction: a.action || 'hold',
+      activeKeyframeIdx: i,
+    };
+  }
+
+  const span = Math.max(0.001, b.t - departT);
+  const raw = Math.max(0, Math.min(1, (t - departT) / span));
   const isHoldSegment = Math.hypot(b.x - a.x, b.y - a.y) < 12;
 
   if (isHoldSegment) {
@@ -260,13 +311,20 @@ export function evaluateActorAtTime(
       y: a.y,
       z: a.z + (b.z - a.z) * raw,
       yaw: y0 + diff * (raw * raw * (3 - 2 * raw)),
+      holding: true,
+      holdRemainingSec: Math.max(0, b.t - t),
+      holdAction: a.action || 'hold',
+      activeKeyframeIdx: i,
     };
   }
 
   const prevIsStill =
-    i === 0 || Math.hypot(a.x - kfs[i - 1].x, a.y - kfs[i - 1].y) < 12;
+    i === 0 ||
+    holdDur > 0.15 ||
+    Math.hypot(a.x - kfs[i - 1].x, a.y - kfs[i - 1].y) < 12;
   const nextIsStill =
     i === kfs.length - 2 ||
+    (b.holdSec || 0) > 0.15 ||
     Math.hypot(kfs[i + 2].x - b.x, kfs[i + 2].y - b.y) < 12;
 
   // Uniform arc-length speed through waypoints (soft accel/decel only at starts/stops)
@@ -302,6 +360,8 @@ export function evaluateActorAtTime(
     y: sampled.y,
     z: sampled.z,
     yaw,
+    walking: Boolean(b.walk),
+    activeKeyframeIdx: i,
   };
 }
 
@@ -309,6 +369,7 @@ type StageSegment = {
   pts: { sx: number; sy: number; floor: 'upper' | 'lower' }[];
   aT: number;
   bT: number;
+  walk?: boolean;
 };
 
 // Store updates replace keyframe arrays. Undo history can release this geometry with them.
@@ -498,7 +559,13 @@ export function renderStratFrame(
     const floorOfZ = (wz: number): 'upper' | 'lower' =>
       map.hasLower && map.lowerMaxZ !== undefined && wz < map.lowerMaxZ ? 'lower' : 'upper';
 
-    const key = [map.id, floorMode, evalOpts.autoNav, evalOpts.smoothPaths].join('/');
+    const key = [
+      map.id,
+      floorMode,
+      evalOpts.autoNav,
+      evalOpts.smoothPaths,
+      kfs.map((k) => `${k.holdSec || 0}:${k.walk ? 1 : 0}`).join(','),
+    ].join('/');
     const cached = routeCache.get(kfs);
     const stageSegments: StageSegment[] = cached?.key === key ? cached.segments : [];
     if (cached?.key !== key) {
@@ -510,21 +577,21 @@ export function renderStratFrame(
           ...worldToStage(wx, wy, wz, map, floorMode),
           floor: floorOfZ(wz),
         }));
-        stageSegments.push({ pts: stPts, aT: a.t, bT: b.t });
+        stageSegments.push({ pts: stPts, aT: a.t, bT: b.t, walk: Boolean(b.walk) });
       }
       routeCache.set(kfs, { key, segments: stageSegments });
     }
 
-    // Draw planned corridor dashes without crossing Split-mode dual-panel gap
+    // Draw planned corridor dashes without crossing Split-mode dual-panel gap (fine dots for walk segments)
     ctx.strokeStyle = baseColor;
     ctx.fillStyle = baseColor;
     ctx.globalAlpha = isSel ? 0.88 : isEdit ? 0.34 : 0.25;
     ctx.lineWidth = isSel ? 2.2 : 1.5;
-    ctx.setLineDash([5, 4]);
     const portals: { sx: number; sy: number; dir: 'up' | 'down' }[] = [];
-    ctx.beginPath();
     for (const seg of stageSegments) {
       if (seg.pts.length < 2) continue;
+      ctx.setLineDash(seg.walk ? [2, 3.5] : [5, 4]);
+      ctx.beginPath();
       ctx.moveTo(seg.pts[0].sx, seg.pts[0].sy);
       for (let i = 1; i < seg.pts.length; i++) {
         const prevPt = seg.pts[i - 1];
@@ -545,8 +612,8 @@ export function renderStratFrame(
           ctx.lineTo(pt.sx, pt.sy);
         }
       }
+      ctx.stroke();
     }
-    ctx.stroke();
     ctx.setLineDash([]);
 
     // Draw compact floor-transition stair portal markers in Split view
@@ -695,8 +762,34 @@ export function renderStratFrame(
       actor.keyframes.forEach((kf, kIdx) => {
         const st = worldToStage(kf.x, kf.y, kf.z, map, floorMode);
         const isWpSelected = extras.selectedWaypointIdx === kIdx;
+        const holdDur = Math.max(0, kf.holdSec || 0);
+        const holdColor =
+          kf.action === 'throw' ? '#F0B232' : kf.action === 'plant' ? '#EF4444' : '#38BDF8';
         ctx.save();
         ctx.globalAlpha = 1;
+
+        // Subtle aim tick when waypoint specifies manual facing yaw
+        if (kf.yaw !== undefined) {
+          const rad = yawToCanvasRad(kf.yaw);
+          ctx.strokeStyle = holdDur > 0 ? holdColor : baseColor;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(st.sx + Math.cos(rad) * 7, st.sy + Math.sin(rad) * 7);
+          ctx.lineTo(st.sx + Math.cos(rad) * 15, st.sy + Math.sin(rad) * 15);
+          ctx.stroke();
+        }
+
+        // Hold / angle-hold outer ring
+        if (holdDur > 0) {
+          ctx.strokeStyle = holdColor;
+          ctx.lineWidth = 1.9;
+          ctx.setLineDash([3, 2]);
+          ctx.beginPath();
+          ctx.arc(st.sx, st.sy, isWpSelected ? 14 : 11, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
         if (isWpSelected) {
           ctx.strokeStyle = '#F0B232';
           ctx.lineWidth = 2.4;
@@ -718,9 +811,27 @@ export function renderStratFrame(
         ctx.textBaseline = 'middle';
         ctx.fillText(String(kIdx + 1), st.sx, st.sy + 0.5);
 
+        if (holdDur > 0) {
+          const actionShort =
+            kf.action === 'throw' ? '投' : kf.action === 'plant' ? '包' : kf.action === 'peek' ? '拉' : '架';
+          const hPill = `${actionShort} ${holdDur.toFixed(1)}s`;
+          ctx.font = '700 8.5px "JetBrains Mono", "PingFang SC", sans-serif';
+          const hw = ctx.measureText(hPill).width + 7;
+          const hy = isWpSelected ? st.sy + 18 : st.sy + 15;
+          ctx.fillStyle = 'rgba(11, 14, 19, 0.92)';
+          ctx.strokeStyle = holdColor;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.roundRect(st.sx - hw / 2, hy - 6, hw, 12, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = holdColor;
+          ctx.fillText(hPill, st.sx, hy + 0.4);
+        }
+
         if (isWpSelected) {
-          const pill = `${kf.t.toFixed(1)}s`;
-          ctx.font = '700 9.5px "JetBrains Mono", monospace';
+          const pill = `${kf.t.toFixed(1)}s${kf.walk ? ' · 静' : ''}`;
+          ctx.font = '700 9.5px "JetBrains Mono", "PingFang SC", sans-serif';
           const pw = ctx.measureText(pill).width + 8;
           ctx.fillStyle = 'rgba(11, 14, 19, 0.92)';
           ctx.strokeStyle = '#F0B232';
@@ -938,14 +1049,31 @@ export function renderStratFrame(
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Origin stand-point dot
-        ctx.fillStyle = '#0B0E13';
-        ctx.strokeStyle = isUtilSelected ? '#F0B232' : utilColor;
-        ctx.lineWidth = isUtilSelected ? 2.2 : 1.6;
-        ctx.beginPath();
-        ctx.arc(fromS.sx, fromS.sy, isUtilSelected ? 6.5 : 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        // Origin stand-point dot with bound thrower slot badge (#1..#5)
+        const thrower = actors.find((a) => a.id === u.actorId);
+        if (thrower) {
+          const tColor = thrower.side === 'CT' ? '#4DA6FF' : '#F0B232';
+          ctx.fillStyle = tColor;
+          ctx.strokeStyle = isUtilSelected ? '#FFFFFF' : '#0B0E13';
+          ctx.lineWidth = isUtilSelected ? 2 : 1.4;
+          ctx.beginPath();
+          ctx.arc(fromS.sx, fromS.sy, isUtilSelected ? 8.2 : 6.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#0B0E13';
+          ctx.font = '800 8px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(thrower.slot), fromS.sx, fromS.sy + 0.5);
+        } else {
+          ctx.fillStyle = '#0B0E13';
+          ctx.strokeStyle = isUtilSelected ? '#F0B232' : utilColor;
+          ctx.lineWidth = isUtilSelected ? 2.2 : 1.6;
+          ctx.beginPath();
+          ctx.arc(fromS.sx, fromS.sy, isUtilSelected ? 6.5 : 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
 
         // Landing badge (always selectable!)
         if (isUtilSelected) {
@@ -1003,11 +1131,14 @@ export function renderStratFrame(
     }
   }
 
-  // 6. Animated Actors + Edit Aim Handle
+  // 6. Animated Actors + Dynamic Loadouts + Hold Stance + Edit Aim Handle
   for (const actor of visible) {
     const evaled = evaluateActorAtTime(actor, t, evalOpts);
     if (!evaled) continue;
     const isSel = isEdit && selSet.has(actor.id);
+    const loadoutState = actor.recording
+      ? null
+      : evaluateActorLoadoutAtTime(actor, utilities, t);
     drawPlayerToken(
       ctx,
       {
@@ -1020,6 +1151,17 @@ export function renderStratFrame(
         z: evaled.z,
         yaw: evaled.yaw,
         hp: 100,
+        armor: loadoutState?.armor,
+        hasKit: loadoutState?.hasKit,
+        hasC4: loadoutState?.hasC4,
+        weapon: loadoutState?.activeWeapon,
+        primaryWeapon: loadoutState?.primaryWeapon,
+        walking: evaled.walking,
+        carriedUtilities: loadoutState?.remainingUtilities,
+        holdingState:
+          evaled.holding && (evaled.holdRemainingSec || 0) > 0.05
+            ? { remainingSec: evaled.holdRemainingSec || 0, action: evaled.holdAction }
+            : undefined,
         alive: true,
       },
       opts,

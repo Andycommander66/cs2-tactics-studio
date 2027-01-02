@@ -30,6 +30,12 @@
   --danger-dim: rgba(229, 83, 75, 0.18);
   --success: #4ea87c;
   --warning: #e5a93b;
+  --ae-hold: #38bdf8;
+  --ae-hold-dim: rgba(56, 189, 248, 0.16);
+  --ae-amber: #f0b232;
+  --ae-amber-dim: rgba(240, 178, 50, 0.16);
+  --ae-walk: #c4b5fd;
+  --ae-walk-dim: rgba(167, 139, 250, 0.18);
 
   --scrollbar-thumb: #35332e;
 
@@ -130,6 +136,12 @@
   --danger-dim: rgba(201, 59, 43, 0.12);
   --success: #3f7358;
   --warning: #b8780c;
+  --ae-hold: #0369a1;
+  --ae-hold-dim: rgba(3, 105, 161, 0.14);
+  --ae-amber: #9a5804;
+  --ae-amber-dim: rgba(154, 88, 4, 0.14);
+  --ae-walk: #6d28d9;
+  --ae-walk-dim: rgba(109, 40, 217, 0.14);
 
   --scrollbar-thumb: #cfc9bc;
 }

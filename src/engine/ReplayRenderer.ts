@@ -1268,6 +1268,8 @@ export function drawPlayerToken(
     inSmoke?: boolean;
     inFire?: boolean;
     recentlyHurt?: number;
+    carriedUtilities?: GrenadeType[];
+    holdingState?: { remainingSec: number; action?: string };
   },
   opts: RenderOptions,
   isSelected = false
@@ -1483,7 +1485,7 @@ export function drawPlayerToken(
   ctx.textBaseline = 'middle';
   ctx.fillText(String(p.slot), st.sx, st.sy + 0.5);
 
-  // Tactile C4 carrier badge
+  // Tactile C4 carrier badge (T) or Defuse Kit badge (CT)
   if (p.hasC4) {
     ctx.fillStyle = '#EF4444';
     ctx.strokeStyle = '#0B0E13';
@@ -1492,6 +1494,54 @@ export function drawPlayerToken(
     ctx.roundRect(st.sx + r - 4, st.sy - r - 2, 7, 5, 1);
     ctx.fill();
     ctx.stroke();
+  } else if (p.hasKit) {
+    ctx.fillStyle = '#38BDF8';
+    ctx.strokeStyle = '#0B0E13';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(st.sx + r - 1.5, st.sy - r + 0.5, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Active angle-hold / throw-aim / plant stance ring & pill
+  if (p.holdingState && p.holdingState.remainingSec > 0.05) {
+    const hColor =
+      p.holdingState.action === 'throw'
+        ? '#F0B232'
+        : p.holdingState.action === 'plant'
+          ? '#EF4444'
+          : '#38BDF8';
+    const hText =
+      p.holdingState.action === 'throw'
+        ? `瞄点 ${p.holdingState.remainingSec.toFixed(1)}s`
+        : p.holdingState.action === 'plant'
+          ? `下包 ${p.holdingState.remainingSec.toFixed(1)}s`
+          : p.holdingState.action === 'peek'
+            ? `拉枪 ${p.holdingState.remainingSec.toFixed(1)}s`
+            : `架枪 ${p.holdingState.remainingSec.toFixed(1)}s`;
+    ctx.strokeStyle = hColor;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([3, 2]);
+    ctx.beginPath();
+    ctx.arc(st.sx, st.sy, r + 3.8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.font = '700 8.5px "JetBrains Mono", "PingFang SC", sans-serif';
+    const hw = ctx.measureText(hText).width + 8;
+    const hy = st.sy - r - 12;
+    ctx.fillStyle = 'rgba(11, 14, 19, 0.9)';
+    ctx.strokeStyle = hColor;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.roundRect(st.sx - hw / 2, hy - 6, hw, 12, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = hColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(hText, st.sx, hy + 0.4);
   }
 
   // In-Smoke ("混烟") top-right cloud pip
@@ -1582,6 +1632,34 @@ export function drawPlayerToken(
       );
     }
     ctx.textAlign = 'center';
+
+    // Compact remaining carried grenade pips underneath nameplate
+    if (p.carriedUtilities && p.carriedUtilities.length > 0) {
+      const pipSize = 4.2;
+      const gap = 2.6;
+      const totalW = p.carriedUtilities.length * pipSize + (p.carriedUtilities.length - 1) * gap;
+      const startX = st.sx - totalW / 2;
+      const py = ty + 10.5;
+      p.carriedUtilities.forEach((g, idx) => {
+        const px = startX + idx * (pipSize + gap);
+        ctx.fillStyle =
+          g === 'smoke'
+            ? '#CBD5E1'
+            : g === 'flash'
+              ? '#FACC15'
+              : g === 'he'
+                ? '#F87171'
+                : g === 'decoy'
+                  ? '#A78BFA'
+                  : '#FB923C';
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.roundRect(px, py - pipSize / 2, pipSize, pipSize, 1.2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
   }
 
   ctx.restore();

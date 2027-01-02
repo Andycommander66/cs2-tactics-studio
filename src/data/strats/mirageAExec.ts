@@ -43,6 +43,12 @@ export const MIRAGE_A_EXEC_STRAT: StratDocument = {
       side: 'T',
       slot: 1,
       label: '突破手 (A1)',
+      loadout: {
+        primary: 'ak47',
+        secondary: 'glock',
+        armor: 'helmet',
+        utilities: ['flash', 'flash', 'molotov'],
+      },
       keyframes: [
         { t: 0, x: W(882, 592)[0], y: W(882, 592)[1], z: 0 },
         { t: 7, x: W(698, 658)[0], y: W(698, 658)[1], z: 0 },
@@ -56,6 +62,12 @@ export const MIRAGE_A_EXEC_STRAT: StratDocument = {
       side: 'T',
       slot: 2,
       label: '二楼 (Palace)',
+      loadout: {
+        primary: 'ak47',
+        secondary: 'glock',
+        armor: 'helmet',
+        utilities: ['molotov', 'flash'],
+      },
       keyframes: [
         { t: 0, x: W(878, 622)[0], y: W(878, 622)[1], z: 0 },
         { t: 8, x: W(690, 774)[0], y: W(690, 774)[1], z: 0 },
@@ -69,6 +81,13 @@ export const MIRAGE_A_EXEC_STRAT: StratDocument = {
       side: 'T',
       slot: 3,
       label: '下包位 (Stairs 烟)',
+      loadout: {
+        primary: 'ak47',
+        secondary: 'glock',
+        armor: 'helmet',
+        hasC4: true,
+        utilities: ['smoke', 'flash'],
+      },
       keyframes: [
         { t: 0, x: W(884, 600)[0], y: W(884, 600)[1], z: 0 },
         { t: 6.5, x: W(760, 632)[0], y: W(760, 632)[1], z: 0 },
@@ -82,6 +101,12 @@ export const MIRAGE_A_EXEC_STRAT: StratDocument = {
       side: 'T',
       slot: 4,
       label: '道具位 (Jungle 烟)',
+      loadout: {
+        primary: 'ak47',
+        secondary: 'glock',
+        armor: 'helmet',
+        utilities: ['smoke', 'flash', 'he'],
+      },
       keyframes: [
         { t: 0, x: W(896, 574)[0], y: W(896, 574)[1], z: 0 },
         { t: 7, x: W(742, 616)[0], y: W(742, 616)[1], z: 0 },
@@ -94,6 +119,12 @@ export const MIRAGE_A_EXEC_STRAT: StratDocument = {
       side: 'T',
       slot: 5,
       label: '自由人 (CT 烟/闪)',
+      loadout: {
+        primary: 'awp',
+        secondary: 'p250',
+        armor: 'helmet',
+        utilities: ['smoke', 'flash', 'flash'],
+      },
       keyframes: [
         { t: 0, x: W(872, 558)[0], y: W(872, 558)[1], z: 0 },
         { t: 7.5, x: W(728, 638)[0], y: W(728, 638)[1], z: 0 },

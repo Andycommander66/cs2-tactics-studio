@@ -101,8 +101,16 @@ export async function validateStratDocument(doc, mapsMeta, { teaching = false } 
         if (typeof kf.t !== 'number' || kf.t < prevT) {
           errors.push(`Actor "${a.id}" keyframe times are not monotonic`);
         }
+        if (kf.holdSec !== undefined && (typeof kf.holdSec !== 'number' || !Number.isFinite(kf.holdSec) || kf.holdSec < 0 || kf.holdSec > 120)) {
+          errors.push(`Actor "${a.id}" keyframe @ t=${kf.t} has invalid holdSec (${kf.holdSec})`);
+        }
         prevT = kf.t;
         checkPointBounds([kf.x, kf.y, kf.z ?? 0], `Actor ${a.id} @ t=${kf.t}`);
+      }
+      if (a.loadout?.utilities !== undefined) {
+        if (!Array.isArray(a.loadout.utilities) || a.loadout.utilities.length > 4 || a.loadout.utilities.some((g) => !VALID_UTILS.has(g))) {
+          errors.push(`Actor "${a.id}" has invalid loadout.utilities (max 4 valid grenade types)`);
+        }
       }
     }
   }
