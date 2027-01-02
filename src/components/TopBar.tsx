@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, BarChart3, BookOpen, Clapperboard, Eye, FilePlus2, Flame, FolderOpen, GraduationCap,
-  Keyboard, Layers, Library, Maximize2, Minimize2, Moon, PanelLeft, PanelRight, Plus,
+  ArrowLeft, BarChart3, BookOpen, Clapperboard, Eye, FilePlus2, Flame, FolderKanban, FolderOpen, GraduationCap,
+  Keyboard, Layers, LayoutGrid, Library, Maximize2, Minimize2, Moon, PanelLeft, PanelRight, Plus,
   Radar, Ruler, Search, Share2, SlidersHorizontal, Sun, Tag, TrendingUp, Waypoints, Crosshair,
   type LucideIcon,
 } from 'lucide-react';
 import { CS_MAPS, MAP_LIST } from '../data/maps';
 import { BUILTIN_STRAT_IDS, useStudioStore, type StudioMode } from '../store/useStudioStore';
+import { useWorkspaceLayoutStore } from '../store/useWorkspaceLayoutStore';
+import { WorkspaceLayoutMenu } from './WorkspaceChrome';
 import { navigateHostWithTransition, requestHostFullscreen } from '../bridge/mkdocsBridge';
 import type { MapId } from '../types/map';
 import { TacticalTooltip } from './TacticalTooltip';
@@ -28,7 +30,7 @@ const Scout = React.lazy(() => import('./Scout'));
 const query = new URLSearchParams(typeof window !== 'undefined' ? location.search : '');
 const fromHub = query.get('hub') === '1';
 const initialTool = query.get('tool');
-type Panel = 'guide' | 'scout' | 'lineups' | 'boards' | 'demos' | 'tools' | 'layers' | null;
+type Panel = 'guide' | 'scout' | 'lineups' | 'boards' | 'demos' | 'tools' | 'layers' | 'layout' | null;
 interface Command {
   icon: LucideIcon; label: string; run: () => void; words?: string; pressed?: boolean; shortcut?: string;
 }
@@ -87,6 +89,8 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
   const setShortcutsOpen = useStudioStore((s) => s.setShortcutsOpen);
   const setExportModalOpen = useStudioStore((s) => s.setExportModalOpen);
   const setPendingNoteInsert = useStudioStore((s) => s.setPendingNoteInsert);
+  const binOpen = useWorkspaceLayoutStore((s) => s.binOpen);
+  const toggleBin = useWorkspaceLayoutStore((s) => s.toggleBin);
 
 
   const activeDemo = demos.find((d) => d.id === activeDemoId);
@@ -221,6 +225,7 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
   if (replay) quick.push({ icon: BarChart3, label: tr('对局数据','Statistics'), run: showStats, shortcut: 'Tab', words: '经济 KDA' });
   const settings: Command[] = [
     { icon: GraduationCap, label: tr('新手教程','Quick tour'), run: () => open('guide'), words: '入门 帮助 指南 快速上手 help tutorial' },
+    { icon: LayoutGrid, label: tr('工作区布局与预设','Workspace layout & presets'), run: () => open('layout'), words: '布局 预设 浮动 停靠 adobe layout preset dock float' },
     { icon: Keyboard, label: tStudio(lang, 'shortcuts'), run: () => setShortcutsOpen(true), shortcut: '?' },
     { icon: Sun, label: tStudio(lang, 'toggleTheme'), run: switchTheme },
     { icon: Tag, label: tStudio(lang, 'toggleLang'), run: switchLang },
@@ -262,6 +267,7 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
           <Search/><span>{tools}</span><kbd>Ctrl K</kbd>
         </button>
         <button onClick={() => open('guide')} className="work-guide" data-testid="guide-btn" title={guide} aria-label={guide}><GraduationCap/><span>{guide}</span></button>
+        <button className="work-layout hidden md:inline-flex" data-testid="workspace-layout-btn" onClick={() => open('layout')} title={tr('工作区布局与预设','Workspace layout & presets')} aria-label={tr('布局','Layout')}><LayoutGrid/><span>{tr('布局','Layout')}</span></button>
         <button className="work-lang" data-testid="lang-toggle-btn" onClick={switchLang} title={tStudio(lang, 'toggleLang')}>{tStudio(lang, 'langChip')}</button>
         <button className="work-theme" onClick={switchTheme} title={tStudio(lang, 'toggleTheme')}>{theme === 'dark' ? <Sun/> : <Moon/>}</button>
         <button className="work-full" data-testid="fullscreen-btn" onClick={requestHostFullscreen}
@@ -305,7 +311,20 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
         {replay ? <>
           <button className="work-scout" data-testid="scout-btn" onClick={() => open('scout')}><Radar/>Scout</button>
           <button className="work-stats" data-testid="stats-drawer-btn" onClick={showStats} title={tr('对局数据','Match stats')}><BarChart3/><span>{tr('数据','Stats')}</span></button>
-        </> : <button className="work-lineups" data-testid="lineups-btn" onClick={() => open('lineups')} title={tr('道具库','Lineups')}><Crosshair/><span>{tr('道具库','Lineups')}</span></button>}
+        </> : <>
+          {editable && !present && (
+            <button
+              className="hidden lg:inline-flex"
+              data-testid="topbar-bin-btn"
+              aria-pressed={binOpen}
+              onClick={toggleBin}
+              title={tr('导演素材与动作箱','Director Asset Bin')}
+            >
+              <FolderKanban/><span>{tr('素材箱','Bin')}</span>
+            </button>
+          )}
+          <button className="work-lineups" data-testid="lineups-btn" onClick={() => open('lineups')} title={tr('道具库','Lineups')}><Crosshair/><span>{tr('道具库','Lineups')}</span></button>
+        </>}
         <button className="work-insert" data-testid="write-to-note-btn" onClick={writeToNote} title={tr('写入笔记','Insert in notes')}><BookOpen/><span>{tr('写入笔记','Insert in notes')}</span></button>
         <button className="work-export" onClick={exportCurrent} title={tr('导出与分享','Export and share')}><Share2/><span>{tr('导出','Export')}</span></button>
         {(!present || activeStrat?.review) && <button data-testid="right-toggle" onClick={toggleRight} aria-pressed={rightPanelOpen}
@@ -315,6 +334,7 @@ export const TopBar = React.memo(function TopBar({ onImportFiles, onNewBoard }: 
 
     {panel === 'boards' && <BoardLibrary close={close} create={newBoard}/>}
     {panel === 'demos' && <DemoLibrary close={close} onImport={importFile}/>}
+    {panel === 'layout' && <WorkspaceLayoutMenu close={close}/>}
     {panel === 'scout' && activeDemo && <React.Suspense fallback={null}><Scout demo={activeDemo} en={en} close={close}/></React.Suspense>}
     {panel === 'guide' && <StudioGuide close={close} change={changeMode}/>}
     {panel === 'lineups' && <StudioDialog title={tr('道具库', 'Lineups')} close={close} variant="work-catalog">

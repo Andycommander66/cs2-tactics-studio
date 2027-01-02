@@ -90,6 +90,8 @@ import {
 import { AdmonitionExtension, Cs2EmbedExtension } from './notes/tiptapExtensions';
 import { downloadBlob } from '../engine/Recorder';
 import { useViewport } from '../hooks/useViewport';
+import { useWorkspaceLayoutStore } from '../store/useWorkspaceLayoutStore';
+import { PanelResizeHandle } from './WorkspaceChrome';
 
 import { ConfirmDelete, StudioDialog } from './StudioDialog';
 
@@ -146,6 +148,11 @@ export const NotesStudio = React.memo(function NotesStudio({ onDirty }: { onDirt
   const initialNoteView = useStudioStore((s) => s.initialNoteView);
   const pendingNoteInsert = useStudioStore((s) => s.pendingNoteInsert);
   const setPendingNoteInsert = useStudioStore((s) => s.setPendingNoteInsert);
+  const notesSidebarWidth = useWorkspaceLayoutStore((s) => s.notesSidebarWidth);
+  const setNotesSidebarWidth = useWorkspaceLayoutStore((s) => s.setNotesSidebarWidth);
+  const notesSplitRatio = useWorkspaceLayoutStore((s) => s.notesSplitRatio);
+  const setNotesSplitRatio = useWorkspaceLayoutStore((s) => s.setNotesSplitRatio);
+  const splitContainerRef = useRef<HTMLDivElement>(null);
 
   const activeRound = activeDemo?.rounds[selectedRoundIdx];
 
@@ -872,16 +879,18 @@ export const NotesStudio = React.memo(function NotesStudio({ onDirty }: { onDirt
 
       {/* Left Sidebar: Word-Style Outline & Notes Library Tabs (Drawer on <1024px) */}
       {leftPanelOpen && (
+        <>
         <aside
           data-testid="notes-library-sidebar"
           className={`${
             isTabletOrSmaller
-              ? 'w-[min(280px,84vw)] absolute inset-y-0 left-0 z-40 shadow-2xl'
-              : 'w-64 shrink-0'
-          } border-r flex flex-col min-h-0`}
+              ? 'w-[min(280px,84vw)] absolute inset-y-0 left-0 z-40 shadow-2xl border-r'
+              : 'shrink-0 border-r'
+          } flex flex-col min-h-0`}
           style={{
             backgroundColor: 'var(--bg-panel)',
             borderColor: 'var(--border-default)',
+            ...(isTabletOrSmaller ? {} : { width: notesSidebarWidth }),
           }}
         >
           <div className="p-2 border-b border-[var(--border-subtle)] flex items-center justify-between gap-1.5 relative">
@@ -1142,6 +1151,16 @@ export const NotesStudio = React.memo(function NotesStudio({ onDirty }: { onDirt
             <RefreshCw size={14}/>{en ? 'Restore templates' : '恢复已移除的范本'} ({removed.length})
           </button>}
         </aside>
+        {!isTabletOrSmaller && (
+          <PanelResizeHandle
+            axis="vertical"
+            testId="resize-handle-notes-sidebar"
+            onDelta={(dx) => setNotesSidebarWidth(useWorkspaceLayoutStore.getState().notesSidebarWidth + dx)}
+            onReset={() => setNotesSidebarWidth(288)}
+            title="拖拽调整笔记侧栏宽度（双击恢复默认）"
+          />
+        )}
+        </>
       )}
 
       {/* Main Word-Style Document Workbench */}
@@ -1525,7 +1544,7 @@ export const NotesStudio = React.memo(function NotesStudio({ onDirty }: { onDirt
         )}
 
         {/* Document Workspace Body */}
-        <div className="flex-1 min-h-0 flex relative overflow-hidden">
+        <div ref={splitContainerRef} className="flex-1 min-h-0 flex relative overflow-hidden">
           {findOpen && (
             <div
               className="absolute top-3 right-5 z-30 p-1.5 rounded-lg border shadow-xl flex items-center gap-1.5"
@@ -1557,8 +1576,9 @@ export const NotesStudio = React.memo(function NotesStudio({ onDirty }: { onDirt
           {(viewMode === 'source' || viewMode === 'split') && (
             <div
               className={`${
-                viewMode === 'split' ? 'w-[44%] border-r border-[var(--border-default)]' : 'w-full'
+                viewMode === 'split' ? 'border-r border-[var(--border-default)] shrink-0' : 'w-full'
               } min-h-0 flex flex-col`}
+              style={viewMode === 'split' ? { width: `${notesSplitRatio * 100}%` } : undefined}
             >
               <textarea
                 ref={textareaRef}
@@ -1586,12 +1606,25 @@ export const NotesStudio = React.memo(function NotesStudio({ onDirty }: { onDirt
             </div>
           )}
 
+          {viewMode === 'split' && (
+            <PanelResizeHandle
+              axis="vertical"
+              testId="resize-handle-notes-split"
+              onDelta={(dx) => {
+                const w = splitContainerRef.current?.clientWidth || window.innerWidth;
+                setNotesSplitRatio(useWorkspaceLayoutStore.getState().notesSplitRatio + dx / Math.max(200, w));
+              }}
+              onReset={() => setNotesSplitRatio(0.5)}
+              title="拖拽调整源码与预览栏比例（双击对半平分）"
+            />
+          )}
+
           {(viewMode === 'wysiwyg' || viewMode === 'split') && (
             <div
               ref={paperScrollRef}
               data-testid="notes-wysiwyg-canvas"
               className={`${
-                viewMode === 'split' ? 'w-[56%]' : 'w-full'
+                viewMode === 'split' ? 'flex-1 min-w-0' : 'w-full'
               } min-h-0 overflow-y-auto px-5 py-6 sm:px-10 sm:py-8 tactical-scroll`}
               style={{ backgroundColor: 'var(--bg-app)' }}
             >

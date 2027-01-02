@@ -124,11 +124,13 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
       className={`${
         isOverlay
           ? 'w-[min(280px,86vw)] absolute inset-y-0 right-0 z-40 shadow-2xl'
-          : 'w-[var(--inspector-w)] shrink-0'
-      } flex flex-col border-l overflow-y-auto tactical-scroll p-2.5 gap-3`}
+          : 'w-full h-full min-w-0 flex-1'
+      } flex flex-col overflow-y-auto tactical-scroll p-2.5 gap-3`}
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',
+        containerType: 'inline-size',
+        containerName: 'inspector',
       }}
     >
       {isOverlay && onClose && (
@@ -1089,14 +1091,14 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                   {(selectedActor.loadout?.utilities || []).length}/4
                 </span>
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="inspector-presets grid grid-cols-2 gap-1">
                 {LOADOUT_PRESETS.map((preset) => (
                   <button
                     key={preset.id}
                     type="button"
                     data-testid={`loadout-preset-${preset.id}`}
                     onClick={() => applyActorLoadoutPreset(selectedActor.id, preset.id)}
-                    className="px-1.5 py-0.5 rounded-xs border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[10px] text-[var(--text-secondary)]"
+                    className="h-6 px-1.5 rounded-xs border border-[var(--border-default)] hover:bg-[var(--bg-hover)] text-[11px] text-[var(--text-secondary)] whitespace-nowrap truncate"
                   >
                     {en ? preset.enLabel : preset.label}
                   </button>
@@ -1111,7 +1113,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                       primary: e.target.value || undefined,
                     })
                   }
-                  className="h-6 px-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[10px] outline-none"
+                  className="h-7 px-1.5 w-full min-w-0 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[11px] truncate outline-none"
                 >
                   {PRIMARY_WEAPON_OPTIONS.map((w) => (
                     <option key={w.value} value={w.value}>
@@ -1127,7 +1129,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                       secondary: e.target.value || undefined,
                     })
                   }
-                  className="h-6 px-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[10px] outline-none"
+                  className="h-7 px-1.5 w-full min-w-0 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[11px] truncate outline-none"
                 >
                   {SECONDARY_WEAPON_OPTIONS.map((w) => (
                     <option key={w.value} value={w.value}>
@@ -1136,7 +1138,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                   ))}
                 </select>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="grid grid-cols-4 gap-1">
                 {(['none', 'kevlar', 'helmet'] as const).map((arm) => {
                   const active = (selectedActor.loadout?.armor || 'none') === arm;
                   const lbl = arm === 'none' ? '无甲' : arm === 'kevlar' ? '半甲' : '全甲';
@@ -1145,7 +1147,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                       key={arm}
                       type="button"
                       onClick={() => updateActorLoadout(selectedActor.id, { armor: arm })}
-                      className="px-1.5 py-0.5 rounded-xs border text-[10px]"
+                      className="h-6 px-1 rounded-xs border text-[11px] whitespace-nowrap flex items-center justify-center"
                       style={
                         active
                           ? {
@@ -1175,7 +1177,8 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                         : { hasKit: !selectedActor.loadout?.hasKit }
                     )
                   }
-                  className={`ml-auto px-1.5 py-0.5 rounded-xs border text-[10px] font-bold ${
+                  title={selectedActor.side === 'T' ? '携带 C4 炸弹' : '携带拆弹器'}
+                  className={`h-6 px-1 rounded-xs border text-[11px] font-bold whitespace-nowrap flex items-center justify-center ${
                     selectedActor.side === 'T'
                       ? selectedActor.loadout?.hasC4
                         ? 'border-[#EF4444] bg-[#EF4444]/20 text-[#F87171]'
@@ -1185,7 +1188,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                         : 'border-[var(--border-default)] text-[var(--text-muted)]'
                   }`}
                 >
-                  {selectedActor.side === 'T' ? 'C4 炸弹' : '拆弹器'}
+                  {selectedActor.side === 'T' ? 'C4' : '拆弹'}
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-1">
@@ -1238,17 +1241,17 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
             </div>
 
             <div>
-              <div className="text-[11px] font-semibold mb-1 flex items-center justify-between gap-1">
-                <span>走位点 ({selectedActor.keyframes.length})</span>
-                <div className="flex items-center gap-1.5">
+              <div className="text-[11px] font-semibold mb-1.5 flex flex-wrap items-center justify-between gap-1">
+                <span className="whitespace-nowrap">走位点 ({selectedActor.keyframes.length})</span>
+                <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setStratTool('waypoint')}
                     style={{ color: 'var(--work-ink)' }}
-                    className="text-[10px] hover:underline font-medium"
+                    className="px-1.5 py-0.5 rounded-xs bg-[var(--bg-panel)] border border-[var(--border-subtle)] text-[10.5px] hover:bg-[var(--bg-hover)] font-medium whitespace-nowrap"
                     title="切换到走位工具后点击地图追加路线点"
                   >
-                    + 地图加点
+                    +地图加点
                   </button>
                   <button
                     type="button"
@@ -1261,10 +1264,10 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                       setActorWaypointHold(selectedActor.id, idx, curHold + 2, true, 'hold');
                     }}
                     style={{ color: 'var(--ct)' }}
-                    className="text-[10px] hover:underline font-medium"
+                    className="px-1.5 py-0.5 rounded-xs bg-[var(--bg-panel)] border border-[var(--border-subtle)] text-[10.5px] hover:bg-[var(--bg-hover)] font-medium whitespace-nowrap"
                     title="在所选走位点（默认终点）追加 2 秒原地架枪驻留时间"
                   >
-                    +2s 架枪
+                    +2s架枪
                   </button>
                   <button
                     type="button"
@@ -1288,7 +1291,7 @@ export const StratInspector: React.FC<StratInspectorProps> = ({
                         }),
                       }))
                     }
-                    className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-0.5"
+                    className="px-1.5 py-0.5 rounded-xs bg-[var(--bg-panel)] border border-[var(--border-subtle)] text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-0.5 whitespace-nowrap"
                     title="重置所选走位点朝向为自动沿路径朝前"
                   >
                     <RotateCcw className="w-2.5 h-2.5" /> 自动朝向

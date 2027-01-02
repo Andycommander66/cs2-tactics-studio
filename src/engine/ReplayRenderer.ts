@@ -55,6 +55,7 @@ export interface RenderOptions {
   showNames: boolean;
   followPlayerId: number | null;
   cameraZoom?: number;
+  screenScale?: number;
   hoverStagePos?: [number, number] | null;
 }
 
@@ -114,6 +115,7 @@ export function layoutCalloutLabels(
     panelFloor: 'upper' | 'lower';
     calloutLang: CalloutLang;
     zoom?: number;
+    screenScale?: number;
     hoverLocalPos?: [number, number] | null;
     measureWidth?: (text: string, fontSize: number, bold: boolean) => number;
   }
@@ -121,9 +123,11 @@ export function layoutCalloutLabels(
   const { hasLower, floorMode, panelFloor, calloutLang, hoverLocalPos, measureWidth } = opts;
   if (calloutLang === 'off') return [];
 
-  const zoom = Math.max(0.65, opts.zoom ?? 1);
-  const u = 1 / Math.pow(zoom, 0.72);
-  const minorAlpha = zoom >= 1.28 ? Math.min(1, (zoom - 1.25) / 0.28) : 0;
+  const effectiveScale = Math.max(0.12, opts.screenScale ?? 0.68 * Math.max(0.65, opts.zoom ?? 1));
+  const hideMajors = effectiveScale < 0.28;
+  const minorAlpha = effectiveScale >= 0.78 ? Math.min(1, (effectiveScale - 0.76) / 0.22) : 0;
+  const zoomBoost = Math.max(0.9, Math.min(1.18, Math.pow(effectiveScale / 0.68, 0.15)));
+  const uLayout = Math.max(0.16, Math.min(2.2, (11.2 * zoomBoost) / (effectiveScale * 10.6)));
 
   const eligible: MapCallout[] = [];
   for (const c of callouts) {
@@ -157,20 +161,20 @@ export function layoutCalloutLabels(
 
   const placed: PlacedCalloutLabel[] = [];
   const placedBoxes: [number, number, number, number][] = [];
-  const pad = 2.5 * u;
+  const pad = 2.5 * uLayout;
   const offsets: [number, number][] = [
     [0, 0],
-    [0, -11 * u],
-    [0, 11 * u],
-    [12 * u, 0],
-    [-12 * u, 0],
+    [0, -11 * uLayout],
+    [0, 11 * uLayout],
+    [12 * uLayout, 0],
+    [-12 * uLayout, 0],
   ];
   const siteOffsets: [number, number][] = [
     [0, 0],
-    [0, -14 * u],
-    [0, 14 * u],
-    [0, -24 * u],
-    [0, 24 * u],
+    [0, -14 * uLayout],
+    [0, 14 * uLayout],
+    [0, -24 * uLayout],
+    [0, 24 * uLayout],
   ];
 
   const overlaps = (bx: number, by: number, bw: number, bh: number): boolean => {
@@ -191,11 +195,15 @@ export function layoutCalloutLabels(
     const isCTSpawn = isSpawn && !isTSpawn;
 
     if (isMinor && !isHovered && minorAlpha <= 0) continue;
+    if (hideMajors && !isSite && !isSpawn && !isHovered) continue;
 
     const text = formatCalloutText(c, calloutLang);
     if (!text) continue;
 
     const baseFont = isSite ? 12.2 : isSpawn ? 11.2 : isMinor ? 9.6 : 10.6;
+    const baseScreenPx = isSite ? 12.6 : isSpawn ? 11.6 : isMinor ? 10.2 : 11.0;
+    const targetScreenPx = baseScreenPx * zoomBoost;
+    const u = Math.max(0.16, Math.min(2.2, (targetScreenPx / effectiveScale) / baseFont));
     const fontSize = baseFont * u;
     const textW = measureWidth
       ? measureWidth(text, fontSize, isSite || isSpawn)
@@ -643,6 +651,7 @@ export function drawMapBase(
         panelFloor: panel.floor,
         calloutLang,
         zoom: opts.cameraZoom ?? 1,
+        screenScale: opts.screenScale,
         hoverLocalPos: inPanel,
         measureWidth: (text, fontSize, bold) => {
           ctx.font = `${bold ? 700 : 600} ${fontSize.toFixed(2)}px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif`;

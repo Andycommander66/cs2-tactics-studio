@@ -6,16 +6,26 @@ import { Killfeed } from './components/Killfeed';
 import { ReplayBroadcastHud } from './components/ReplayBroadcastHud';
 import { ReplayTimeline } from './components/ReplayTimeline';
 import { StratInspector } from './components/StratInspector';
+import { StratDirectorBin } from './components/StratDirectorBin';
 import { StratTimeline } from './components/StratTimeline';
 import { StratToolbar } from './components/StratToolbar';
+import { TouchStratDock } from './components/TouchStratDock';
 import { TacticalCanvas, type TacticalCanvasHandle } from './components/TacticalCanvas';
 import { TeamHud } from './components/TeamHud';
 import { BoardActions, ReviewDesk } from './components/ReviewDesk';
 import { isLegacyRound } from './engine/reviewTracks';
 import { TopBar } from './components/TopBar';
+import {
+  AdobePanelHeader,
+  DraggableHudWidget,
+  FloatingPanelWindow,
+  PanelResizeHandle,
+  WorkspaceDropZoneOverlay,
+} from './components/WorkspaceChrome';
 import { CanvasRecorder, downloadBlob } from './engine/Recorder';
 import { interpolateRoundPlayers } from './engine/ReplayRenderer';
 import { useStudioStore } from './store/useStudioStore';
+import { useWorkspaceLayoutStore, type WorkspacePanelId } from './store/useWorkspaceLayoutStore';
 import type { GrenadeType, ReplayDemo } from './types/replay';
 
 import {
@@ -40,6 +50,16 @@ const ShortcutsModal = lazy(() =>
 export function App() {
   const canvasHandleRef = useRef<TacticalCanvasHandle>(null);
   const recorderRef = useRef(new CanvasRecorder());
+  const workspaceBoundsRef = useRef<HTMLDivElement>(null);
+
+  const panels = useWorkspaceLayoutStore((s) => s.panels);
+  const activePresetId = useWorkspaceLayoutStore((s) => s.activePresetId);
+  const binOpen = useWorkspaceLayoutStore((s) => s.binOpen);
+  const setBinOpen = useWorkspaceLayoutStore((s) => s.setBinOpen);
+  const timelineExpanded = useWorkspaceLayoutStore((s) => s.timelineExpanded);
+  const maximizedPanel = useWorkspaceLayoutStore((s) => s.maximizedPanel);
+  const setPanelSize = useWorkspaceLayoutStore((s) => s.setPanelSize);
+  const resetPanelSize = useWorkspaceLayoutStore((s) => s.resetPanelSize);
 
   const mode = useStudioStore((s) => s.mode);
   const [notesVisited, setNotesVisited] = useState(false);
@@ -78,7 +98,7 @@ export function App() {
   const followPlayerId = useStudioStore((s) => s.followPlayerId);
   const setFollowPlayerId = useStudioStore((s) => s.setFollowPlayerId);
   const setIsRecordingVideo = useStudioStore((s) => s.setIsRecordingVideo);
-  const { isPhone, isCompact, isTabletOrSmaller } = useViewport();
+  const { isPhone, isCompact, isTabletOrSmaller, isCoarsePointer } = useViewport();
 
   const toggleCtHudDrawer = useCallback(() => {
     const next = !leftPanelOpen;
@@ -279,6 +299,35 @@ export function App() {
           s.duplicateSelected();
           return;
         }
+        if ((key === 'c' || e.code === 'KeyC') && s.stratViewMode === 'edit') {
+          if (s.copySelectedTimelineClips()) e.preventDefault();
+          return;
+        }
+        if ((key === 'x' || e.code === 'KeyX') && s.stratViewMode === 'edit') {
+          if (s.cutSelectedTimelineClips(true)) e.preventDefault();
+          return;
+        }
+        if ((key === 'v' || e.code === 'KeyV') && s.stratViewMode === 'edit') {
+          if (s.pasteTimelineClipsAtPlayhead(s.selectedActorId)) e.preventDefault();
+          return;
+        }
+        if ((key === 'b' || e.code === 'KeyB') && s.stratViewMode === 'edit') {
+          e.preventDefault();
+          s.splitAtPlayhead();
+          return;
+        }
+      }
+
+      if (e.key === '`' || e.code === 'Backquote') {
+        e.preventDefault();
+        useWorkspaceLayoutStore.getState().toggleMaximizePanel('canvas');
+        return;
+      }
+
+      if (e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace') && s.mode === 'strat' && s.stratViewMode === 'edit') {
+        e.preventDefault();
+        s.rippleDeleteSelectedTimelineClips();
+        return;
       }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -308,6 +357,19 @@ export function App() {
         s.selectRound(Math.max(0, s.selectedRoundIdx - 1));
       } else if (e.key === ']' && s.mode === 'replay' && activeDemo) {
         s.selectRound(Math.min(activeDemo.rounds.length - 1, s.selectedRoundIdx + 1));
+      } else if ((e.key === '[' || e.key === ']') && s.mode === 'strat' && activeStrat?.phases.length) {
+        const curIdx = activeStrat.phases.findIndex(
+          (ph) => s.stratCurrentTime >= ph.start - 0.05 && s.stratCurrentTime <= ph.end + 0.05
+        );
+        const targetIdx =
+          e.key === '['
+            ? Math.max(0, (curIdx > 0 ? curIdx : 1) - 1)
+            : Math.min(activeStrat.phases.length - 1, (curIdx >= 0 ? curIdx : 0) + 1);
+        canvasHandleRef.current?.seekStratTime(activeStrat.phases[targetIdx].start);
+      } else if ((e.key === ',' || e.key === '.') && s.mode === 'strat' && activeStrat) {
+        const dir = e.key === '.' ? 1 : -1;
+        const next = Math.min(activeStrat.duration, Math.max(0, s.stratCurrentTime + dir * 0.5));
+        canvasHandleRef.current?.seekStratTime(Math.round(next * 10) / 10);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const dir = e.key === 'ArrowRight' ? 1 : -1;
         if (s.mode === 'replay' && activeDemo && activeRound) {
@@ -341,6 +403,8 @@ export function App() {
         else if (key === 'z') s.setStratTool('zone');
         else if (key === 't') s.setStratTool('text');
         else if (key === 'e') s.setStratTool('eraser');
+        else if (key === 'b') s.setTimelineTool(s.timelineTool === 'razor' ? 'select' : 'razor');
+        else if (key === 's') s.splitAtPlayhead();
         else if (e.key === '1') {
           setActiveUtilityType('smoke');
           s.setStratTool('utility');
@@ -414,166 +478,519 @@ export function App() {
           <NotesStudio onDirty={setDirtyNote} />
         </Suspense>
       </div>}
-      {mode !== 'notes' && (
-      <div className={'flex-1 min-h-0 flex overflow-hidden relative' + (mode === 'strat' && activeStrat?.review ? ' review-layout' : '')}>
-        {/* Drawer Backdrop on Compact / Tablet */}
-        {isTabletOrSmaller &&
-          ((leftPanelOpen && mode === 'replay') ||
-            (rightPanelOpen && (mode === 'replay' || (mode === 'strat' && stratViewMode === 'edit')))) && (
-            <div
-              className="absolute inset-0 z-30 bg-black/45"
-              onClick={() => {
-                setLeftPanelOpen(false);
-                setRightPanelOpen(false);
-              }}
-            />
-          )}
+      {mode !== 'notes' && (() => {
+        const isReviewBoard = mode === 'strat' && Boolean(activeStrat?.review);
+        const touchLayout =
+          mode === 'strat' &&
+          stratViewMode === 'edit' &&
+          !isReviewBoard &&
+          (isCompact || activePresetId === 'touch_tablet' || (isCoarsePointer && isTabletOrSmaller));
+        const desktopDock = !isTabletOrSmaller && activePresetId !== 'touch_tablet';
+        const showTouchInspectorSheet = touchLayout && rightPanelOpen && Boolean(activeStrat);
+        const showTouchBinSheet = touchLayout && binOpen && !showTouchInspectorSheet;
+        const canShowTools = leftPanelOpen && ((mode === 'replay' && Boolean(activeDemo)) || (mode === 'strat' && stratViewMode === 'edit'));
+        const canShowBin = binOpen && mode === 'strat' && stratViewMode === 'edit';
+        const canShowInspector =
+          rightPanelOpen &&
+          ((mode === 'replay' && Boolean(activeDemo)) ||
+            (mode === 'strat' && (Boolean(activeStrat?.review) || (stratViewMode === 'edit' && Boolean(activeStrat)))));
+        const canShowTimeline =
+          (mode === 'replay' && Boolean(activeDemo && activeRound)) ||
+          (mode === 'strat' && Boolean(activeStrat));
 
-        {/* Left Panel */}
-        {leftPanelOpen && mode === 'replay' && activeDemo && (
-          <TeamHud
-            side="CT"
-            players={hudPlayers}
-            teamName={activeDemo.meta.teams.ct}
-            killsByPlayer={killsByPlayer}
-            deathsByPlayer={deathsByPlayer}
-            assistsByPlayer={assistsByPlayer}
-            isOverlay={isTabletOrSmaller}
-            onClose={() => setLeftPanelOpen(false)}
-          />
-        )}
-        {leftPanelOpen && mode === 'strat' && stratViewMode === 'edit' && (
-          <StratToolbar
-            activeUtilityType={activeUtilityType}
-            setActiveUtilityType={setActiveUtilityType}
-            onSnapshotPng={handleSnapshotPng}
-            onToggleRecordWebm={handleToggleRecordWebm}
-            isOverlay={isPhone}
-            onClose={() => setLeftPanelOpen(false)}
-          />
-        )}
+        const panelTitle = (pid: WorkspacePanelId) => {
+          if (pid === 'tools') return mode === 'replay' ? 'CT' : '工具';
+          if (pid === 'bin') return '素材箱';
+          if (pid === 'inspector') return mode === 'replay' ? 'T' : activeStrat?.review ? '讲解' : '属性';
+          return '时间轴';
+        };
 
-        {/* Center Tactical Viewport */}
-        <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden">
-          <TacticalCanvas
-            ref={canvasHandleRef}
-            activeDemo={activeDemo}
-            activeRound={activeRound}
-            activeStrat={activeStrat}
-            activeUtilityType={activeUtilityType}
-            onUpdateUtilityType={setActiveUtilityType}
-            onReplayTickUi={setReplayCurrentTick}
-            onStratTimeUi={setStratCurrentTime}
-            onDropFiles={handleImportFiles}
-            onOpenLineupLightbox={(url, title) => setLightboxImg({ url, title })}
-          />
+        const closePanel = (pid: WorkspacePanelId) => {
+          if (pid === 'tools') setLeftPanelOpen(false);
+          else if (pid === 'bin') setBinOpen(false);
+          else if (pid === 'inspector') setRightPanelOpen(false);
+          else useWorkspaceLayoutStore.getState().setTimelineExpanded(false);
+        };
 
-          {/* Top-Center Broadcast OB HUD (Replay Mode — visible on all screen sizes, clickable CT/T HUD triggers) */}
-          {mode === 'replay' && activeDemo && activeRound && (
-            <div className="absolute top-2 sm:top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
-              <ReplayBroadcastHud
+        const renderPanelContent = (pid: WorkspacePanelId, widthOverride?: number) => {
+          if (pid === 'tools') {
+            if (mode === 'replay' && activeDemo) {
+              return (
+                <TeamHud
+                  side="CT"
+                  players={hudPlayers}
+                  teamName={activeDemo.meta.teams.ct}
+                  killsByPlayer={killsByPlayer}
+                  deathsByPlayer={deathsByPlayer}
+                  assistsByPlayer={assistsByPlayer}
+                />
+              );
+            }
+            if (mode === 'strat' && stratViewMode === 'edit') {
+              return (
+                <StratToolbar
+                  activeUtilityType={activeUtilityType}
+                  setActiveUtilityType={setActiveUtilityType}
+                  onSnapshotPng={handleSnapshotPng}
+                  onToggleRecordWebm={handleToggleRecordWebm}
+                  panelWidth={widthOverride}
+                />
+              );
+            }
+            return null;
+          }
+          if (pid === 'bin') {
+            return <StratDirectorBin />;
+          }
+          if (pid === 'inspector') {
+            if (mode === 'replay' && activeDemo) {
+              return (
+                <TeamHud
+                  side="T"
+                  players={hudPlayers}
+                  teamName={activeDemo.meta.teams.t}
+                  killsByPlayer={killsByPlayer}
+                  deathsByPlayer={deathsByPlayer}
+                  assistsByPlayer={assistsByPlayer}
+                />
+              );
+            }
+            if (mode === 'strat' && activeStrat?.review) {
+              return <ReviewDesk key={activeStrat.id} doc={activeStrat} time={stratCurrentTime} seek={seekStrat} />;
+            }
+            if (mode === 'strat' && stratViewMode === 'edit' && activeStrat) {
+              return (
+                <StratInspector
+                  strat={activeStrat}
+                  onZoomImage={(url, title) => setLightboxImg({ url, title })}
+                />
+              );
+            }
+            return null;
+          }
+          if (mode === 'replay' && activeDemo && activeRound) {
+            return (
+              <ReplayTimeline
+                onMakeReview={() => setBuilder('demo')}
                 demo={activeDemo}
                 round={activeRound}
                 currentTick={replayCurrentTick}
-                players={hudPlayers}
-                followPlayerId={followPlayerId}
-                onClearFollow={() => setFollowPlayerId(null)}
-                onToggleCtHud={toggleCtHudDrawer}
-                onToggleTHud={toggleTHudDrawer}
+                onSeekTick={(tick) => canvasHandleRef.current?.seekReplayTick(tick)}
               />
-            </div>
-          )}
+            );
+          }
+          if (mode === 'strat' && activeStrat) {
+            return (
+              <StratTimeline
+                strat={activeStrat}
+                currentTime={stratCurrentTime}
+                onSeekTime={seekStrat}
+                panelHeight={
+                  maximizedPanel === 'timeline'
+                    ? typeof window !== 'undefined'
+                      ? window.innerHeight - 120
+                      : 500
+                    : panels.timeline.size
+                }
+              />
+            );
+          }
+          return null;
+        };
 
-          {/* Top-Right Killfeed Overlay (Replay Mode) */}
-          {mode === 'replay' && activeDemo && activeRound && (
-            <div className="absolute top-12 sm:top-3 right-2 sm:right-3 z-10">
-              <Killfeed
-                demo={activeDemo}
-                events={activeRound.events}
-                currentTick={replayCurrentTick}
-                onSelectKill={(targetTick, killerId) => {
-                  canvasHandleRef.current?.seekReplayTick(targetTick);
-                  if (killerId) setFollowPlayerId(killerId);
+        const timelineIsAutoHeight =
+          mode === 'replay' ||
+          !timelineExpanded ||
+          stratViewMode === 'present' ||
+          Boolean(activeStrat?.review);
+
+        const renderDockedTimeline = (edge: 'top' | 'bottom') => {
+          if (!canShowTimeline || maximizedPanel === 'canvas') return null;
+          const isMax = maximizedPanel === 'timeline';
+          return (
+            <>
+              {edge === 'bottom' && !timelineIsAutoHeight && !isMax && (
+                <PanelResizeHandle
+                  axis="horizontal"
+                  invert
+                  testId="resize-handle-timeline"
+                  onDelta={(dy) => setPanelSize('timeline', useWorkspaceLayoutStore.getState().panels.timeline.size + dy)}
+                  onReset={() => resetPanelSize('timeline')}
+                  className="border-t border-[var(--border-default)]"
+                />
+              )}
+              <div
+                data-testid="dock-panel-timeline"
+                className={`shrink-0 flex flex-col min-h-0 overflow-hidden ${
+                  edge === 'top' ? 'border-b' : timelineIsAutoHeight ? 'border-t' : ''
+                } ${isMax ? 'flex-1 h-full' : ''}`}
+                style={{
+                  borderColor: 'var(--border-default)',
+                  backgroundColor: 'var(--bg-panel)',
+                  ...(!isMax && !timelineIsAutoHeight
+                    ? { height: panels.timeline.size, maxHeight: '62dvh' }
+                    : {}),
                 }}
-              />
+              >
+                {desktopDock && !activeStrat?.review && stratViewMode !== 'present' && (
+                  <AdobePanelHeader
+                    panelId="timeline"
+                    title={panelTitle('timeline')}
+                    testId="panel-header-timeline"
+                  />
+                )}
+                <div className="flex-1 min-h-0 flex">{renderPanelContent('timeline')}</div>
+              </div>
+              {edge === 'top' && !timelineIsAutoHeight && !isMax && (
+                <PanelResizeHandle
+                  axis="horizontal"
+                  testId="resize-handle-timeline"
+                  onDelta={(dy) => setPanelSize('timeline', useWorkspaceLayoutStore.getState().panels.timeline.size + dy)}
+                  onReset={() => resetPanelSize('timeline')}
+                  className="border-b border-[var(--border-default)]"
+                />
+              )}
+            </>
+          );
+        };
+
+        const activeSidePanels: WorkspacePanelId[] = [];
+        if (canShowTools) activeSidePanels.push('tools');
+        if (canShowBin) activeSidePanels.push('bin');
+        if (canShowInspector) activeSidePanels.push('inspector');
+
+        const leftPanels = desktopDock && maximizedPanel === null ? activeSidePanels.filter((id) => panels[id].dock === 'left') : [];
+        const rightPanels = desktopDock && maximizedPanel === null ? activeSidePanels.filter((id) => panels[id].dock === 'right') : [];
+        const floatingPanels = desktopDock && maximizedPanel === null
+          ? ([...activeSidePanels, ...(canShowTimeline ? (['timeline'] as WorkspacePanelId[]) : [])]).filter((id) => panels[id].dock === 'float')
+          : [];
+
+        const renderSideDock = (pid: WorkspacePanelId, edge: 'left' | 'right') => {
+          const w = panels[pid].size;
+          return (
+            <div key={pid} className="flex shrink-0 min-h-0">
+              {edge === 'right' && (
+                <PanelResizeHandle
+                  axis="vertical"
+                  invert
+                  testId={`resize-handle-${pid}`}
+                  onDelta={(dx) => setPanelSize(pid, useWorkspaceLayoutStore.getState().panels[pid].size + dx)}
+                  onReset={() => resetPanelSize(pid)}
+                  className="border-l border-[var(--border-default)]"
+                />
+              )}
+              <div
+                data-testid={`dock-panel-${pid}`}
+                className={`shrink-0 flex flex-col min-h-0 overflow-hidden ${
+                  edge === 'left' ? 'border-r' : ''
+                }`}
+                style={{
+                  width: w,
+                  borderColor: 'var(--border-default)',
+                  backgroundColor: 'var(--bg-panel)',
+                }}
+              >
+                <AdobePanelHeader
+                  panelId={pid}
+                  title={panelTitle(pid)}
+                  compact={w < 92}
+                  onClose={() => closePanel(pid)}
+                />
+                <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden">
+                  {renderPanelContent(pid, w)}
+                </div>
+              </div>
+              {edge === 'left' && (
+                <PanelResizeHandle
+                  axis="vertical"
+                  testId={`resize-handle-${pid}`}
+                  onDelta={(dx) => setPanelSize(pid, useWorkspaceLayoutStore.getState().panels[pid].size + dx)}
+                  onReset={() => resetPanelSize(pid)}
+                />
+              )}
             </div>
-          )}
+          );
+        };
 
-          {mode === 'strat' && activeStrat && (activeStrat.review || isLegacyRound(activeStrat) ||
-            (stratViewMode === 'edit' && (!activeStrat.actors.length || activeStrat.practice))) && (
-            <BoardActions key={activeStrat.id} doc={activeStrat} time={stratCurrentTime} />
-          )}
-          {/* Top-Left Compact Status Pill (hidden on phones to prevent overlapping Broadcast HUD) */}
-          {(mode === 'replay' || (activeStrat && !activeStrat.review && !isLegacyRound(activeStrat)
-            && !activeStrat.practice && !!activeStrat.actors.length)) && <div
-            className="hidden sm:flex absolute top-3 left-3 z-10 px-2.5 py-1 rounded border font-mono-num text-[11px] items-center gap-2 pointer-events-none"
-            style={{
-              backgroundColor: 'rgba(11, 14, 19, 0.84)',
-              borderColor: 'var(--border-default)',
-              color: '#CBD5E1',
-            }}
-          >
-            {mode === 'replay' && activeDemo && activeRound ? (
-              <>
-                <span className="font-bold text-white">R{activeRound.number}</span>
-                <span className="text-slate-400">·</span>
-                <span style={{ color: activeRound.winner === 'CT' ? '#4DA6FF' : '#F0B232' }}>
-                  {activeRound.winner} WIN
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="font-bold text-[#F0B232]">STRAT</span>
-                <span className="text-slate-400">·</span>
-                <span>{activeStrat?.title}</span>
-              </>
+        // Maximized single-panel override on desktop
+        if (desktopDock && maximizedPanel && maximizedPanel !== 'canvas') {
+          return (
+            <div ref={workspaceBoundsRef} className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
+              <AdobePanelHeader
+                panelId={maximizedPanel}
+                title={panelTitle(maximizedPanel)}
+                onClose={() => useWorkspaceLayoutStore.getState().setMaximizedPanel(null)}
+              />
+              <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden">
+                {renderPanelContent(maximizedPanel)}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div ref={workspaceBoundsRef} className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
+            {desktopDock && panels.timeline.dock === 'top' && renderDockedTimeline('top')}
+
+            <div className={'flex-1 min-h-0 flex overflow-hidden relative' + (mode === 'strat' && activeStrat?.review ? ' review-layout' : '')}>
+              {/* Drawer Backdrop on Compact / Tablet (skip in touchLayout so top radar stays interactive above half-screen sheets) */}
+              {isTabletOrSmaller &&
+                !touchLayout &&
+                ((leftPanelOpen && mode === 'replay') ||
+                  (rightPanelOpen && (mode === 'replay' || (mode === 'strat' && stratViewMode === 'edit')))) && (
+                  <div
+                    className="absolute inset-0 z-30 bg-black/45"
+                    onClick={() => {
+                      setLeftPanelOpen(false);
+                      setRightPanelOpen(false);
+                    }}
+                  />
+                )}
+
+              {/* Desktop Left Docked Panels */}
+              {desktopDock && leftPanels.map((pid) => renderSideDock(pid, 'left'))}
+
+              {/* Mobile / Tablet Left Drawers */}
+              {!desktopDock && leftPanelOpen && mode === 'replay' && activeDemo && (
+                <TeamHud
+                  side="CT"
+                  players={hudPlayers}
+                  teamName={activeDemo.meta.teams.ct}
+                  killsByPlayer={killsByPlayer}
+                  deathsByPlayer={deathsByPlayer}
+                  assistsByPlayer={assistsByPlayer}
+                  isOverlay
+                  onClose={() => setLeftPanelOpen(false)}
+                />
+              )}
+              {!desktopDock && !touchLayout && leftPanelOpen && mode === 'strat' && stratViewMode === 'edit' && (
+                <div className={isPhone ? '' : 'w-[var(--rail-w)] shrink-0 flex border-r border-[var(--border-default)]'}>
+                  <StratToolbar
+                    activeUtilityType={activeUtilityType}
+                    setActiveUtilityType={setActiveUtilityType}
+                    onSnapshotPng={handleSnapshotPng}
+                    onToggleRecordWebm={handleToggleRecordWebm}
+                    isOverlay={isPhone}
+                    onClose={() => setLeftPanelOpen(false)}
+                  />
+                </div>
+              )}
+
+              {/* Center Tactical Viewport */}
+              <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden">
+                <TacticalCanvas
+                  ref={canvasHandleRef}
+                  activeDemo={activeDemo}
+                  activeRound={activeRound}
+                  activeStrat={activeStrat}
+                  activeUtilityType={activeUtilityType}
+                  onUpdateUtilityType={setActiveUtilityType}
+                  onReplayTickUi={setReplayCurrentTick}
+                  onStratTimeUi={setStratCurrentTime}
+                  onDropFiles={handleImportFiles}
+                  onOpenLineupLightbox={(url, title) => setLightboxImg({ url, title })}
+                />
+
+                {/* Top-Center Broadcast OB HUD (Replay Mode — Draggable!) */}
+                {mode === 'replay' && activeDemo && activeRound && (
+                  <DraggableHudWidget
+                    id="broadcastHud"
+                    gripPosition="left"
+                    className="absolute top-2 sm:top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none"
+                  >
+                    <ReplayBroadcastHud
+                      demo={activeDemo}
+                      round={activeRound}
+                      currentTick={replayCurrentTick}
+                      players={hudPlayers}
+                      followPlayerId={followPlayerId}
+                      onClearFollow={() => setFollowPlayerId(null)}
+                      onToggleCtHud={toggleCtHudDrawer}
+                      onToggleTHud={toggleTHudDrawer}
+                    />
+                  </DraggableHudWidget>
+                )}
+
+                {/* Top-Right Killfeed Overlay (Replay Mode — Draggable!) */}
+                {mode === 'replay' && activeDemo && activeRound && (
+                  <DraggableHudWidget
+                    id="killfeed"
+                    gripPosition="left"
+                    className="absolute top-12 sm:top-3 right-2 sm:right-3 z-10"
+                  >
+                    <Killfeed
+                      demo={activeDemo}
+                      events={activeRound.events}
+                      currentTick={replayCurrentTick}
+                      onSelectKill={(targetTick, killerId) => {
+                        canvasHandleRef.current?.seekReplayTick(targetTick);
+                        if (killerId) setFollowPlayerId(killerId);
+                      }}
+                    />
+                  </DraggableHudWidget>
+                )}
+
+                {mode === 'strat' && activeStrat && (activeStrat.review || isLegacyRound(activeStrat) ||
+                  (stratViewMode === 'edit' && (!activeStrat.actors.length || activeStrat.practice))) && (
+                  <BoardActions key={activeStrat.id} doc={activeStrat} time={stratCurrentTime} />
+                )}
+                {/* Top-Left Compact Status Pill (hidden in Strat Edit where Director Stage Bar takes top center) */}
+                {(mode === 'replay' || (activeStrat && stratViewMode === 'present' && !activeStrat.review && !isLegacyRound(activeStrat)
+                  && !activeStrat.practice && !!activeStrat.actors.length)) && (
+                  <DraggableHudWidget
+                    id="statusPill"
+                    gripPosition="left"
+                    className="hidden sm:block absolute top-3 left-3 z-10 pointer-events-none"
+                  >
+                    <div
+                      className="flex px-2.5 py-1 rounded border font-mono-num text-[11px] items-center gap-2"
+                      style={{
+                        backgroundColor: 'rgba(11, 14, 19, 0.84)',
+                        borderColor: 'var(--border-default)',
+                        color: '#CBD5E1',
+                      }}
+                    >
+                      {mode === 'replay' && activeDemo && activeRound ? (
+                        <>
+                          <span className="font-bold text-white">R{activeRound.number}</span>
+                          <span className="text-slate-400">·</span>
+                          <span style={{ color: activeRound.winner === 'CT' ? '#4DA6FF' : '#F0B232' }}>
+                            {activeRound.winner} WIN
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-bold text-[#F0B232]">STRAT</span>
+                          <span className="text-slate-400">·</span>
+                          <span>{activeStrat?.title}</span>
+                        </>
+                      )}
+                    </div>
+                  </DraggableHudWidget>
+                )}
+              </div>
+
+              {/* Desktop Right Docked Panels */}
+              {desktopDock && rightPanels.map((pid) => renderSideDock(pid, 'right'))}
+
+              {/* Mobile / Tablet Right Drawers */}
+              {!desktopDock && rightPanelOpen && mode === 'strat' && activeStrat?.review && (
+                <ReviewDesk key={activeStrat.id} doc={activeStrat} time={stratCurrentTime} seek={seekStrat} />
+              )}
+              {!desktopDock && rightPanelOpen && mode === 'replay' && activeDemo && (
+                <TeamHud
+                  side="T"
+                  players={hudPlayers}
+                  teamName={activeDemo.meta.teams.t}
+                  killsByPlayer={killsByPlayer}
+                  deathsByPlayer={deathsByPlayer}
+                  assistsByPlayer={assistsByPlayer}
+                  isOverlay
+                  onClose={() => setRightPanelOpen(false)}
+                />
+              )}
+              {!desktopDock && !touchLayout && rightPanelOpen && mode === 'strat' && stratViewMode === 'edit' && activeStrat && (
+                <StratInspector
+                  strat={activeStrat}
+                  onZoomImage={(url, title) => setLightboxImg({ url, title })}
+                  isOverlay
+                  onClose={() => setRightPanelOpen(false)}
+                />
+              )}
+
+              {/* Floating Adobe Panel Windows */}
+              {desktopDock &&
+                floatingPanels.map((pid) => (
+                  <FloatingPanelWindow
+                    key={pid}
+                    panelId={pid}
+                    title={panelTitle(pid)}
+                    boundsRef={workspaceBoundsRef}
+                    onClose={() => closePanel(pid)}
+                  >
+                    {renderPanelContent(pid, panels[pid].floatRect.w)}
+                  </FloatingPanelWindow>
+                ))}
+
+              <WorkspaceDropZoneOverlay />
+            </div>
+
+            {/* Touch Thumb Tool Dock (Strat Edit on compact / touch_tablet preset) */}
+            {touchLayout && (
+              <TouchStratDock
+                activeUtilityType={activeUtilityType}
+                setActiveUtilityType={setActiveUtilityType}
+              />
             )}
-          </div>}
-        </div>
 
-        {rightPanelOpen && mode === 'strat' && activeStrat?.review &&
-          <ReviewDesk key={activeStrat.id} doc={activeStrat} time={stratCurrentTime} seek={seekStrat} />}
-        {/* Right Panel */}
-        {rightPanelOpen && mode === 'replay' && activeDemo && (
-          <TeamHud
-            side="T"
-            players={hudPlayers}
-            teamName={activeDemo.meta.teams.t}
-            killsByPlayer={killsByPlayer}
-            deathsByPlayer={deathsByPlayer}
-            assistsByPlayer={assistsByPlayer}
-            isOverlay={isTabletOrSmaller}
-            onClose={() => setRightPanelOpen(false)}
-          />
-        )}
-        {rightPanelOpen && mode === 'strat' && stratViewMode === 'edit' && activeStrat && (
-          <StratInspector
-            strat={activeStrat}
-            onZoomImage={(url, title) => setLightboxImg({ url, title })}
-            isOverlay={isTabletOrSmaller}
-            onClose={() => setRightPanelOpen(false)}
-          />
-        )}
-      </div>
-      )}
+            {/* Bottom Timeline Dock (or mobile fixed timeline) */}
+            {desktopDock
+              ? panels.timeline.dock === 'bottom' && renderDockedTimeline('bottom')
+              : canShowTimeline && (
+                  <div
+                    className={`shrink-0 border-t flex flex-col min-h-0 ${
+                      !timelineIsAutoHeight ? (touchLayout ? 'max-h-[38dvh]' : 'max-h-[42dvh]') : ''
+                    }`}
+                    style={{
+                      borderColor: 'var(--border-default)',
+                      backgroundColor: 'var(--bg-panel)',
+                      ...(touchLayout && !timelineIsAutoHeight ? { height: panels.timeline.size } : {}),
+                    }}
+                  >
+                    {renderPanelContent('timeline')}
+                  </div>
+                )}
 
-      {/* Bottom Timeline */}
-      {mode === 'replay' && activeDemo && activeRound && (
-        <ReplayTimeline
-          onMakeReview={() => setBuilder('demo')}
-          demo={activeDemo}
-          round={activeRound}
-          currentTick={replayCurrentTick}
-          onSeekTick={(tick) => canvasHandleRef.current?.seekReplayTick(tick)}
-        />
-      )}
-      {mode === 'strat' && activeStrat && (
-        <StratTimeline
-          strat={activeStrat}
-          currentTime={stratCurrentTime}
-          onSeekTime={seekStrat}
-        />
-      )}
+            {/* Touch Studio Half-Screen Bottom Sheets (docked across bottom workspace so full radar map stays visible above) */}
+            {(showTouchInspectorSheet || showTouchBinSheet) && (
+              <div
+                data-testid={showTouchInspectorSheet ? 'touch-sheet-inspector' : 'touch-sheet-bin'}
+                className="absolute inset-x-0 bottom-0 h-[50dvh] z-40 rounded-t-xl border-t shadow-2xl flex flex-col overflow-hidden"
+                style={{
+                  backgroundColor: 'var(--bg-panel)',
+                  borderColor: 'var(--border-strong)',
+                }}
+              >
+                <div
+                  className="shrink-0 h-8 px-3 border-b flex items-center justify-between"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-default)',
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-8 h-1 rounded-full bg-[var(--border-strong)]" />
+                    <span className="text-xs font-bold text-[var(--text-primary)]">
+                      {showTouchInspectorSheet ? '属性与装备' : '素材箱'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showTouchInspectorSheet) setRightPanelOpen(false);
+                      else setBinOpen(false);
+                    }}
+                    className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+                    aria-label="关闭抽屉"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex-1 min-h-0 flex overflow-hidden">
+                  {showTouchInspectorSheet && activeStrat ? (
+                    <StratInspector
+                      strat={activeStrat}
+                      onZoomImage={(url, title) => setLightboxImg({ url, title })}
+                    />
+                  ) : (
+                    <StratDirectorBin />
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Worker Parse Progress Modal */}
       {parseProgress.active && (

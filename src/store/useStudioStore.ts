@@ -24,6 +24,17 @@ import {
   setActorLoadoutInStrat,
   setWaypointHold,
 } from '../engine/stratChoreography';
+import {
+  applyTeamLoadoutPreset,
+  buildTimelineClipboard,
+  cutTimelineClips,
+  pasteBuddyTradeRoute,
+  pasteTimelineClips,
+  rippleDeleteTimelineClips,
+  splitActorMovementAtTime,
+  type TeamBuyPresetKind,
+  type TimelineClipboard,
+} from '../engine/timelineClips';
 import { MIRAGE_SHOWCASE_DEMO } from '../data/demos/mirageShowcase';
 import { NUKE_SHOWCASE_DEMO } from '../data/demos/nukeShowcase';
 import { MIRAGE_A_EXEC_STRAT } from '../data/strats/mirageAExec';
@@ -163,6 +174,10 @@ interface StudioState {
   selectedIds: string[];
   utilityThrowerId: string | null;
   autoRouteThrower: boolean;
+  timelineTool: 'select' | 'razor';
+  timelineSelection: string[];
+  timelineClipboard: TimelineClipboard | null;
+  directorAutoKey: boolean;
   loopPhaseId: string | null;
   stratCurrentTime: number;
   stratLoop: boolean;
@@ -230,6 +245,16 @@ interface StudioState {
   deleteSelectedWaypoint: () => boolean;
   setUtilityThrowerId: (id: string | null) => void;
   setAutoRouteThrower: (v: boolean) => void;
+  setTimelineTool: (tool: 'select' | 'razor') => void;
+  setTimelineSelection: (keys: string[]) => void;
+  setDirectorAutoKey: (active: boolean) => void;
+  splitAtPlayhead: (actorId?: string, insertHoldSec?: number) => void;
+  copySelectedTimelineClips: () => boolean;
+  cutSelectedTimelineClips: (ripple?: boolean) => boolean;
+  pasteTimelineClipsAtPlayhead: (targetActorId?: string | null, pasteMode?: 'auto' | 'stance' | 'route') => boolean;
+  rippleDeleteSelectedTimelineClips: () => boolean;
+  applyBuddyTradeRoute: (leaderActorId: string, followerActorId: string, delaySec?: number) => void;
+  applyTeamBuyPreset: (presetKind: TeamBuyPresetKind) => void;
   assignUtilityThrower: (utilId: string, actorId: string, autoRoute?: boolean) => void;
   routeThrowerToUtility: (utilId: string) => void;
   setActorWaypointHold: (actorId: string, waypointIdx: number, holdSec: number, ripple?: boolean, action?: WaypointAction) => void;
@@ -338,6 +363,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   selectedIds: MIRAGE_A_EXEC_STRAT.actors[0]?.id ? [MIRAGE_A_EXEC_STRAT.actors[0].id] : [],
   utilityThrowerId: null,
   autoRouteThrower: true,
+  timelineTool: 'select',
+  timelineSelection: [],
+  timelineClipboard: null,
+  directorAutoKey: false,
   loopPhaseId: null,
   stratCurrentTime: 0,
   stratLoop: true,
@@ -899,6 +928,142 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setUtilityThrowerId: (utilityThrowerId) => set({ utilityThrowerId }),
 
   setAutoRouteThrower: (autoRouteThrower) => set({ autoRouteThrower }),
+
+  setTimelineTool: (timelineTool) => set({ timelineTool }),
+
+  setTimelineSelection: (timelineSelection) => set({ timelineSelection }),
+
+  setDirectorAutoKey: (directorAutoKey) => set({ directorAutoKey }),
+
+  splitAtPlayhead: (actorId, insertHoldSec) => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    if (!cur || cur.review) return;
+    const targetId = actorId || s.selectedActorId || cur.actors[0]?.id;
+    if (!targetId) return;
+    const map = CS_MAPS[cur.map] || CS_MAPS[s.mapId];
+    const res = splitActorMovementAtTime(cur, targetId, s.stratCurrentTime, {
+      map,
+      autoNav: s.autoNav,
+      smoothPaths: s.smoothPaths,
+      insertHoldSec,
+      ripple: true,
+    });
+    if (res.strat !== cur) {
+      s.updateActiveStrat(() => res.strat);
+    }
+    if (res.kIdx >= 0) {
+      set({
+        selectedActorId: targetId,
+        selectedWaypointIdx: res.kIdx,
+        selectedUtilityId: null,
+        timelineSelection: [`kf:${targetId}:${res.kIdx}`],
+      });
+    }
+  },
+
+  copySelectedTimelineClips: () => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    if (!cur) return false;
+    const keys = s.timelineSelection.length
+      ? s.timelineSelection
+      : s.selectedUtilityId
+        ? [`u:${s.selectedUtilityId}`]
+        : s.selectedActorId && s.selectedWaypointIdx !== null
+          ? [`kf:${s.selectedActorId}:${s.selectedWaypointIdx}`]
+          : s.selectedActorId
+            ? cur.actors
+                .find((a) => a.id === s.selectedActorId)
+                ?.keyframes.map((_, idx) => `kf:${s.selectedActorId}:${idx}`) || []
+            : [];
+    const clip = buildTimelineClipboard(cur, keys);
+    if (!clip) return false;
+    set({ timelineClipboard: clip });
+    return true;
+  },
+
+  cutSelectedTimelineClips: (ripple = true) => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    if (!cur || cur.review) return false;
+    const keys = s.timelineSelection.length
+      ? s.timelineSelection
+      : s.selectedUtilityId
+        ? [`u:${s.selectedUtilityId}`]
+        : s.selectedActorId && s.selectedWaypointIdx !== null
+          ? [`kf:${s.selectedActorId}:${s.selectedWaypointIdx}`]
+          : [];
+    if (!keys.length) return false;
+    const res = cutTimelineClips(cur, keys, { ripple });
+    if (!res.clipboard) return false;
+    s.updateActiveStrat(() => res.strat);
+    set({
+      timelineClipboard: res.clipboard,
+      timelineSelection: [],
+      selectedUtilityId: null,
+      selectedWaypointIdx: null,
+    });
+    return true;
+  },
+
+  pasteTimelineClipsAtPlayhead: (targetActorId, pasteMode = 'auto') => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    if (!cur || cur.review || !s.timelineClipboard) return false;
+    const map = CS_MAPS[cur.map] || CS_MAPS[s.mapId];
+    const dest = targetActorId !== undefined ? targetActorId : s.selectedActorId;
+    const res = pasteTimelineClips(cur, s.timelineClipboard, s.stratCurrentTime, dest, {
+      map,
+      autoNav: s.autoNav,
+      smoothPaths: s.smoothPaths,
+      pasteMode,
+      autoRouteUtilities: false,
+    });
+    s.updateActiveStrat(() => res.strat);
+    set({ timelineSelection: res.newSelKeys });
+    return res.newSelKeys.length > 0;
+  },
+
+  rippleDeleteSelectedTimelineClips: () => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    if (!cur || cur.review) return false;
+    const keys = s.timelineSelection.length
+      ? s.timelineSelection
+      : s.selectedUtilityId
+        ? [`u:${s.selectedUtilityId}`]
+        : s.selectedActorId && s.selectedWaypointIdx !== null
+          ? [`kf:${s.selectedActorId}:${s.selectedWaypointIdx}`]
+          : [];
+    if (!keys.length) return false;
+    s.updateActiveStrat((prev) => rippleDeleteTimelineClips(prev, keys));
+    set({
+      timelineSelection: [],
+      selectedUtilityId: null,
+      selectedWaypointIdx: null,
+    });
+    return true;
+  },
+
+  applyBuddyTradeRoute: (leaderActorId, followerActorId, delaySec = 0.8) => {
+    const s = get();
+    const cur = s.strats.find((st) => st.id === s.activeStratId);
+    if (!cur || cur.review) return;
+    const map = CS_MAPS[cur.map] || CS_MAPS[s.mapId];
+    s.updateActiveStrat((prev) =>
+      pasteBuddyTradeRoute(prev, leaderActorId, followerActorId, delaySec, {
+        map,
+        autoNav: s.autoNav,
+        smoothPaths: s.smoothPaths,
+      })
+    );
+    set({ selectedActorId: followerActorId, selectedWaypointIdx: null });
+  },
+
+  applyTeamBuyPreset: (presetKind) => {
+    get().updateActiveStrat((prev) => applyTeamLoadoutPreset(prev, 'active', presetKind));
+  },
 
   assignUtilityThrower: (utilId, actorId, autoRoute) => {
     const s = get();

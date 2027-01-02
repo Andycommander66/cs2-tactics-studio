@@ -30,7 +30,10 @@ import {
   assignAndRouteThrower,
   syncLinkedWaypointToUtilityHandle,
 } from '../engine/stratChoreography';
+import { recordDirectorActorMove } from '../engine/timelineClips';
 import { useStudioStore } from '../store/useStudioStore';
+import { DraggableHudWidget } from './WorkspaceChrome';
+import { BIN_DRAG_MIME, type BinDragPayload } from './StratDirectorBin';
 import type { GrenadeType, ReplayDemo, ReplayRound } from '../types/replay';
 import type { StratDocument, StratTool, ThrowTechnique } from '../types/strat';
 
@@ -172,6 +175,8 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     const setActorWaypointHold = useStudioStore((s) => s.setActorWaypointHold);
     const retimeActorWaypoint = useStudioStore((s) => s.retimeActorWaypoint);
     const toggleActorWaypointWalk = useStudioStore((s) => s.toggleActorWaypointWalk);
+    const directorAutoKey = useStudioStore((s) => s.directorAutoKey);
+    const setDirectorAutoKey = useStudioStore((s) => s.setDirectorAutoKey);
 
     const [dragOver, setDragOver] = useState(false);
     const [spacePressed, setSpacePressed] = useState(false);
@@ -328,11 +333,24 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     // Interaction & Multi-Touch Pinch Refs
     const activePointersRef = useRef<Map<number, { clientX: number; clientY: number }>>(new Map());
     const pinchPrevRef = useRef<{ dist: number; cx: number; cy: number } | null>(null);
+    const longPressTimerRef = useRef<number | null>(null);
+    const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+    const lastTapRef = useRef<{ ts: number; x: number; y: number } | null>(null);
+    const lastPointerTypeRef = useRef<string>('mouse');
+    const clearLongPress = () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+      longPressOriginRef.current = null;
+    };
     const interactionRef = useRef<{
       mode:
         | 'none'
         | 'pan'
         | 'pinch'
+        | 'pinch-cooldown'
+        | 'touch-idle'
         | 'measure'
         | 'drag-actor'
         | 'rotate-actor'
@@ -536,6 +554,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           showNames: state.showNames,
           followPlayerId: state.followPlayerId,
           cameraZoom: cameraRef.current.zoom,
+          screenScale: scale,
           hoverStagePos: lastHoverStageRef.current,
         };
 
@@ -674,20 +693,26 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (textPrompt) return;
       setContextMenu(null);
+      lastPointerTypeRef.current = e.pointerType || 'mouse';
       activePointersRef.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
 
-      // Multi-touch Pinch-to-Zoom + Two-Finger Pan
-      if (activePointersRef.current.size === 2) {
+      // Multi-touch Pinch-to-Zoom + Two-Finger Pan (immediately rollback any partial Finger-1 edit!)
+      if (activePointersRef.current.size >= 2) {
+        clearLongPress();
+        if (dragStartDocRef.current) {
+          const rollback = dragStartDocRef.current;
+          updateActiveStrat(() => rollback, 'preview');
+          dragStartDocRef.current = null;
+        }
         const pts = Array.from(activePointersRef.current.values());
         const dist = Math.max(12, Math.hypot(pts[1].clientX - pts[0].clientX, pts[1].clientY - pts[0].clientY));
         const rect = containerRef.current?.getBoundingClientRect();
         const cx = ((pts[0].clientX + pts[1].clientX) / 2) - (rect?.left ?? 0);
         const cy = ((pts[0].clientY + pts[1].clientY) / 2) - (rect?.top ?? 0);
         pinchPrevRef.current = { dist, cx, cy };
-        // Abort any single-finger drag/preview without committing partial mutation
         marqueeRef.current = null;
         previewDrawRef.current = null;
-        dragStartDocRef.current = null;
+        waypointPreviewRef.current = null;
         rulerSegmentRef.current = null;
         interactionRef.current = { mode: 'pinch', lastX: cx, lastY: cy, points: [] };
         setIsDraggingCanvas(true);
@@ -697,8 +722,39 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         return;
       }
 
-      const touchBoost = e.pointerType === 'touch' ? 1.45 : 1;
+      if (interactionRef.current.mode === 'pinch-cooldown') return;
+
+      const touchBoost = e.pointerType === 'touch' ? 1.7 : 1;
       const { screenX, screenY, sx, sy, world } = eventToCoords(e.clientX, e.clientY);
+
+      // Start touch long-press (420ms stationary) to open context menu without right-click
+      if (e.pointerType === 'touch' && mode === 'strat' && stratViewMode === 'edit' && activeStrat) {
+        clearLongPress();
+        longPressOriginRef.current = { x: screenX, y: screenY };
+        const lpScreenX = screenX;
+        const lpScreenY = screenY;
+        const lpWorld = world;
+        longPressTimerRef.current = window.setTimeout(() => {
+          longPressTimerRef.current = null;
+          if (activePointersRef.current.size !== 1) return;
+          if (dragStartDocRef.current) {
+            const rollback = dragStartDocRef.current;
+            updateActiveStrat(() => rollback, 'preview');
+            dragStartDocRef.current = null;
+          }
+          interactionRef.current = { mode: 'touch-idle', lastX: lpScreenX, lastY: lpScreenY, points: [] };
+          setIsDraggingCanvas(false);
+          setContextMenu({
+            x: Math.min(Math.max(12, lpScreenX), Math.max(12, sizeRef.current.w - 196)),
+            y: Math.min(Math.max(12, lpScreenY), Math.max(12, sizeRef.current.h - 240)),
+            world: lpWorld,
+            hitActorId: selectedActorId || undefined,
+            hitUtilityId: selectedUtilityId || undefined,
+            hitWaypointIdx: selectedWaypointIdx ?? undefined,
+            hitDrawingId: selectedDrawingId || undefined,
+          });
+        }, 420);
+      }
 
       // Middle / right mouse, Alt+click, Space+drag, or Hand pan toggle -> pan
       if (e.button === 1 || e.button === 2 || e.altKey || spacePressedRef.current || (panMode && e.button === 0)) {
@@ -1061,8 +1117,20 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           }
         }
 
-        // 7. Empty space -> Marquee Box Select
+        // 7. Empty space: Mouse drags Marquee box; single-finger Touch reserves empty brush (2 fingers pan/zoom map!)
         setSelectedLineupId(null);
+        if (e.pointerType === 'touch' && !multiSelectMode) {
+          interactionRef.current = {
+            mode: 'touch-idle',
+            lastX: screenX,
+            lastY: screenY,
+            downX: screenX,
+            downY: screenY,
+            rightWorld: world,
+            points: [],
+          };
+          return;
+        }
         marqueeRef.current = { x1: sx, y1: sy, x2: sx, y2: sy };
         interactionRef.current = { mode: 'marquee', lastX: screenX, lastY: screenY, points: [] };
         setIsDraggingCanvas(true);
@@ -1235,6 +1303,10 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         return;
       }
       const { screenX, screenY, sx, sy, world } = eventToCoords(e.clientX, e.clientY);
+      if (longPressOriginRef.current && Math.hypot(screenX - longPressOriginRef.current.x, screenY - longPressOriginRef.current.y) > 8) {
+        clearLongPress();
+      }
+      if (inter.mode === 'pinch-cooldown' || inter.mode === 'touch-idle') return;
       lastHoverStageRef.current = [sx, sy];
 
       // Wake canvas only when hovered micro-callout changes (avoids constant idle redraws)
@@ -1462,6 +1534,22 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         );
       } else if (inter.mode === 'drag-actor' && inter.actorId) {
         const curT = Math.round(stratTimeRef.current * 10) / 10;
+        const autoKeyActive = useStudioStore.getState().directorAutoKey || e.altKey;
+        if (autoKeyActive) {
+          const targetActor = activeStrat?.actors.find((a) => a.id === inter.actorId);
+          const ev = targetActor
+            ? evaluateActorAtTime(targetActor, curT, { map: mapMeta, autoNav, smoothPaths })
+            : null;
+          inter.currentWorld = world;
+          if (targetActor && ev) {
+            waypointPreviewRef.current = {
+              from: [ev.x, ev.y, ev.z],
+              to: [world.x, world.y, world.z],
+              color: targetActor.side === 'CT' ? '#4DA6FF' : '#F0B232',
+            };
+          }
+          return;
+        }
         const dx = world.x - (inter.lastWorldX ?? world.x);
         const dy = world.y - (inter.lastWorldY ?? world.y);
         inter.lastWorldX = world.x;
@@ -1517,6 +1605,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     };
 
     const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      clearLongPress();
       activePointersRef.current.delete(e.pointerId);
       if (activePointersRef.current.size < 2) {
         pinchPrevRef.current = null;
@@ -1531,17 +1620,53 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     };
 
     const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      clearLongPress();
       activePointersRef.current.delete(e.pointerId);
       const inter = interactionRef.current;
       if (inter.mode === 'pinch') {
         if (activePointersRef.current.size < 2) {
           pinchPrevRef.current = null;
-          interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+          interactionRef.current = {
+            mode: activePointersRef.current.size > 0 ? 'pinch-cooldown' : 'none',
+            lastX: 0,
+            lastY: 0,
+            points: [],
+          };
           setIsDraggingCanvas(false);
         }
         return;
       }
+      if (inter.mode === 'pinch-cooldown') {
+        if (activePointersRef.current.size === 0) {
+          interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+        }
+        return;
+      }
       const { screenX, screenY } = eventToCoords(e.clientX, e.clientY);
+      if (inter.mode === 'touch-idle') {
+        const moved = Math.hypot(screenX - (inter.downX ?? screenX), screenY - (inter.downY ?? screenY));
+        if (moved < 9) {
+          const now = Date.now();
+          const prevTap = lastTapRef.current;
+          if (
+            prevTap &&
+            now - prevTap.ts < 320 &&
+            Math.hypot(screenX - prevTap.x, screenY - prevTap.y) < 26 &&
+            mode === 'strat' &&
+            stratViewMode === 'edit' &&
+            selectedActorId &&
+            inter.rightWorld
+          ) {
+            appendActorWaypoint(inter.rightWorld, selectedActorId);
+            lastTapRef.current = null;
+          } else {
+            lastTapRef.current = { ts: now, x: screenX, y: screenY };
+            setSelectedActorId(null);
+          }
+        }
+        interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+        return;
+      }
       setIsDraggingCanvas(false);
       if (inter.mode === 'zone-poly') return;
 
@@ -1611,6 +1736,27 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           inter.mode === 'drag-drawing') &&
         dragStartDocRef.current
       ) {
+        if (inter.mode === 'drag-actor' && inter.actorId && inter.currentWorld && (useStudioStore.getState().directorAutoKey || e.altKey)) {
+          waypointPreviewRef.current = null;
+          const res = recordDirectorActorMove(
+            dragStartDocRef.current,
+            inter.actorId,
+            stratTimeRef.current,
+            [inter.currentWorld.x, inter.currentWorld.y, inter.currentWorld.z],
+            { map: mapMeta, autoNav, smoothPaths }
+          );
+          if (res.strat !== dragStartDocRef.current) {
+            updateActiveStrat(() => res.strat);
+            setSelectedActorId(inter.actorId, res.kIdx);
+          }
+          dragStartDocRef.current = null;
+          marqueeRef.current = null;
+          previewDrawRef.current = null;
+          interactionRef.current = { mode: 'none', lastX: 0, lastY: 0, points: [] };
+          invalidate();
+          setCameraTick((v) => v + 1);
+          return;
+        }
         if (inter.mode === 'drag-waypoint' && inter.actorId && inter.waypointIdx !== undefined) {
           const moveDist = Math.hypot(screenX - (inter.downX ?? screenX), screenY - (inter.downY ?? screenY));
           if (moveDist < 4) {
@@ -1783,13 +1929,17 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     const selectedActorEval = selectedActor
       ? evaluateActorAtTime(selectedActor, stratCurrentTime, { map: mapMeta, autoNav, smoothPaths })
       : null;
+    const isCompactViewport = sizeRef.current.w < 500;
     let floatingToolbarPos: { x: number; y: number } | null = null;
+    const tbYOffset = lastPointerTypeRef.current === 'touch' ? 16 : 0;
     if (selectedActorEval && !selectedWaypoint) {
       const st = worldToStage(selectedActorEval.x, selectedActorEval.y, selectedActorEval.z, mapMeta, floorMode);
       const [sx, sy] = stageToScreenPos(st.sx, st.sy);
+      const clearBottom = sx < 410 ? 112 : 48;
+      const maxY = Math.max(48, sizeRef.current.h - clearBottom);
       floatingToolbarPos = {
         x: Math.min(Math.max(135, sx), Math.max(135, sizeRef.current.w - 135)),
-        y: Math.min(Math.max(46, sy - 30), Math.max(46, sizeRef.current.h - 44)),
+        y: Math.min(Math.max(48, sy - 30 - tbYOffset), maxY),
       };
     }
 
@@ -1797,9 +1947,11 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     if (selectedWaypoint) {
       const st = worldToStage(selectedWaypoint.x, selectedWaypoint.y, selectedWaypoint.z, mapMeta, floorMode);
       const [sx, sy] = stageToScreenPos(st.sx, st.sy);
+      const clearBottom = sx < 410 ? 112 : 48;
+      const maxY = Math.max(50, sizeRef.current.h - clearBottom);
       wpToolbarPos = {
         x: Math.min(Math.max(150, sx), Math.max(150, sizeRef.current.w - 150)),
-        y: Math.min(Math.max(50, sy - 34), Math.max(50, sizeRef.current.h - 44)),
+        y: Math.min(Math.max(50, sy - 34 - tbYOffset), maxY),
       };
     }
 
@@ -1811,9 +1963,11 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
     if (selectedUtility) {
       const st = worldToStage(selectedUtility.to[0], selectedUtility.to[1], selectedUtility.to[2], mapMeta, floorMode);
       const [sx, sy] = stageToScreenPos(st.sx, st.sy);
+      const clearBottom = sx < 410 ? 112 : 48;
+      const maxY = Math.max(50, sizeRef.current.h - clearBottom);
       utilToolbarPos = {
         x: Math.min(Math.max(155, sx), Math.max(155, sizeRef.current.w - 155)),
-        y: Math.min(Math.max(50, sy - 26), Math.max(50, sizeRef.current.h - 44)),
+        y: Math.min(Math.max(50, sy - 26), maxY),
       };
     }
 
@@ -1830,9 +1984,11 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           : selectedDrawing.points[0] || [0, 0];
       const st = worldToStage(anchor[0], anchor[1], zRef, mapMeta, floorMode);
       const [sx, sy] = stageToScreenPos(st.sx, st.sy);
+      const clearBottom = sx < 410 ? 112 : 48;
+      const maxY = Math.max(46, sizeRef.current.h - clearBottom);
       drawingToolbarPos = {
         x: Math.min(Math.max(125, sx), Math.max(125, sizeRef.current.w - 125)),
-        y: Math.min(Math.max(46, sy - 24), Math.max(46, sizeRef.current.h - 44)),
+        y: Math.min(Math.max(46, sy - 24), maxY),
       };
     }
 
@@ -1909,6 +2065,53 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
         onDrop={(e) => {
           e.preventDefault();
           setDragOver(false);
+          const rawBin = e.dataTransfer.getData(BIN_DRAG_MIME);
+          if (rawBin && mode === 'strat' && stratViewMode === 'edit' && activeStrat) {
+            try {
+              const payload = JSON.parse(rawBin) as BinDragPayload;
+              if (payload.kind === 'lineup') {
+                const { world } = eventToCoords(e.clientX, e.clientY);
+                const l = payload.lineup;
+                const actorId = selectedActorId || activeStrat.actors[0]?.id || '';
+                const newId = `u-${Date.now().toString(36)}`;
+                const dur = l.type === 'smoke' ? 18 : l.type === 'molotov' || l.type === 'incendiary' ? 7 : 0.7;
+                updateActiveStrat((prev) => {
+                  const base: StratDocument = {
+                    ...prev,
+                    utilities: [
+                      ...prev.utilities,
+                      {
+                        id: newId,
+                        type: l.type,
+                        actorId,
+                        tThrow: Math.round(stratTimeRef.current * 10) / 10,
+                        flightSec: 1.8,
+                        durationSec: dur,
+                        from: [...l.from] as [number, number, number],
+                        to: [world.x, world.y, world.z],
+                        label: l.title,
+                        throwType: l.throwType,
+                        note: l.note,
+                        imageUrl: l.imageUrl,
+                      },
+                    ],
+                  };
+                  return actorId
+                    ? assignAndRouteThrower(base, newId, actorId, {
+                        map: mapMeta,
+                        autoNav,
+                        smoothPaths,
+                        autoRoute: true,
+                      })
+                    : base;
+                });
+                setSelectedUtilityId(newId);
+                return;
+              }
+            } catch {
+              // fall through
+            }
+          }
           if (e.dataTransfer.files?.length) onDropFiles(e.dataTransfer.files);
         }}
       >
@@ -1999,11 +2202,137 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           </div>
         )}
 
+        {/* Director Stage Bar (Auto-Key Blocking + Quick #1-#5 Actor Pills + Scene Beats — Draggable & Mobile Ready!) */}
+        {mode === 'strat' && stratViewMode === 'edit' && stratTool !== 'utility' && activeStrat && !activeStrat.review && (
+          <DraggableHudWidget
+            id="directorBar"
+            gripPosition="left"
+            className="block absolute top-2 sm:top-3 left-1/2 -translate-x-1/2 z-15 max-w-[calc(100%-16px)] pointer-events-none"
+          >
+            <div
+              data-testid="director-stage-bar"
+              className="px-2 py-1 rounded-md border shadow-xl flex items-center gap-1.5 text-[11px] whitespace-nowrap overflow-x-auto tactical-scroll"
+              style={{
+                backgroundColor: 'rgba(11, 14, 19, 0.90)',
+                borderColor: directorAutoKey ? 'var(--accent)' : 'var(--border-default)',
+              }}
+            >
+              <button
+                type="button"
+                data-testid="director-autokey-toggle"
+                aria-pressed={directorAutoKey}
+                onClick={() => setDirectorAutoKey(!directorAutoKey)}
+                className={`px-1.5 sm:px-2 py-0.5 rounded-xs font-semibold flex items-center gap-1 transition-colors border shrink-0 ${
+                  directorAutoKey
+                    ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
+                    : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                }`}
+                title="开启后直接拖队员即自动从当前时刻生成走廊跑位路线（不覆盖 0.0s 出生点）；也可按住 Alt 临时触发"
+              >
+                <span className="sm:hidden">{directorAutoKey ? '●' : '🎬'}</span>
+                <span className="hidden sm:inline">{directorAutoKey ? '● 录走位中' : '🎬 拖人即走位'}</span>
+              </button>
+              <div className="flex sm:hidden items-center gap-0.5 pl-1 border-l border-white/15 shrink-0">
+                {activeStrat.actors.slice(0, 5).map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => setSelectedActorId(a.id)}
+                    className={`w-6 h-5 rounded-xs font-mono-num text-[10px] font-bold ${
+                      selectedActorId === a.id
+                        ? a.side === 'CT'
+                          ? 'bg-[#4DA6FF] text-[#0B0E13]'
+                          : 'bg-[#F0B232] text-[#0B0E13]'
+                        : 'bg-white/10 text-slate-200'
+                    }`}
+                  >
+                    {a.slot}
+                  </button>
+                ))}
+              </div>
+              <span className="w-px h-3.5 bg-white/15 shrink-0" />
+              <div className="flex items-center gap-0.5 max-w-[300px] overflow-x-auto tactical-scroll shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    stratTimeRef.current = 0;
+                    onStratTimeUi(0);
+                  }}
+                  className={`px-1.5 py-0.5 rounded-xs font-mono-num text-[10px] ${
+                    stratCurrentTime < 0.2
+                      ? 'bg-[#F0B232] text-[#0B0E13] font-bold'
+                      : 'text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  0s
+                </button>
+                {activeStrat.phases.map((ph, idx) => {
+                  const active = stratCurrentTime >= ph.start - 0.05 && stratCurrentTime <= ph.end + 0.05;
+                  return (
+                    <button
+                      key={ph.id}
+                      type="button"
+                      onClick={() => {
+                        stratTimeRef.current = ph.start;
+                        onStratTimeUi(ph.start);
+                      }}
+                      className={`px-1.5 py-0.5 rounded-xs text-[10px] max-w-[78px] truncate ${
+                        active
+                          ? 'bg-[#F0B232]/25 text-[#FCD34D] border border-[#F0B232]/50 font-semibold'
+                          : 'text-slate-300 hover:bg-white/10'
+                      }`}
+                      title={`${ph.title} (${ph.start}s–${ph.end}s)`}
+                    >
+                      幕{idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                data-testid="director-next-beat-btn"
+                onClick={() => {
+                  const lastEnd = activeStrat.phases.length
+                    ? Math.max(...activeStrat.phases.map((p) => p.end))
+                    : Math.round(stratCurrentTime);
+                  const start = lastEnd;
+                  const end = start + 6;
+                  updateActiveStrat((prev) => ({
+                    ...prev,
+                    duration: Math.max(prev.duration, end),
+                    phases: [
+                      ...prev.phases,
+                      {
+                        id: `ph-${Date.now()}`,
+                        title: `幕 ${prev.phases.length + 1}`,
+                        start,
+                        end,
+                        note: '在这一幕拖动队员或拖入道具安排配合。',
+                      },
+                    ],
+                  }));
+                  stratTimeRef.current = start;
+                  onStratTimeUi(start);
+                }}
+                className="px-1.5 py-0.5 rounded-xs bg-white/10 hover:bg-white/20 text-[#FCD34D] text-[10px] font-semibold shrink-0"
+                title="追加下一幕并跳转播放头"
+              >
+                +下一幕
+              </button>
+            </div>
+          </DraggableHudWidget>
+        )}
+
         {/* Top-Center Utility Thrower Authoring Bar */}
         {mode === 'strat' && stratViewMode === 'edit' && stratTool === 'utility' && activeStrat && (
+          <DraggableHudWidget
+            id="throwerBar"
+            gripPosition="left"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[94%] pointer-events-none"
+          >
           <div
             data-testid="utility-thrower-bar"
-            className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-2.5 py-1.5 rounded border shadow-xl flex flex-wrap items-center justify-center gap-1.5 text-[11px] max-w-[94%]"
+            className="px-2.5 py-1.5 rounded border shadow-xl flex flex-wrap items-center justify-center gap-1.5 text-[11px]"
             style={{ backgroundColor: 'rgba(11, 14, 19, 0.94)', borderColor: '#F0B232' }}
           >
             <span className="text-[#FCD34D] font-bold shrink-0">投掷人:</span>
@@ -2054,6 +2383,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               <span>自动跑位+驻留投掷</span>
             </label>
           </div>
+          </DraggableHudWidget>
         )}
 
         {/* Active Polygon Zone Finish Bar (Mouse-only) */}
@@ -2220,17 +2550,28 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           </div>
         )}
 
-        {/* Floating Context Micro-Toolbar near selected actor */}
+        {/* Floating Context Micro-Toolbar near selected actor (docked neatly bottom-right on compact phones so radar stays clear) */}
         {selectedActor && !selectedWaypoint && floatingToolbarPos && (
           <div
             data-testid="floating-context-toolbar"
-            style={{
-              left: floatingToolbarPos.x,
-              top: floatingToolbarPos.y,
-              backgroundColor: 'rgba(11, 14, 19, 0.92)',
-              borderColor: 'var(--border-strong)',
-            }}
-            className="absolute -translate-x-1/2 -translate-y-full z-20 px-1.5 py-1 rounded border shadow-xl flex items-center gap-1 text-[11px] whitespace-nowrap"
+            style={
+              isCompactViewport
+                ? {
+                    right: 10,
+                    bottom: 10,
+                    backgroundColor: 'rgba(11, 14, 19, 0.94)',
+                    borderColor: 'var(--border-strong)',
+                  }
+                : {
+                    left: floatingToolbarPos.x,
+                    top: floatingToolbarPos.y,
+                    backgroundColor: 'rgba(11, 14, 19, 0.92)',
+                    borderColor: 'var(--border-strong)',
+                  }
+            }
+            className={`absolute z-20 px-1.5 py-1 rounded border shadow-xl flex items-center gap-1 text-[11px] whitespace-nowrap ${
+              isCompactViewport ? '' : '-translate-x-1/2 -translate-y-full'
+            }`}
           >
             <button
               onClick={() =>
@@ -2560,11 +2901,16 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
           );
         })()}
 
-        {/* Bottom-left Tool Status Pill (Strat Edit — clickable mouse controls!) */}
+        {/* Bottom-left Tool Status Pill (Strat Edit — clickable mouse controls, Draggable!) */}
         {mode === 'strat' && stratViewMode === 'edit' && (
+          <DraggableHudWidget
+            id="toolBar"
+            gripPosition="left"
+            className="absolute bottom-[calc(var(--zoom-btn)+22px)] left-3 z-10 pointer-events-none"
+          >
           <div
             data-testid="active-tool-pill"
-            className="absolute bottom-[calc(var(--zoom-btn)+22px)] left-3 z-10 px-2.5 py-1 rounded border shadow-lg pointer-events-auto flex flex-wrap items-center gap-2 text-[11px]"
+            className="px-2.5 py-1 rounded border shadow-lg pointer-events-auto flex flex-wrap items-center gap-2 text-[11px]"
             style={{
               backgroundColor: 'rgba(11, 14, 19, 0.92)',
               borderColor: 'var(--border-default)',
@@ -2634,11 +2980,17 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               {panMode ? '拖拽平移地图画布，点击返回选择' : TOOL_STATUS_META[stratTool]?.hint}
             </span>
           </div>
+          </DraggableHudWidget>
         )}
 
-        {/* Bottom-left Zoom & Hand Pan Controls */}
+        {/* Bottom-left Zoom & Hand Pan Controls (Draggable!) */}
+        <DraggableHudWidget
+          id="zoomControls"
+          gripPosition="left"
+          className="absolute bottom-3 left-3 z-10 pointer-events-none"
+        >
         <div
-          className="absolute bottom-3 left-3 flex items-center gap-0.5 p-1 rounded-md border shadow-xl z-10 studio-sheen"
+          className="flex items-center gap-0.5 p-1 rounded-md border shadow-xl studio-sheen"
           style={{
             backgroundColor: 'rgba(10, 14, 21, 0.9)',
             borderColor: 'var(--border-strong)',
@@ -2711,12 +3063,19 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
             <Maximize className="w-[var(--ctl-icon)] h-[var(--ctl-icon)]" />
           </button>
         </div>
+        </DraggableHudWidget>
 
-        {/* Floating Strat Phase Breakdown Card */}
+        {/* Floating Strat Phase Breakdown Card (Draggable & Width-Resizable!) */}
         {activePhase && !activeStrat?.review && (
+          <DraggableHudWidget
+            id="phaseCard"
+            gripPosition="top"
+            resizableWidth
+            className={`absolute bottom-3 right-3 z-10 w-[260px] max-w-[55vw] pointer-events-none ${stratViewMode === "edit" ? "hidden lg:block" : ""}`}
+          >
           <div
             data-testid="phase-presentation-card"
-            className={`absolute bottom-3 right-3 w-fit max-w-[min(265px,55%)] rounded-lg border px-3 py-2 shadow-lg pointer-events-none z-10 ${stratViewMode === "edit" ? "hidden lg:block" : ""}`}
+            className="w-full rounded-lg border px-3 py-2 shadow-lg"
             style={{
               backgroundColor: 'rgba(11, 14, 19, 0.84)',
               borderColor: 'rgba(240, 178, 50, 0.42)',
@@ -2732,6 +3091,7 @@ export const TacticalCanvas = React.forwardRef<TacticalCanvasHandle, TacticalCan
               {activePhase.note}
             </p>
           </div>
+          </DraggableHudWidget>
         )}
 
         {/* Inline Text Input Popover */}

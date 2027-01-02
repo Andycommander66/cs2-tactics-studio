@@ -142,8 +142,8 @@ export const TeamHud: React.FC<TeamHudProps> = ({
       className={`${
         isOverlay
           ? `w-[min(240px,82vw)] absolute inset-y-0 ${isCT ? 'left-0' : 'right-0'} z-40 shadow-2xl`
-          : 'w-[var(--hud-w)] shrink-0'
-      } flex flex-col border-x overflow-y-auto tactical-scroll`}
+          : 'w-full h-full min-w-0 flex-1'
+      } flex flex-col overflow-y-auto tactical-scroll`}
       style={{
         backgroundColor: 'var(--bg-panel)',
         borderColor: 'var(--border-default)',

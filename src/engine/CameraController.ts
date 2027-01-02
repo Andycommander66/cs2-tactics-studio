@@ -11,7 +11,7 @@ export class CameraController {
   private dampingActive = false;
 
   public minZoom = 0.55;
-  public maxZoom = 6.5;
+  public maxZoom = 14;
 
   public reset(stageWidth: number, stageHeight: number, instant = false): void {
     this.targetCx = stageWidth / 2;

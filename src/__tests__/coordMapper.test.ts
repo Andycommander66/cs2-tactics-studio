@@ -7,6 +7,7 @@ import {
   worldToRadar,
   worldToStage,
 } from '../engine/CoordMapper';
+import { layoutCalloutLabels } from '../engine/ReplayRenderer';
 
 describe('CoordMapper', () => {
   it('round-trips world <-> radar coordinates across all 7 active maps', () => {
@@ -61,5 +62,30 @@ describe('CoordMapper', () => {
     // Upper-only dims lower, lower-only dims upper
     expect(worldToStage(bx, by, lowerZ, nuke, 'upper').dimmed).toBe(true);
     expect(worldToStage(bx, by, -350, nuke, 'lower').dimmed).toBe(true);
+  });
+
+  it('keeps callout labels readable under extreme short-viewport screenScale and applies LOD', () => {
+    const dust2 = CS_MAPS.de_dust2;
+    const zoomedShort = layoutCalloutLabels(dust2.callouts, {
+      hasLower: Boolean(dust2.hasLower),
+      floorMode: 'upper',
+      panelFloor: 'upper',
+      calloutLang: 'zh',
+      screenScale: 0.81,
+    });
+    expect(zoomedShort.length).toBeGreaterThan(0);
+    const siteLabel = zoomedShort.find((l) => l.isSite);
+    expect(siteLabel).toBeDefined();
+    expect(siteLabel!.fontSize * 0.81).toBeGreaterThanOrEqual(9.5);
+
+    const tinyOverview = layoutCalloutLabels(dust2.callouts, {
+      hasLower: Boolean(dust2.hasLower),
+      floorMode: 'upper',
+      panelFloor: 'upper',
+      calloutLang: 'zh',
+      screenScale: 0.24,
+    });
+    expect(tinyOverview.every((l) => l.isSite || l.isTSpawn || l.isCTSpawn)).toBe(true);
+    expect(tinyOverview.some((l) => l.isSite)).toBe(true);
   });
 });

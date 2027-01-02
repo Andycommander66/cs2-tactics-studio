@@ -66,10 +66,9 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
 
   return (
     <footer
-      className="shrink-0 border-t px-2 sm:px-3 py-1.5 sm:py-2 flex flex-col gap-1.5 sm:gap-2 z-20"
+      className="w-full shrink-0 px-2 sm:px-3 py-1.5 sm:py-2 flex flex-col gap-1.5 sm:gap-2 z-20"
       style={{
         backgroundColor: 'var(--bg-panel)',
-        borderColor: 'var(--border-default)',
       }}
     >
       {/* Top Row: Round Pills + Team Economy Bar */}
